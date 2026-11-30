@@ -13,9 +13,9 @@ tasks.withType(JavaCompile).configureEach {
 dependencies {
   implementation project(':today-blog-core')
   implementation project(':today-blog-upgrade-protocol')
-  implementation 'cn.taketoday:infra-starter-application'
-  implementation 'cn.taketoday:infra-starter-logback'
-  implementation 'cn.taketoday:infra-persistence'
+  implementation 'cn.infra-tech:infra-starter-application'
+  implementation 'cn.infra-tech:infra-starter-logback'
+  implementation 'cn.infra-tech:infra-persistence'
   implementation 'com.mysql:mysql-connector-j:26.10.0'
   testImplementation platform('org.junit:junit-bom:5.14.2')
   testImplementation 'org.junit.jupiter:junit-jupiter'

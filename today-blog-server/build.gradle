@@ -26,24 +26,25 @@ configure(project) {
 dependencies {
   implementation project(':today-blog-core')
   implementation project(':today-blog-upgrade-protocol')
-  implementation 'cn.taketoday:infra-starter-application'
-  implementation 'cn.taketoday:infra-starter-netty-server'
-  implementation 'cn.taketoday:infra-starter-webmvc'
-  implementation 'cn.taketoday:infra-starter-persistence'
-  implementation 'cn.taketoday:infra-starter-json'
-  implementation 'cn.taketoday:infra-starter-restclient'
-  implementation 'cn.taketoday:infra-starter-http-service'
-  implementation 'cn.taketoday:infra-starter-validation'
-  implementation 'cn.taketoday:infra-starter-jdbc'
-  implementation 'cn.taketoday:infra-starter-mail'
-  implementation 'cn.taketoday:infra-starter-freemarker'
-  implementation 'cn.taketoday:infra-starter-flyway'
-  implementation 'cn.taketoday:infra-starter-logging'
+
+  implementation 'cn.infra-tech:infra-starter-application'
+  implementation 'cn.infra-tech:infra-starter-netty-server'
+  implementation 'cn.infra-tech:infra-starter-webmvc'
+  implementation 'cn.infra-tech:infra-starter-persistence'
+  implementation 'cn.infra-tech:infra-starter-json'
+  implementation 'cn.infra-tech:infra-starter-restclient'
+  implementation 'cn.infra-tech:infra-starter-http-service'
+  implementation 'cn.infra-tech:infra-starter-validation'
+  implementation 'cn.infra-tech:infra-starter-jdbc'
+  implementation 'cn.infra-tech:infra-starter-mail'
+  implementation 'cn.infra-tech:infra-starter-freemarker'
+  implementation 'cn.infra-tech:infra-starter-flyway'
+  implementation 'cn.infra-tech:infra-starter-logging'
   implementation 'org.flywaydb:flyway-mysql'
 
   implementation 'eu.bitwalker:UserAgentUtils:1.21'
   implementation 'com.mysql:mysql-connector-j'
-  implementation 'cn.taketoday:ip2region-java:1.0-SNAPSHOT'
+  implementation 'cn.infra-tech:ip2region-java:1.0-SNAPSHOT'
 
   implementation('com.aliyun.oss:aliyun-sdk-oss:3.18.4') {
     exclude group: "javax.xml.bind"
@@ -72,13 +73,13 @@ dependencies {
 //    }
 //  }
 
-  annotationProcessor "cn.taketoday:infra-configuration-processor"
-  annotationProcessor "cn.taketoday:infra-annotation-config-processor"
+  annotationProcessor "cn.infra-tech:infra-configuration-processor"
+  annotationProcessor "cn.infra-tech:infra-annotation-config-processor"
 
-  testImplementation 'cn.taketoday:infra-starter-test'
-  testImplementation 'cn.taketoday:infra-starter-webmvc-test'
-  testImplementation 'cn.taketoday:infra-starter-restclient-test'
-  testImplementation 'cn.taketoday:infra-mariadb4j'
+  testImplementation 'cn.infra-tech:infra-starter-test'
+  testImplementation 'cn.infra-tech:infra-starter-webmvc-test'
+  testImplementation 'cn.infra-tech:infra-starter-restclient-test'
+  testImplementation 'cn.infra-tech:infra-mariadb4j'
   testRuntimeOnly project(':today-blog-frontend')
 
   testImplementation 'org.projectlombok:lombok'

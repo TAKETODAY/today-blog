@@ -120,11 +120,11 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 dependencies {
-  compileOnly platform('cn.taketoday:infra-bom:5.0-Draft.10-SNAPSHOT')
-  compileOnly 'cn.taketoday:infra-webmvc'
-  testImplementation platform('cn.taketoday:infra-bom:5.0-Draft.10-SNAPSHOT')
-  testImplementation 'cn.taketoday:infra-starter-test'
-  testImplementation 'cn.taketoday:infra-starter-webmvc-test'
+  compileOnly platform('cn.infra-tech:infra-bom:5.0-Draft.10-SNAPSHOT')
+  compileOnly 'cn.infra-tech:infra-webmvc'
+  testImplementation platform('cn.infra-tech:infra-bom:5.0-Draft.10-SNAPSHOT')
+  testImplementation 'cn.infra-tech:infra-starter-test'
+  testImplementation 'cn.infra-tech:infra-starter-webmvc-test'
 }
 
 tasks.named('test') {
