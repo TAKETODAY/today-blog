@@ -173,7 +173,7 @@ export default () => {
                        title={translate('articles.browseCategory', { category: article.category })}>{article.category}</Link></span> |
           {userSession?.blogger && <>
             <span>
-                <AdminLink href={`/articles/${article.id}/${isNotEmpty(article.markdown) ? "modify" : "modify-rich-text"}`}
+                <AdminLink href={`/articles/${article.id}/modify?mode=${article.markdown?.trim() ? 'markdown' : 'richText'}`}
                            target='_blank'>
                   &nbsp;{translate('articles.edit')}
                 </AdminLink>

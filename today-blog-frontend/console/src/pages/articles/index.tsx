@@ -23,7 +23,7 @@ import { articleMessage as t } from '@/utils/article-i18n';
 import { Button, Divider, message, Popconfirm, Popover, Tag } from 'antd';
 import { PageContainer } from '@ant-design/pro-layout';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
-import { format, isEmpty } from "@/utils";
+import { format } from "@/utils";
 
 
 import { ArticleItem } from "./data.d";
@@ -31,7 +31,7 @@ import { deleteArticle, getCategories, queryArticles, updatePinned, updateStatus
 import { PlusOutlined } from "@ant-design/icons/lib";
 import { history, Link } from '@umijs/max';
 import DraftDialog from './drafts/DraftDialog';
-import { draftUrl } from './drafts/storage';
+import { articleEditorPath, draftUrl } from './drafts/storage';
 import { ArticleLink } from "@/components/Article";
 import Image from "@/components/Image";
 import { CheckCircleOutlined, ExclamationCircleOutlined, SyncOutlined } from "@ant-design/icons";
@@ -271,7 +271,7 @@ export default () => {
       valueType: 'option',
       render: (_, record) => (
           <>
-            <Link to={isEmpty(record.markdown) ? `/articles/${record.id}/modify-rich-text` : `/articles/${record.id}/modify`}
+            <Link to={`${articleEditorPath(String(record.id))}?mode=${record.markdown?.trim() ? 'markdown' : 'richText'}`}
                   target='_blank'>{t('edit')}</Link>
             <Divider type="vertical"/>
             <Popconfirm title={t('confirmDelete')} placement="topLeft" onConfirm={() => remove(record)}>
@@ -303,16 +303,9 @@ export default () => {
             columns={columns}
             scroll={{ x: 1200 }}
             toolBarRender={() => [
-              <Button type="primary">
-                <Link to="/articles/write-rich-text" target="_blank">
-                  <PlusOutlined/> {t('richText')}
-                </Link>
-              </Button>,
-              <Button type="primary">
-                <Link to="/articles/write" target="_blank">
-                  <PlusOutlined/> {t('markdown')}
-                </Link>
-              </Button>,
+               <Button key="write" type="primary" href={history.createHref({ pathname: articleEditorPath() })}
+                       target="_blank" rel="noopener noreferrer"
+                       icon={<PlusOutlined/>}>{t('write')}</Button>,
               <Button key="drafts" onClick={() => setDraftsOpen(true)}>{t('localDrafts')}</Button>
             ]}
         />

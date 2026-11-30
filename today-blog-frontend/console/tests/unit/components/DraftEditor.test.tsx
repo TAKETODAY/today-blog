@@ -1,7 +1,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Modal } from 'antd';
 import { history, useLocation } from '@umijs/max';
-import DraftEditor from '@/pages/articles/components/DraftEditor';
 import { readDraft, saveDraft } from '@/pages/articles/drafts/storage';
 import articleService from '@/services/ArticleService';
 import routes from '../../../config/routes';
@@ -23,6 +23,12 @@ jest.mock('@/components/Editor', () => ({ value, onChange, options }) => <>
 jest.mock('@/pages/articles/components/ArticleSettingsDrawer', () => ({ visible, onSubmit }) => visible
   ? <button onClick={() => onSubmit({ uri: 'published' }, jest.fn())}>publish</button> : null);
 jest.mock('@/components/ImageChooserModal', () => () => null);
+
+const lazy = jest.spyOn(require('react'), 'lazy').mockImplementationOnce(() => {
+  return ({ post }) => <div data-testid="rich-text">{post.content}</div>;
+});
+const DraftEditor = require('@/pages/articles/components/DraftEditor').default;
+lazy.mockRestore();
 
 describe('draft dialog in article editor', () => {
   const actEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
@@ -63,14 +69,15 @@ describe('draft dialog in article editor', () => {
     (useLocation as jest.Mock).mockImplementation(() => location);
     (history.replace as jest.Mock).mockImplementation(next => {
       location = next;
-      root.render(<DraftEditor mode="markdown"/>);
+      root.render(<DraftEditor/>);
     });
     saveDraft(1, { version: 1, id: 'first', mode: 'markdown', savedAt: 1, post: { title: 'First', markdown: 'First text' } });
     saveDraft(1, { version: 1, id: 'second', mode: 'markdown', articleId: '42', savedAt: 2, post: { title: 'Second', markdown: 'Second text' } });
-    act(() => root.render(<DraftEditor mode="markdown"/>));
+    act(() => root.render(<DraftEditor/>));
   });
 
   afterEach(() => {
+    jest.restoreAllMocks();
     act(() => root.unmount());
     container.remove();
   });
@@ -111,6 +118,55 @@ describe('draft dialog in article editor', () => {
 
   it('does not expose a separate drafts page', () => {
     expect(routes.find(route => route.path === '/blog').routes.some(route => route.path === '/blog/drafts')).toBe(false);
+  });
+
+  it('keeps the current draft when starting a new draft in another format', async () => {
+    const confirm = jest.spyOn(Modal, 'confirm').mockImplementation(() => null);
+    const textarea = container.querySelector('textarea');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(textarea, 'Pending edit');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => container.querySelector<HTMLInputElement>('input[value="richText"]').click());
+    expect(location.search).toBe('?draft=first');
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'switchEditorMode' }));
+    await act(async () => confirm.mock.calls[0][0].onOk());
+    const params = new URLSearchParams(location.search);
+    expect(location.pathname).toBe('/articles/write');
+    expect(params.get('mode')).toBe('richText');
+    expect(params.get('draft')).not.toBe('first');
+    expect(container.querySelector<HTMLInputElement>('.article-editor-title').value).toBe('');
+    expect(container.querySelector('[data-testid="rich-text"]')).not.toBeNull();
+    expect(readDraft(1, 'first').post.markdown).toBe('Pending edit');
+  });
+
+  it('stays in the current editor if the draft cannot be saved before switching formats', async () => {
+    const confirm = jest.spyOn(Modal, 'confirm').mockImplementation(() => null);
+    jest.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new Error('Storage is full');
+    });
+    const textarea = container.querySelector('textarea');
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(textarea, 'Pending edit');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => container.querySelector<HTMLInputElement>('input[value="richText"]').click());
+    await act(async () => confirm.mock.calls[0][0].onOk());
+    expect(history.replace).not.toHaveBeenCalled();
+    expect(textarea.value).toBe('Pending edit');
+    expect(container.querySelector('[role="status"]').textContent).toContain('localDraftStatus.error');
+  });
+
+  it('normalizes old rich-text links without losing the draft or other parameters', async () => {
+    saveDraft(1, { version: 1, id: 'rich', mode: 'richText', savedAt: 3, post: { content: 'Rich body' } });
+    location = { pathname: '/articles/write-rich-text', search: '?draft=rich&from=bookmark' };
+    await act(async () => root.render(<DraftEditor/>));
+    expect(location.pathname).toBe('/articles/write');
+    const params = new URLSearchParams(location.search);
+    expect(params.get('draft')).toBe('rich');
+    expect(params.get('mode')).toBe('richText');
+    expect(params.get('from')).toBe('bookmark');
+    expect(container.textContent).toContain('Rich body');
   });
 
   it('saves HTML with the same Markdown rules as the preview', async () => {

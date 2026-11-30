@@ -79,7 +79,7 @@ describe('local article drafts', () => {
     act(() => session.change({ title: 'Existing article' }));
     act(() => window.dispatchEvent(new Event('pagehide')));
     expect(readDraft(1, 'two')?.articleId).toBe('42');
-    expect(draftUrl(readDraft(1, 'two'))).toBe('/articles/42/modify?draft=two');
+    expect(draftUrl(readDraft(1, 'two'))).toBe('/articles/42/modify?draft=two&mode=markdown');
     expect(readDraft(2, 'one')).toBeUndefined();
     expect(listDrafts(1).drafts).toHaveLength(2);
   });
@@ -168,6 +168,8 @@ describe('local article drafts', () => {
     expect(importLegacyDrafts(1)).toBe(false);
     expect(listDrafts(1).drafts).toHaveLength(2);
     expect(readDraft(1, 'legacy-article_modify_rich_42')).toMatchObject({ mode: 'richText', articleId: '42', post });
+    expect(draftUrl(readDraft(1, 'legacy-article_modify_rich_42')))
+      .toBe('/articles/42/modify?draft=legacy-article_modify_rich_42&mode=richText');
     expect(data.has('article_write_md')).toBe(false);
     expect(data.has('article_write_rich')).toBe(true);
   });

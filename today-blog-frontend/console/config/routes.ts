@@ -46,7 +46,7 @@ export default [
       {
         title: '写文章-富文本',
         path: '/articles/write-rich-text',
-        component: './articles/write/rich-text',
+        component: './articles/write',
       },
       {
         title: '修改文章',
@@ -56,7 +56,7 @@ export default [
       {
         title: '修改文章-富文本',
         path: '/articles/:id/modify-rich-text',
-        component: './articles/modify/rich-text',
+        component: './articles/modify',
       }
     ]
   },

@@ -11,6 +11,9 @@ describe('Umi 4 migration', () => {
       '/articles/:id/modify',
       '/articles/:id/modify-rich-text',
     ]);
+    expect(articles?.routes?.map(route => route.component)).toEqual([
+      './articles/write', './articles/write', './articles/modify', './articles/modify',
+    ]);
     expect(routes[routes.length - 1]).toEqual({
       path: '*', redirect: '/not-found',
     });

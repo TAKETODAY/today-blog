@@ -98,9 +98,13 @@ export function listDrafts(userId: number) {
   return { drafts: drafts.sort((a, b) => b.savedAt - a.savedAt), damaged };
 }
 
+export function articleEditorPath(articleId?: string) {
+  return articleId ? `/articles/${encodeURIComponent(articleId)}/modify` : '/articles/write';
+}
+
 export function draftUrl(draft: Pick<ArticleDraft, 'id' | 'articleId' | 'mode'>) {
-  const base = draft.articleId ? `/articles/${encodeURIComponent(draft.articleId)}/modify` : '/articles/write';
-  return `${base}${draft.mode === 'richText' ? '-rich-text' : ''}?draft=${encodeURIComponent(draft.id)}`;
+  const search = new URLSearchParams({ draft: draft.id, mode: draft.mode });
+  return `${articleEditorPath(draft.articleId)}?${search}`;
 }
 
 // Old caches had no account identifier. Import only after explicit confirmation.

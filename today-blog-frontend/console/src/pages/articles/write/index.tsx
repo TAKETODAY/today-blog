@@ -21,5 +21,5 @@
 import DraftEditor from "../components/DraftEditor";
 
 export default function ArticleEditor() {
-  return <DraftEditor mode="markdown"/>;
+  return <DraftEditor/>;
 }

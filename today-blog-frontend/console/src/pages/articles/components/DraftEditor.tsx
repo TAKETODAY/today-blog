@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { history, useLocation, useModel, useParams } from '@umijs/max';
-import { Alert, BackTop, Button, message, Modal } from 'antd';
+import { Alert, BackTop, Button, message, Modal, Radio } from 'antd';
 import { PageLoading } from '@ant-design/pro-layout';
 import { FolderOpenOutlined, SaveOutlined } from '@ant-design/icons';
 import MarkdownEditor from '@/components/Editor';
@@ -11,7 +11,7 @@ import { showHttpErrorMessage } from '@/utils';
 import { articleMessage as t } from '@/utils/article-i18n';
 import articleService from '@/services/ArticleService';
 import ArticleDrawer from './ArticleSettingsDrawer';
-import { ArticleDraft, DraftPost, EditorMode, draftPost, newDraftId } from '../drafts/storage';
+import { ArticleDraft, DraftPost, EditorMode, articleEditorPath, draftPost, newDraftId } from '../drafts/storage';
 import DraftDialog from '../drafts/DraftDialog';
 import { useDraft } from '../drafts/useDraft';
 import { articleBaseUrl, renderArticleMarkdown } from 'core/article-markdown';
@@ -20,32 +20,35 @@ import './DraftEditor.less';
 
 const RichTextEditor = lazy(() => import('./RichTextEditor'));
 
-export default function DraftEditor({ mode: routeMode }: { mode: EditorMode }) {
+export default function DraftEditor() {
   const { initialState } = useModel('@@initialState');
   const userId = initialState?.currentUser?.id;
   const { id: routeArticleId } = useParams<{ id: string }>();
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const params = new URLSearchParams(search);
   const id = params.get('draft');
   const selectedMode = params.get('mode');
-  const mode = selectedMode === 'markdown' || selectedMode === 'richText' ? selectedMode : routeMode;
+  const legacyRichText = /-rich-text\/?$/i.test(pathname);
+  const mode = selectedMode === 'markdown' || selectedMode === 'richText'
+    ? selectedMode : legacyRichText ? 'richText' : 'markdown';
   const articleId = params.has('articleId') ? params.get('articleId') || undefined : routeArticleId;
+  const editorPath = legacyRichText ? articleEditorPath(routeArticleId) : pathname;
 
   function selectDraft(draft: Pick<ArticleDraft, 'id' | 'mode' | 'articleId'>) {
     const next = new URLSearchParams(search);
     next.set('draft', draft.id);
     next.set('mode', draft.mode);
     next.set('articleId', draft.articleId || '');
-    history.replace({ pathname, search: `?${next.toString()}` });
+    history.replace({ pathname: editorPath, search: `?${next}`, hash });
   }
 
   useEffect(() => {
-    if (!id) {
-      selectDraft({ id: newDraftId(), mode, articleId });
+    if (legacyRichText || !id) {
+      selectDraft({ id: id || newDraftId(), mode, articleId });
     }
-  }, [id, mode, articleId]);
+  }, [pathname, search, hash, routeArticleId]);
 
-  if (userId == null || !id) {
+  if (userId == null || legacyRichText || !id) {
     return <PageLoading/>;
   }
   return <EditorSession key={`${userId}:${mode}:${articleId || ''}:${id}`}
@@ -130,6 +133,26 @@ function EditorSession({ userId, id, mode, articleId, onSelect }: {
   function openDrafts() {
     flush();
     setDraftsOpen(true);
+  }
+
+  function switchMode(nextMode: EditorMode) {
+    const select = () => {
+      if (flush()) {
+        onSelect({ id: newDraftId(), mode: nextMode });
+      }
+    };
+    if (status === 'idle') {
+      select();
+    }
+    else {
+      Modal.confirm({
+        title: t('switchEditorMode', { mode: t(nextMode) }),
+        content: t('switchEditorModeHint'),
+        okText: t('confirmEditorMode'),
+        cancelText: t('cancel'),
+        onOk: select,
+      });
+    }
   }
 
   function switchDraft(draft: ArticleDraft) {
@@ -217,7 +240,12 @@ function EditorSession({ userId, id, mode, articleId, onSelect }: {
       <header className="article-editor-header">
         <div className="article-editor-heading">
           <h1>{t(articleId ? 'editArticle' : 'write')}</h1>
-          <span className="article-editor-mode">{t(mode)}</span>
+          {articleId ? <span className="article-editor-mode">{t(mode)}</span> :
+            <Radio.Group aria-label={t('editorMode')} value={mode} size="small" disabled={submitting}
+                         onChange={event => switchMode(event.target.value)}>
+              <Radio.Button value="markdown">{t('markdown')}</Radio.Button>
+              <Radio.Button value="richText">{t('richText')}</Radio.Button>
+            </Radio.Group>}
         </div>
         <div className="article-editor-header-actions">
           <span className={`article-editor-save-status is-${status}`} role="status" aria-live="polite">
