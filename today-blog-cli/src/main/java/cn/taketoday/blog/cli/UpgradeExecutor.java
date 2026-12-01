@@ -34,8 +34,8 @@ import java.util.Set;
 import cn.taketoday.blog.updater.DatabaseBackupResult;
 import cn.taketoday.blog.updater.ReleaseMapping;
 import cn.taketoday.blog.updater.ReleaseMappings;
-import cn.taketoday.blog.updater.RuntimeLayout;
-import cn.taketoday.blog.updater.StoredPath;
+import cn.taketoday.blog.file.FileOperations.Layout;
+import cn.taketoday.blog.file.StoredPath;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 
@@ -49,7 +49,7 @@ public final class UpgradeExecutor {
 
   private final Path root;
 
-  private final RuntimeLayout layout;
+  private final Layout layout;
 
   private final Path mappingPolicy;
 
@@ -65,7 +65,7 @@ public final class UpgradeExecutor {
 
   private final BackupControl backup;
 
-  public UpgradeExecutor(Path root, RuntimeLayout layout, Path mappingPolicy, UpgradeFiles files,
+  public UpgradeExecutor(Path root, Layout layout, Path mappingPolicy, UpgradeFiles files,
           UpgradePackage packages, ReleaseMappings mappings, ServiceControl service,
           UpgradeTaskStore store, BackupControl backup) {
     this.root = root.toAbsolutePath().normalize();

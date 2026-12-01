@@ -35,6 +35,7 @@ import java.util.zip.ZipOutputStream;
 
 import cn.taketoday.blog.model.Attachment;
 import cn.taketoday.blog.model.enums.AttachmentType;
+import cn.taketoday.blog.file.StoredPath;
 import infra.logging.Logger;
 import infra.logging.LoggerFactory;
 import infra.util.ObjectUtils;
@@ -59,6 +60,16 @@ public abstract class FileUtils {
             .append('/')
             .append(name)
             .toString();
+  }
+
+  public static String relativeUploadPath(String location) {
+    // 数据库中的旧记录可能带前导斜杠，本地文件操作则以 upload 目录为基准。
+    String path = location.startsWith("/upload/") ? location.substring(1) : location;
+    StoredPath.parse(path);
+    if (!path.startsWith("upload/")) {
+      throw new IllegalArgumentException("附件路径必须位于上传目录内");
+    }
+    return path.substring("upload/".length());
   }
 
   public static String getUploadFilePath(String prefix, String name) {

@@ -21,6 +21,8 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.regex.Pattern;
 
+import cn.taketoday.blog.file.StoredPath;
+
 /**
  * 一条发行文件映射：把发行目录中的前端静态文件暴露到反向代理使用的固定路径。
  * <p>

@@ -29,6 +29,8 @@ import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
 
+import cn.taketoday.blog.file.StoredPath;
+
 /**
  * 仅从服务器受保护配置构造命令。导出错误输出不进入日志或 Web 响应。
  */

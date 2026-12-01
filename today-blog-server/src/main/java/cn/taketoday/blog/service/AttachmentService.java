@@ -22,12 +22,10 @@ import com.aliyun.oss.ClientException;
 import org.jspecify.annotations.Nullable;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.Objects;
 import java.util.Optional;
 
-import cn.taketoday.blog.config.AttachmentConfig;
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.model.Attachment;
 import cn.taketoday.blog.model.enums.AttachmentType;
 import cn.taketoday.blog.model.form.AttachmentForm;
@@ -61,8 +59,6 @@ public class AttachmentService {
   private final OssOperations ossOperations;
 
   private final TransactionOperations txOperations;
-
-  private final AttachmentConfig attachments;
 
   /**
    * 新增附件信息
@@ -114,7 +110,7 @@ public class AttachmentService {
     // 先删除数据库，可以回滚
     entityManager.delete(Attachment.class, attachId);
 
-    attachments.getLocalFile(attachment).delete();
+    FileOperations.attachments.delete(FileUtils.relativeUploadPath(attachment.getLocation()));
 
     // 删除远程OSS
 
@@ -142,34 +138,27 @@ public class AttachmentService {
    * 原生服务器上传
    *
    * @param file file
-   * @return Map
+   * @return 已保存的附件
    */
   public Attachment attachLocalUpload(Part file, @Nullable String suffix) {
     String fileName = getName(file, suffix);
-    String uploadUri = FileUtils.getUploadFilePath(fileName); // /upload/image/2019/3/10/1.jpg
-
-    try {
-      File dest = saveFile(file, uploadUri);
-      Attachment attachment = createAttachment(fileName, uploadUri, dest);
-      attachment.setSync(false);
-      persist(attachment);
-      return attachment;
-    }
-    catch (IOException e) {
-      throw new InternalServerException("本地附件保存失败", e);
-    }
+    String uploadUri = FileUtils.getUploadFilePath(fileName);
+    File dest = saveFile(file, uploadUri);
+    Attachment attachment = createAttachment(fileName, uploadUri, dest);
+    attachment.setSync(false);
+    persist(attachment);
+    return attachment;
   }
 
-  private File saveFile(Part file, String uploadUrl) throws IOException {
-    File dest = attachments.getLocalFile(uploadUrl);
-    Files.createDirectories(dest.toPath().getParent());
-    file.transferTo(dest);
-    return dest;
+  private File saveFile(Part file, String uploadUri) {
+    return FileOperations.attachments.persist(FileUtils.relativeUploadPath(uploadUri), file::transferTo)
+            .onFailedThrow(cause -> new InternalServerException("本地附件保存失败", cause))
+            .get();
   }
 
   public Attachment attachOssUpload(Part file, @Nullable String suffix) {
     String fileName = getName(file, suffix);
-    String uploadUri = FileUtils.getUploadFilePath(fileName); // /upload/image/2019/3/10/1.jpg
+    String uploadUri = FileUtils.getUploadFilePath(fileName);
 
     try {
       File destFile = saveFile(file, uploadUri);
@@ -184,9 +173,6 @@ public class AttachmentService {
     }
     catch (ClientException e) {
       throw new InternalServerException("附件OSS保存失败", e);
-    }
-    catch (IOException e) {
-      throw new InternalServerException("本地附件保存失败", e);
     }
   }
 
@@ -223,7 +209,7 @@ public class AttachmentService {
       // 数据库删除之后文件没有删除可以回滚
       entityManager.updateById(update);
 
-      File dest = attachments.getLocalFile(attachment);
+      File dest = FileOperations.attachments.getLocalFile(FileUtils.relativeUploadPath(attachment.getLocation()));
       ossOperations.uploadFile(attachment.getLocation(), dest);
     }
     else {

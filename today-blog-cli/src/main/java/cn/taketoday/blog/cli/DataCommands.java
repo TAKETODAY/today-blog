@@ -43,7 +43,7 @@ import cn.taketoday.blog.updater.DataPolicy;
 import cn.taketoday.blog.updater.DatabaseBackup;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.DatabaseBackupResult;
-import cn.taketoday.blog.updater.RuntimeLayout;
+import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 /**
@@ -72,7 +72,7 @@ final class DataCommands {
           数据根目录由 BLOG_DATA_ROOT 指定，默认 /var/lib/today-blog。
           """;
 
-  private final RuntimeLayout layout;
+  private final Layout layout;
 
   private final UpgradeFiles files;
 
@@ -82,7 +82,7 @@ final class DataCommands {
 
   private final PrintStream out = System.out;
 
-  DataCommands(RuntimeLayout layout, UpgradeFiles files, DatabaseBackupFactory backups, Path policyPath) {
+  DataCommands(Layout layout, UpgradeFiles files, DatabaseBackupFactory backups, Path policyPath) {
     this.layout = layout;
     this.files = files;
     this.backups = backups;

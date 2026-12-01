@@ -84,7 +84,7 @@ def releaseZip = tasks.named('releaseDistZip', Zip).flatMap {
 def verifyRelease = tasks.register('verifyRelease', JavaExec) {
   group = 'verification'
   inputs.file(releaseZip)
-  classpath = files(project(':today-blog-upgrade-protocol').tasks.named('jar'))
+  classpath = files(project(':today-blog-upgrade-protocol').tasks.named('jar'), project(':today-blog-core').tasks.named('jar'))
   mainClass = 'cn.taketoday.blog.updater.VerifyReleasePackage'
   args releaseZip.get().asFile.absolutePath
 }

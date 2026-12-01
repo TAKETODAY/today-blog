@@ -21,11 +21,12 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
 
+import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.DataPolicy;
 import cn.taketoday.blog.updater.DatabaseBackup;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.ReleaseMappings;
-import cn.taketoday.blog.updater.RuntimeLayout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 import infra.aot.hint.annotation.RegisterReflection;
@@ -73,23 +74,25 @@ public class BlogCliApplication {
   }
 
   @Bean
-  InstallWizard installWizard(UpgradeFiles files, RuntimeLayout layout) {
+  InstallWizard installWizard(UpgradeFiles files, Layout layout) {
     return new InstallWizard(installRoot(), files, layout);
   }
 
   @Bean
-  RuntimeLayout runtimeLayout() {
-    return RuntimeLayout.fromEnvironment();
+  Layout runtimeLayout() {
+    Layout layout = Layout.fromEnvironment(System.getenv(), Layout.DEFAULT_ROOT, System.getProperty("today-blog.data.path"));
+    FileOperations.configure(layout);
+    return layout;
   }
 
   @Bean
-  DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files, RuntimeLayout layout) {
+  DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files, Layout layout) {
     Path config = Path.of(System.getenv().getOrDefault("BLOG_UPGRADE_CONFIG", DatabaseBackup.CONFIG.toString()));
     return new DatabaseBackupFactory(files, config, layout);
   }
 
   @Bean
-  ApiServiceControl serviceControl(UpgradeFiles files, RuntimeLayout layout) {
+  ApiServiceControl serviceControl(UpgradeFiles files, Layout layout) {
     URI health = URI.create(System.getenv().getOrDefault("BLOG_HEALTH_URL",
             "http://127.0.0.1:8080/api/internal/health"));
     return switch (System.getenv().getOrDefault("BLOG_SERVICE_MANAGER", "direct")) {
@@ -103,7 +106,7 @@ public class BlogCliApplication {
   }
 
   @Bean
-  DataCommands dataCommands(UpgradeFiles files, DatabaseBackupFactory backups, RuntimeLayout layout) {
+  DataCommands dataCommands(UpgradeFiles files, DatabaseBackupFactory backups, Layout layout) {
     Path policy = Path.of(System.getenv().getOrDefault("BLOG_DATA_POLICY", DataPolicy.DEFAULT_CONFIG.toString()));
     return new DataCommands(layout, files, backups, policy);
   }
@@ -111,7 +114,7 @@ public class BlogCliApplication {
   @Bean
   ApplicationRunner commandRunner(UpgradeFiles files, UpgradePackage packages, ReleaseMappings mappings,
           ObjectProvider<UpgradeTaskStore> stores, DatabaseBackupFactory backups, ApiServiceControl service,
-          InstallWizard wizard, DataCommands data, RuntimeLayout layout) {
+          InstallWizard wizard, DataCommands data, Layout layout) {
     Path policy = Path.of(System.getenv().getOrDefault("BLOG_MAPPING_ROOTS", ReleaseMappings.POLICY.toString()));
     return new BlogCommands(installRoot(), layout, policy, files, packages, mappings, stores, backups, service,
             wizard, data);

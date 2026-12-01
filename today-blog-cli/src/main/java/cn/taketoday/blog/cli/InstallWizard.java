@@ -47,7 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 
-import cn.taketoday.blog.updater.RuntimeLayout;
+import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.util.BCrypt;
 import infra.jdbc.Query;
@@ -81,9 +81,9 @@ final class InstallWizard {
 
   private final UpgradeFiles files;
 
-  private final RuntimeLayout layout;
+  private final Layout layout;
 
-  InstallWizard(Path root, UpgradeFiles files, RuntimeLayout layout) {
+  InstallWizard(Path root, UpgradeFiles files, Layout layout) {
     this.root = root.toAbsolutePath().normalize();
     this.configDirectory = Path.of(System.getenv().getOrDefault("BLOG_CONFIG_DIRECTORY", CONFIG_DIRECTORY))
             .toAbsolutePath().normalize();
@@ -224,9 +224,7 @@ final class InstallWizard {
 
   private void writeConfiguration(InstallationRequest request) throws IOException {
     Files.createDirectories(configDirectory);
-    String override = System.getenv("BLOG_DATA_PATH");
-    boolean customDataPath = override != null && !override.isBlank();
-    Path data = customDataPath ? Path.of(override) : layout.data();
+    Path data = layout.data();
     Files.createDirectories(data);
     setOwner(data, "today");
     writeSecret(configDirectory.resolve("upgrade-db.password"), request.databasePassword() + "\n");
@@ -247,10 +245,6 @@ final class InstallWizard {
             + "  driver-class-name: com.mysql.cj.jdbc.Driver\n"
             + "site:\n"
             + "  host: " + yamlQuote(request.siteHost()) + "\n";
-    if (customDataPath) {
-      application += "attachment:\n"
-              + "  outside-resource: " + yamlQuote(data.toString()) + "\n";
-    }
     writeFile(configDirectory.resolve("application.yaml"), application, 0640);
 
     String upgrade = "database=" + request.databaseName() + "\n"

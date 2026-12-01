@@ -28,7 +28,7 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import cn.taketoday.blog.updater.RuntimeLayout;
+import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 /**
@@ -39,7 +39,7 @@ import cn.taketoday.blog.updater.UpgradeFiles;
  */
 public final class ProcessServiceControl extends ApiServiceControl {
 
-  private final RuntimeLayout layout;
+  private final Layout layout;
 
   private final List<String> launcherPrefix;
 
@@ -47,7 +47,7 @@ public final class ProcessServiceControl extends ApiServiceControl {
 
   private Process started;
 
-  public ProcessServiceControl(Path root, RuntimeLayout layout, URI healthUrl,
+  public ProcessServiceControl(Path root, Layout layout, URI healthUrl,
           List<String> launcherPrefix, UpgradeFiles files) {
     super(root, healthUrl, files);
     this.layout = layout;
@@ -126,7 +126,7 @@ public final class ProcessServiceControl extends ApiServiceControl {
     ProcessBuilder builder = new ProcessBuilder(command);
     builder.environment().put("BLOG_RELEASE_PATH", release.toString());
     builder.environment().put("BLOG_INSTALL_PATH", root.toString());
-    builder.environment().put(RuntimeLayout.ROOT_ENVIRONMENT, layout.root().toString());
+    builder.environment().put(Layout.ROOT_ENVIRONMENT, layout.root().toString());
     Process process = builder
             .directory(layout.root().toFile())
             .redirectInput(Path.of("/dev/null").toFile())

@@ -30,7 +30,7 @@ import cn.taketoday.blog.updater.BackupJob;
 import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.ReleaseMappings;
-import cn.taketoday.blog.updater.RuntimeLayout;
+import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -60,7 +60,7 @@ final class BlogCommands implements ApplicationRunner {
           """;
 
   private final Path root;
-  private final RuntimeLayout layout;
+  private final Layout layout;
   private final Path policy;
   private final UpgradeFiles files;
   private final UpgradePackage packages;
@@ -73,7 +73,7 @@ final class BlogCommands implements ApplicationRunner {
 
   private final DataCommands data;
 
-  BlogCommands(Path root, RuntimeLayout layout, Path policy, UpgradeFiles files, UpgradePackage packages,
+  BlogCommands(Path root, Layout layout, Path policy, UpgradeFiles files, UpgradePackage packages,
           ReleaseMappings mappings, ObjectProvider<UpgradeTaskStore> stores, DatabaseBackupFactory backups,
           ApiServiceControl service, InstallWizard wizard, DataCommands data) {
     this.root = root;

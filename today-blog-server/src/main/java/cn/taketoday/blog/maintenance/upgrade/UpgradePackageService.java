@@ -24,9 +24,9 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
+import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.maintenance.MaintenanceProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.updater.RuntimeLayout;
 import infra.beans.factory.annotation.Autowired;
 import infra.persistence.EntityManager;
 import infra.persistence.PropertyUpdateStrategy;
@@ -44,10 +44,10 @@ public class UpgradePackageService {
 
   private final EntityManager entityManager;
 
-  private final RuntimeLayout layout;
+  private final Layout layout;
 
   @Autowired
-  public UpgradePackageService(EntityManager entityManager, RuntimeLayout layout) {
+  public UpgradePackageService(EntityManager entityManager, Layout layout) {
     this.entityManager = entityManager;
     this.layout = layout;
   }

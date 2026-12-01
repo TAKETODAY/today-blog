@@ -25,7 +25,7 @@ import java.util.Set;
 
 import cn.taketoday.blog.updater.DatabaseBackupResult;
 import cn.taketoday.blog.updater.ReleaseMapping;
-import cn.taketoday.blog.updater.StoredPath;
+import cn.taketoday.blog.file.StoredPath;
 import infra.persistence.EntityManager;
 import infra.persistence.annotation.Column;
 import infra.persistence.annotation.GeneratedId;

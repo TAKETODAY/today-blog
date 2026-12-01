@@ -17,6 +17,8 @@
 
 package cn.taketoday.blog.config;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -27,12 +29,12 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.service.AttachmentService;
-import cn.taketoday.blog.updater.RuntimeLayout;
+import cn.taketoday.blog.util.FileUtils;
 import cn.taketoday.blog.util.OssOperations;
 import infra.context.annotation.AnnotationConfigApplicationContext;
 import infra.context.annotation.Configuration;
-import infra.context.properties.ConfigurationPropertiesBindingPostProcessor;
 import infra.core.env.MapPropertySource;
 import infra.http.HttpHeaders;
 import infra.jdbc.core.JdbcOperations;
@@ -40,6 +42,7 @@ import infra.persistence.EntityManager;
 import infra.test.classpath.ClassPathExclusions;
 import infra.test.web.mock.assertj.MockMvcTester;
 import infra.transaction.support.TransactionOperations;
+import infra.util.FileSystemUtils;
 import infra.web.config.annotation.EnableWebMvc;
 import infra.web.multipart.Part;
 
@@ -60,11 +63,28 @@ class EmbeddedUploadTests {
   @TempDir
   Path temp;
 
+  Path fixtures;
+
+  Path uploadedFile;
+
+  @BeforeEach
+  void createFixtureDirectory() throws Exception {
+    fixtures = Files.createTempDirectory(Files.createDirectories(FileOperations.attachments.getPath()), "embedded-test-");
+  }
+
+  @AfterEach
+  void removeFixtures() throws Exception {
+    if (uploadedFile != null) {
+      Files.deleteIfExists(uploadedFile);
+    }
+    FileSystemUtils.deleteRecursively(fixtures);
+  }
+
   @Test
-  void servesFilesInTheDefaultRuntimeDirectory() throws Exception {
-    writeDefaultUpload();
+  void servesFilesFromTheSharedUploadDirectory() throws Exception {
+    String uri = writeFixture();
     try (var context = context(Map.of())) {
-      MockMvcTester.from(context).get().uri("/upload/images/photo.png").assertThat()
+      MockMvcTester.from(context).get().uri(uri).assertThat()
               .hasStatusOk().hasBodyTextEqualTo("photo").hasHeader(HttpHeaders.CACHE_CONTROL, "no-cache");
     }
   }
@@ -72,27 +92,27 @@ class EmbeddedUploadTests {
   @Test
   @ClassPathExclusions("today-blog-frontend-*.jar")
   void doesNotServeExistingUploadsWithoutTheEmbeddedFrontendJar() throws Exception {
-    writeDefaultUpload();
+    String uri = writeFixture();
     try (var context = context(Map.of())) {
       assertThat(context.getBeanProvider(FrontendCacheSettings.class).getIfAvailable()).isNull();
-      MockMvcTester.from(context).get().uri("/upload/images/photo.png").assertThat().hasStatus(404);
+      MockMvcTester.from(context).get().uri(uri).assertThat().hasStatus(404);
     }
   }
 
   @Test
-  void servesNewUploadsFromTheConfiguredDirectoryWithIndependentCache() throws Exception {
-    Path outside = temp.resolve("attachments");
-    try (var context = context(Map.of("attachment.outside-resource", outside.toString(),
-            "frontend.cache.upload", "public, max-age=120"))) {
+  void servesNewUploadsFromTheSharedDirectoryWithIndependentCache() throws Exception {
+    try (var context = context(Map.of("frontend.cache.upload", "public, max-age=120"))) {
       var part = mock(Part.class);
-      when(part.getOriginalFilename()).thenReturn("photo space.png");
+      when(part.getOriginalFilename()).thenReturn(fixtures.getFileName() + " photo.png");
       doAnswer(call -> {
-        Files.writeString(call.<File>getArgument(0).toPath(), "new photo");
+        uploadedFile = call.<File>getArgument(0).toPath();
+        Files.writeString(uploadedFile, "new photo");
         return null;
       }).when(part).transferTo(any(File.class));
       var attachment = context.getBean(AttachmentService.class).upload(part, null);
 
-      assertThat(Files.readString(outside.resolve(attachment.getUri().substring(1)))).isEqualTo("new photo");
+      Path expected = FileOperations.attachments.getPath().resolve(FileUtils.relativeUploadPath(attachment.getUri()));
+      assertThat(uploadedFile).isEqualTo(expected).hasContent("new photo");
       var mvc = MockMvcTester.from(context);
       var uri = new URI(null, null, attachment.getUri(), null);
       mvc.get().uri(uri).assertThat()
@@ -105,11 +125,10 @@ class EmbeddedUploadTests {
 
   @Test
   void appliesSavedPoliciesWithoutRestartingAndFallsBackWhenOverridesAreRemoved() throws Exception {
-    writeDefaultUpload();
+    String url = writeFixture();
     try (var context = context(Map.of("frontend.cache.upload", "private, max-age=60"))) {
       var mvc = MockMvcTester.from(context);
       var settings = context.getBean(FrontendCacheSettings.class);
-      String url = "/upload/images/photo.png";
       mvc.get().uri(url).assertThat().hasStatusOk().hasHeader(HttpHeaders.CACHE_CONTROL, "private, max-age=60");
       mvc.get().uri("/blog-admin/").assertThat().hasStatusOk().hasHeader(HttpHeaders.CACHE_CONTROL, "no-cache");
       mvc.get().uri("/").assertThat().hasStatusOk().hasHeader(HttpHeaders.CACHE_CONTROL, "no-cache");
@@ -130,30 +149,28 @@ class EmbeddedUploadTests {
 
   @Test
   void doesNotServeDirectoriesMissingAttachmentsOrLinksOutsideTheUploadRoot() throws Exception {
-    Path root = Files.createDirectories(temp.resolve("data/upload"));
-    Path other = Files.writeString(root.resolveSibling("private.txt"), "private");
-    Files.createDirectory(root.resolve("images"));
-    Files.createSymbolicLink(root.resolve("link.txt"), other);
+    Path other = Files.writeString(temp.resolve("private.txt"), "private");
+    Files.createDirectory(fixtures.resolve("images"));
+    Files.createSymbolicLink(fixtures.resolve("link.txt"), other);
+    String base = "/upload/" + fixtures.getFileName();
     try (var context = context(Map.of())) {
       var mvc = MockMvcTester.from(context);
-      for (String path : new String[] { "/upload", "/upload/", "/upload/images", "/upload/images/",
-              "/upload/missing", "/upload/link.txt", "/upload/private.txt" }) {
+      for (String path : new String[] { "/upload", "/upload/", base, base + "/images/",
+              base + "/missing", base + "/link.txt", base + "/private.txt" }) {
         mvc.get().uri(path).assertThat().hasStatus(404);
       }
       mvc.get().uri(URI.create("/upload/%2e%2e/private.txt")).assertThat().hasStatus(404);
     }
   }
 
-  private void writeDefaultUpload() throws Exception {
-    Path directory = Files.createDirectories(temp.resolve("data/upload/images"));
-    Files.writeString(directory.resolve("photo.png"), "photo");
+  private String writeFixture() throws Exception {
+    Files.writeString(fixtures.resolve("photo.png"), "photo");
+    return "/upload/" + fixtures.getFileName() + "/photo.png";
   }
 
   private AnnotationConfigApplicationContext context(Map<String, Object> properties) {
     var context = new AnnotationConfigApplicationContext();
     context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("upload-test", properties));
-    ConfigurationPropertiesBindingPostProcessor.register(context);
-    context.registerBean(RuntimeLayout.class, () -> new RuntimeLayout(temp));
     context.registerBean(EntityManager.class, () -> mock(EntityManager.class));
     context.registerBean(JdbcOperations.class, () -> {
       var jdbc = mock(JdbcOperations.class);
@@ -163,7 +180,7 @@ class EmbeddedUploadTests {
     });
     context.registerBean(OssOperations.class, () -> mock(OssOperations.class));
     context.registerBean(TransactionOperations.class, () -> mock(TransactionOperations.class));
-    context.register(WebConfiguration.class, AttachmentConfig.class, AttachmentService.class);
+    context.register(WebConfiguration.class, AttachmentService.class);
     context.scan("cn.taketoday.blog.config.embedded", "cn.taketoday.blog.frontend");
     context.refresh();
     return context;

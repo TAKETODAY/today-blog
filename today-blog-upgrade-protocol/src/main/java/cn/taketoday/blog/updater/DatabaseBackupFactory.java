@@ -24,6 +24,10 @@ import java.nio.file.Path;
 import java.nio.file.attribute.GroupPrincipal;
 import java.util.Properties;
 
+import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.FileOperations.Layout;
+import cn.taketoday.blog.file.StoredPath;
+
 /**
  * 根据受保护的服务器配置创建数据库备份器。
  *
@@ -36,17 +40,17 @@ public final class DatabaseBackupFactory {
 
   private final Path config;
 
-  private final RuntimeLayout layout;
+  private final Layout layout;
 
   public DatabaseBackupFactory(UpgradeFiles files) {
     this(files, DatabaseBackup.CONFIG);
   }
 
   public DatabaseBackupFactory(UpgradeFiles files, Path config) {
-    this(files, config, RuntimeLayout.fromEnvironment());
+    this(files, config, FileOperations.layout());
   }
 
-  public DatabaseBackupFactory(UpgradeFiles files, Path config, RuntimeLayout layout) {
+  public DatabaseBackupFactory(UpgradeFiles files, Path config, Layout layout) {
     this.files = files;
     this.config = config;
     this.layout = layout;

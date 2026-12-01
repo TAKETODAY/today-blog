@@ -16,13 +16,13 @@
  */
 package cn.taketoday.blog.web.console;
 
-import cn.taketoday.blog.config.AttachmentConfig;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.model.Attachment;
 import cn.taketoday.blog.model.form.AttachmentForm;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.AttachmentService;
 import cn.taketoday.blog.service.ContentProblems;
+import cn.taketoday.blog.service.OptionService;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
@@ -57,9 +57,9 @@ import lombok.RequiredArgsConstructor;
 @RequiresBlogger
 class AttachmentHttpHandler {
 
-  private final AttachmentConfig attachmentConfig;
-
   private final AttachmentService attachmentService;
+
+  private final OptionService optionService;
 
   /**
    * 分页查询附件列表
@@ -82,7 +82,8 @@ class AttachmentHttpHandler {
   public UploadReturnValue upload(Part file) {
     Attachment attachment = attachmentService.upload(file, null);
     String uri = attachment.getUri();
-    return new UploadReturnValue(uri, attachmentConfig.getRemoteURL(uri));
+    String cdnHostPrefix = optionService.getOptionValue("site.cdn");
+    return new UploadReturnValue(uri, cdnHostPrefix == null || cdnHostPrefix.isBlank() ? uri : cdnHostPrefix + uri);
   }
 
   public record UploadReturnValue(String uri, String cdnURL) {

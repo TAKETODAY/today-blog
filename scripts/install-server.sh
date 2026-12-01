@@ -109,6 +109,7 @@ if [[ -r /etc/today-blog/today-blog.env ]]; then
   set +a
 fi
 export BLOG_DATA_ROOT="$DATA_ROOT"
+export TODAY_BLOG_DATA="${TODAY_BLOG_DATA:-$DATA_ROOT/data}"
 if [[ $# == 1 ]]; then
   exec "$1"
 fi

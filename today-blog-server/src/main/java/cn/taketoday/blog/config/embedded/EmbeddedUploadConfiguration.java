@@ -23,7 +23,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
-import cn.taketoday.blog.config.AttachmentConfig;
+import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.util.FileUtils;
 import infra.context.annotation.Bean;
 import infra.context.annotation.Configuration;
 import infra.context.condition.ConditionalOnClass;
@@ -56,11 +57,10 @@ class EmbeddedUploadConfiguration {
   }
 
   @Bean
-  RouterFunction<ServerResponse> embeddedUploadRouter(AttachmentConfig attachments, Environment environment) {
-    Path root = Path.of(attachments.getUploadDir());
+  RouterFunction<ServerResponse> embeddedUploadRouter(Environment environment) {
     return RouterFunctions.resources(request -> {
       String path = request.requestPath().pathWithinApplication().value();
-      return path.startsWith("/upload/") ? findUpload(attachments, root, path) : Optional.empty();
+      return path.startsWith("/upload/") ? findUpload(path) : Optional.empty();
     }, (resource, headers) -> {
       headers.setCacheControl(environment.getProperty("frontend.cache.upload", HttpHeaders.NO_CACHE));
       // 用户上传的 HTML 或 SVG 不能以博客同源页面的权限执行。
@@ -69,11 +69,12 @@ class EmbeddedUploadConfiguration {
     });
   }
 
-  private static Optional<Resource> findUpload(AttachmentConfig attachments, Path root, String path) {
+  private static Optional<Resource> findUpload(String path) {
     try {
       String location = UriUtils.decode(path, StandardCharsets.UTF_8);
-      Path file = attachments.getLocalFile(location).toPath().toRealPath();
-      if (file.startsWith(root.toRealPath()) && Files.isRegularFile(file) && Files.isReadable(file)) {
+      Path file = FileOperations.attachments.getPath(FileUtils.relativeUploadPath(location)).toRealPath();
+      Path root = FileOperations.attachments.getPath().toRealPath();
+      if (file.startsWith(root) && Files.isRegularFile(file) && Files.isReadable(file)) {
         return Optional.of(new FileSystemResource(file));
       }
     }

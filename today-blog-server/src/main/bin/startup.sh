@@ -37,6 +37,7 @@ fi
 
 install -d -m 755 "$DATA_ROOT/logs"
 export BLOG_DATA_ROOT="$DATA_ROOT"
+export TODAY_BLOG_DATA="${TODAY_BLOG_DATA:-$DATA_ROOT/data}"
 cd -- "$SCRIPT_DIR"
 nohup "$SCRIPT_DIR/blog-api" >>"$DATA_ROOT/logs/blog-api.log" 2>&1 </dev/null &
 

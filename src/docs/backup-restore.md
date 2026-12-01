@@ -12,7 +12,7 @@
 2. 安装 `age`、GNU tar 和兼容的 `mysqldump`/`mariadb-dump`。按[数据库备份配置](deployment.md#数据库备份配置)设置 `upgrade.properties` 和仅 root 可读的 MySQL defaults 文件。确认导出连接的是应用真正使用的库；导出应包含表、Flyway 历史、触发器、事件和例程。禁止 DB 事件、外部脚本、其他节点或管理操作在采集时写入/执行 DDL；不要把 API 维护模式当作停写。只有确认前提成立才设 `noExternalWriters=true`；定时执行要求这一前提对每次执行都成立。
 3. 将 [`site-backup.properties.example`](../../scripts/backup/site-backup.properties.example) 按实际路径配置为 `/etc/today-blog/site-backup.properties`（root:root、0600）。建立 root:root、0700 的 `output`，父目录也必须由 root 管理且不能被他人写入。暂存含明文，应位于加密卷，不发布为 NGINX 静态目录；磁盘预留原始 SQL、压缩 SQL、本地文件副本及密文同时存在所需空间（1 GiB 只是最低门槛）。在隔离可信机器用 `age-keygen` 生成密钥，仅将 `age1…` 公钥放到网站服务器；私钥至少保存两份独立且受保护的副本。发布签名私钥如有，单独加密离线保管，不放入站点服务器或恢复点。
 4. 保留部署时使用的原始发行 ZIP 和匹配当前 CLI 的安装脚本，放到 root 管理的目录。`releaseZip` 必须与 `/opt/today-blog/current` 的版本、构建号和发行文件摘要一致。**每次升级后**更新 `releaseZip` 指向对应的可信工件，再验证定时任务；不要用待升级的 ZIP，也不要依赖升级器留存上传的 ZIP。
-5. 清点生效配置。`source.upload` 必须指向实际 `upload/` 目录（默认 `$BLOG_DATA_ROOT/data/upload/`，或 `attachment.outside-resource` 下的 `upload/`；没有本地附件也需创建空目录）。列出应用环境、外部 YAML/密钥引用、NGINX 站点文件及 include、systemd drop-in、自定义静态文件、映射策略等；只保存重建所需数据。排除日志、缓存、临时上传、历史备份、待升级 ZIP。每项使用 `source.<标签>=绝对路径`，仅接受普通文件和目录；有符号链接时列出实际目标，并记录如何重建链接。不要整包归档 `/etc` 或整个运行时数据根目录。文件复制不保留所有者、ACL 或原权限；在恢复前把必要的权限规则、外部依赖版本和配置步骤记录为一个 `source.runbook` 文件。
+5. 清点生效配置。`source.upload` 必须指向实际 `upload/` 目录（标准部署默认为 `$BLOG_DATA_ROOT/data/upload/`，以 API 进程的 `TODAY_BLOG_DATA` 为准；没有本地附件也需创建空目录）。列出应用环境、外部 YAML/密钥引用、NGINX 站点文件及 include、systemd drop-in、自定义静态文件、映射策略等；只保存重建所需数据。排除日志、缓存、临时上传、历史备份、待升级 ZIP。每项使用 `source.<标签>=绝对路径`，仅接受普通文件和目录；有符号链接时列出实际目标，并记录如何重建链接。不要整包归档 `/etc` 或整个运行时数据根目录。文件复制不保留所有者、ACL 或原权限；在恢复前把必要的权限规则、外部依赖版本和配置步骤记录为一个 `source.runbook` 文件。
 
    `source.upload` 归属本地附件，`source.custom-static` 和 `source.website-*` 归属网站文件，其余 `source.*` 归属运行配置。如果没有外置网站文件，网站文件范围为空，发行包内静态资源由发布工件覆盖。
 
@@ -82,7 +82,7 @@ sudo systemctl list-timers today-blog-site-backup.timer
    gzip -dc database.sql.gz | mysql --defaults-file=/secure/drill-import.cnf
    ```
 
-3. 安装匹配的发布包和 CLI。先在可信渠道核对安装工件，再在**新主机**运行：`sudo bash artifacts/install-server.sh --systemd artifacts/release.zip artifacts/cli.jar`。非默认数据根目录应在安装前通过 `BLOG_DATA_ROOT` 指定。先不启动；按 `files/`、`manifest.properties` 和安全运行手册恢复附件和自定义文件，匹配 `attachment.outside-resource`，为 `today` 配置正确的读写权限。逐项审核部署配置、恢复 NGINX 路径/必要映射链接，检查 `nginx -t`；凭据指向演练环境或替换。不要恢复旧 PID、进程状态或直接执行旧升级任务。数据库内旧升级记录可作为历史参考，但归档不含旧 ZIP 和数据库备份文件，旧下载/包记录可能无法使用。
+3. 安装匹配的发布包和 CLI。先在可信渠道核对安装工件，再在**新主机**运行：`sudo bash artifacts/install-server.sh --systemd artifacts/release.zip artifacts/cli.jar`。非默认数据根目录应在安装前通过 `BLOG_DATA_ROOT` 指定。先不启动；按 `files/`、`manifest.properties` 和安全运行手册恢复附件和自定义文件，将附件放到实际 `TODAY_BLOG_DATA` 下的 `upload/`，为 `today` 配置正确的读写权限。逐项审核部署配置、恢复 NGINX 路径/必要映射链接，检查 `nginx -t`；凭据指向演练环境或替换。不要恢复旧 PID、进程状态或直接执行旧升级任务。数据库内旧升级记录可作为历史参考，但归档不含旧 ZIP 和数据库备份文件，旧下载/包记录可能无法使用。
 4. 如果有 OSS 引用，按 `oss=export` 的对象清单用配套导入工具恢复到隔离测试桶，并抽样读回验证对象内容和元数据；`oss=none` 时使用独立准备的对象副本。配置演练账号和测试访问域名。没有可用对象副本时，将对应文件访问标记为未验证或不可恢复，不连接或修改生产桶。
 5. 启动前保存 `flyway_schema_history` 的有序查询结果及行数；执行 `sudo today-blog start`，核对 `/api/internal/health` 返回 `UP:<备份构建号>`。当前启动会执行 `repair → baseline → migrate`，使用匹配版本时不应出现意外历史变化。启动后重新查询并比较；异常时保留演练日志并停止，不继续切流量。
 6. 验证公开站点、文章、评论、后台登录与页面加载，实际请求本地附件、头像、背景；对照附件记录抽样校验路径和内容。单独记录 OSS 对象来源及访问结果，不把独立副本计为本站归档的恢复成果。记录恢复点 UTC 时间、版本/构建、异地副本标识、导入和迁移结果、检查项、实际 RPO/RTO 与限制。仅解压成功、SHA-256 一致或健康接口返回 200 都不代表恢复通过。定期重演，尤其在配置、数据库版本或存储方式变化后；演练结束安全清除明文与临时实例。

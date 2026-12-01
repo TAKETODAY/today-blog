@@ -31,6 +31,8 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 
+import cn.taketoday.blog.file.FileOperations.Layout;
+import cn.taketoday.blog.file.StoredPath;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.maintenance.MaintenanceProblems;
 import cn.taketoday.blog.maintenance.MaintenanceStatus;
@@ -49,8 +51,6 @@ import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.ReleaseMapping;
 import cn.taketoday.blog.updater.ReleaseMappings;
-import cn.taketoday.blog.updater.RuntimeLayout;
-import cn.taketoday.blog.updater.StoredPath;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -119,7 +119,7 @@ class MaintenanceHttpHandler {
           UpgradeRecordService records, UpgradePathMappingService pathMappings,
           UpgradeSettingService settings, ReleaseMappingService releaseMappings,
           ReleaseMappings mappingOperations, UpgradeFiles files, UpgradePackage upgradePackage,
-          DatabaseBackupFactory backupFactory, RuntimeLayout layout) {
+          DatabaseBackupFactory backupFactory, Layout layout) {
     this.serverStatus = serverStatus;
     this.packages = packages;
     this.records = records;

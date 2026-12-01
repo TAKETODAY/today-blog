@@ -29,6 +29,8 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.BloggerService;
@@ -36,7 +38,6 @@ import cn.taketoday.blog.service.OptionService;
 import cn.taketoday.blog.updater.DatabaseBackup;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.ReleaseMappings;
-import cn.taketoday.blog.updater.RuntimeLayout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 import cn.taketoday.blog.util.BCryptPasswordEncoder;
@@ -119,15 +120,17 @@ class AppConfig implements WebMvcConfigurer {
   }
 
   @Component
-  static RuntimeLayout runtimeLayout(Environment environment) {
+  static Layout runtimeLayout(Environment environment) {
     Path defaultRoot = environment.matchesProfiles("dev")
-            ? Path.of(System.getProperty("user.home"), "today-blog") : RuntimeLayout.DEFAULT_ROOT;
-    return RuntimeLayout.fromEnvironment(System.getenv(), defaultRoot);
+            ? Path.of(System.getProperty("user.home"), "today-blog") : Layout.DEFAULT_ROOT;
+    Layout layout = Layout.fromEnvironment(System.getenv(), defaultRoot, System.getProperty("today-blog.data.path"));
+    FileOperations.configure(layout);
+    return layout;
   }
 
   @Component
   @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-  static InitializationBeanPostProcessor multipartStorage(ObjectProvider<RuntimeLayout> layouts) {
+  static InitializationBeanPostProcessor multipartStorage(ObjectProvider<Layout> layouts) {
     return new InitializationBeanPostProcessor() {
       @Override
       public Object postProcessAfterInitialization(Object bean, String beanName) {
@@ -146,7 +149,7 @@ class AppConfig implements WebMvcConfigurer {
   }
 
   @Component
-  static DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files, RuntimeLayout layout) {
+  static DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files, Layout layout) {
     Path config = Path.of(System.getenv().getOrDefault("BLOG_UPGRADE_CONFIG", DatabaseBackup.CONFIG.toString()));
     return new DatabaseBackupFactory(files, config, layout);
   }

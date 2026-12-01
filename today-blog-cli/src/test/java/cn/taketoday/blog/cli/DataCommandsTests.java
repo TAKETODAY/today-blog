@@ -25,7 +25,7 @@ import java.nio.file.Path;
 import java.util.zip.ZipFile;
 
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
-import cn.taketoday.blog.updater.RuntimeLayout;
+import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,7 +43,7 @@ class DataCommandsTests {
 
   @Test
   void exportsManagedDataAndSkipsTemporaryAndExternalFiles() throws Exception {
-    var layout = new RuntimeLayout(temp.resolve("custom-runtime"));
+    var layout = new Layout(temp.resolve("custom-runtime"));
     layout.ensureDirectories();
     Files.writeString(Files.createDirectories(layout.data().resolve("upload")).resolve("photo.png"), "photo");
     Files.writeString(Files.createDirectories(layout.backups().resolve("1")).resolve("database.sql.gz"), "backup");
