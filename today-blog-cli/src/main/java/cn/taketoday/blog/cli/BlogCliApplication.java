@@ -21,8 +21,6 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
 
-import cn.taketoday.blog.file.FileOperations;
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.DataPolicy;
 import cn.taketoday.blog.updater.DatabaseBackup;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
@@ -51,6 +49,8 @@ import static infra.app.Application.forNormalApplication;
 @InfraApplication(proxyBeanMethods = false)
 public class BlogCliApplication {
 
+  private final Path runtimeRoot = runtimeRoot();
+
   public static void main(String[] args) {
     forNormalApplication(BlogCliApplication.class)
             .bannerMode(Banner.Mode.OFF)
@@ -74,31 +74,24 @@ public class BlogCliApplication {
   }
 
   @Bean
-  InstallWizard installWizard(UpgradeFiles files, Layout layout) {
-    return new InstallWizard(installRoot(), files, layout);
+  InstallWizard installWizard(UpgradeFiles files) {
+    return new InstallWizard(installRoot(), files);
   }
 
   @Bean
-  Layout runtimeLayout() {
-    Layout layout = Layout.fromEnvironment(System.getenv(), Layout.DEFAULT_ROOT, System.getProperty("today-blog.data.path"));
-    FileOperations.configure(layout);
-    return layout;
-  }
-
-  @Bean
-  DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files, Layout layout) {
+  DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files) {
     Path config = Path.of(System.getenv().getOrDefault("BLOG_UPGRADE_CONFIG", DatabaseBackup.CONFIG.toString()));
-    return new DatabaseBackupFactory(files, config, layout);
+    return new DatabaseBackupFactory(files, config);
   }
 
   @Bean
-  ApiServiceControl serviceControl(UpgradeFiles files, Layout layout) {
+  ApiServiceControl serviceControl(UpgradeFiles files) {
     URI health = URI.create(System.getenv().getOrDefault("BLOG_HEALTH_URL",
             "http://127.0.0.1:8080/api/internal/health"));
     return switch (System.getenv().getOrDefault("BLOG_SERVICE_MANAGER", "direct")) {
       case "direct" -> {
         String launcher = System.getenv().getOrDefault("BLOG_API_LAUNCHER", "/usr/local/lib/today-blog/launch-api");
-        yield new ProcessServiceControl(installRoot(), layout, health, List.of(launcher), files);
+        yield new ProcessServiceControl(installRoot(), runtimeRoot, health, List.of(launcher), files);
       }
       case "systemd" -> new SystemdServiceControl(installRoot(), health, files);
       default -> throw new IllegalArgumentException("BLOG_SERVICE_MANAGER 必须为 direct 或 systemd");
@@ -106,22 +99,30 @@ public class BlogCliApplication {
   }
 
   @Bean
-  DataCommands dataCommands(UpgradeFiles files, DatabaseBackupFactory backups, Layout layout) {
+  DataCommands dataCommands(UpgradeFiles files, DatabaseBackupFactory backups) {
     Path policy = Path.of(System.getenv().getOrDefault("BLOG_DATA_POLICY", DataPolicy.DEFAULT_CONFIG.toString()));
-    return new DataCommands(layout, files, backups, policy);
+    return new DataCommands(runtimeRoot, files, backups, policy);
   }
 
   @Bean
   ApplicationRunner commandRunner(UpgradeFiles files, UpgradePackage packages, ReleaseMappings mappings,
           ObjectProvider<UpgradeTaskStore> stores, DatabaseBackupFactory backups, ApiServiceControl service,
-          InstallWizard wizard, DataCommands data, Layout layout) {
+          InstallWizard wizard, DataCommands data) {
     Path policy = Path.of(System.getenv().getOrDefault("BLOG_MAPPING_ROOTS", ReleaseMappings.POLICY.toString()));
-    return new BlogCommands(installRoot(), layout, policy, files, packages, mappings, stores, backups, service,
-            wizard, data);
+    return new BlogCommands(installRoot(), policy, files, packages, mappings, stores, backups, service, wizard, data);
   }
 
   private Path installRoot() {
     return Path.of(System.getenv().getOrDefault("BLOG_INSTALL_PATH", "/opt/today-blog"));
+  }
+
+  private static Path runtimeRoot() {
+    String configured = System.getenv("BLOG_DATA_ROOT");
+    Path root = configured == null || configured.isBlank() ? Path.of("/var/lib/today-blog") : Path.of(configured.trim());
+    if (!root.isAbsolute()) {
+      throw new IllegalArgumentException("BLOG_DATA_ROOT 必须是绝对路径");
+    }
+    return root.normalize();
   }
 
 }

@@ -24,9 +24,10 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
-import cn.taketoday.blog.file.FileOperations.Layout;
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.maintenance.MaintenanceProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.updater.UpgradePackage;
 import infra.beans.factory.annotation.Autowired;
 import infra.persistence.EntityManager;
 import infra.persistence.PropertyUpdateStrategy;
@@ -44,12 +45,16 @@ public class UpgradePackageService {
 
   private final EntityManager entityManager;
 
-  private final Layout layout;
+  private final Path packageDirectory;
 
   @Autowired
-  public UpgradePackageService(EntityManager entityManager, Layout layout) {
+  public UpgradePackageService(EntityManager entityManager) {
+    this(entityManager, FileOperations.forDirectory("upgrade/packages").getPath());
+  }
+
+  UpgradePackageService(EntityManager entityManager, Path packageDirectory) {
     this.entityManager = entityManager;
-    this.layout = layout;
+    this.packageDirectory = packageDirectory;
   }
 
   public List<UpgradePackageEntity> findAll() {
@@ -68,7 +73,7 @@ public class UpgradePackageService {
 
   @Transactional
   public void create(UpgradePackageEntity entity) {
-    layout.resolvePackage(entity.getLocation());
+    UpgradePackage.storedPath(entity.getLocation());
     entityManager.persist(entity);
   }
 
@@ -110,7 +115,7 @@ public class UpgradePackageService {
   @Transactional
   public void delete(long id) {
     UpgradePackageEntity entity = getById(id);
-    Path location = layout.resolvePackage(entity.getLocation());
+    Path location = packageDirectory.resolve(UpgradePackage.storedPath(entity.getLocation()));
     entityManager.delete(UpgradePackageEntity.class, id);
     deleteFile(location);
   }

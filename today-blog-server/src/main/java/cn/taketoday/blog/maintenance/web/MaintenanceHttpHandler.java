@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 
-import cn.taketoday.blog.file.FileOperations.Layout;
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.file.StoredPath;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.maintenance.MaintenanceProblems;
@@ -93,7 +93,7 @@ class MaintenanceHttpHandler {
   private final Path updater = Path.of(System.getenv().getOrDefault(
           "BLOG_UPDATER_COMMAND", "/usr/local/lib/today-blog/today-updater"));
 
-  private final Path packageRoot;
+  private final FileOperations packageDirectory;
 
   private final ServerStatus serverStatus;
 
@@ -119,7 +119,7 @@ class MaintenanceHttpHandler {
           UpgradeRecordService records, UpgradePathMappingService pathMappings,
           UpgradeSettingService settings, ReleaseMappingService releaseMappings,
           ReleaseMappings mappingOperations, UpgradeFiles files, UpgradePackage upgradePackage,
-          DatabaseBackupFactory backupFactory, Layout layout) {
+          DatabaseBackupFactory backupFactory) {
     this.serverStatus = serverStatus;
     this.packages = packages;
     this.records = records;
@@ -130,8 +130,8 @@ class MaintenanceHttpHandler {
     this.files = files;
     this.upgradePackage = upgradePackage;
     this.backupFactory = backupFactory;
-    this.state = layout.upgrade();
-    this.packageRoot = layout.packages();
+    this.state = FileOperations.forDirectory("upgrade").getPath();
+    this.packageDirectory = FileOperations.forDirectory("upgrade/packages");
   }
 
   @GET
@@ -216,9 +216,9 @@ class MaintenanceHttpHandler {
       throw new ProblemException(MaintenanceProblems.PACKAGE_SIZE_INVALID);
     }
     String id = UUID.randomUUID().toString();
-    Path directory = Files.createDirectories(packageRoot.resolve(id));
-    Path temp = directory.resolve("upload.tmp");
-    Path location = directory.resolve("package.zip");
+    FileOperations uploadDirectory = FileOperations.forDirectory("upgrade/packages/" + id);
+    Path temp = uploadDirectory.getPath("upload.tmp");
+    Path location = uploadDirectory.getPath("package.zip");
     try {
       file.transferTo(temp);
       var manifest = upgradePackage.verify(temp);
@@ -236,13 +236,13 @@ class MaintenanceHttpHandler {
       entity.setFileSize(Files.size(location));
       entity.setSha256(sha256(location));
       entity.setEntryCount(manifest.hashes().size());
-      entity.setLocation(StoredPath.relativize(packageRoot, location));
+      entity.setLocation(StoredPath.relativize(packageDirectory.getPath(), location));
       entity.setCreatedAt(Instant.now());
       packages.create(entity);
       return PackageView.from(entity);
     }
     catch (Exception error) {
-      deleteDirectory(directory);
+      deleteDirectory(uploadDirectory.getPath());
       upgradeLogger.warn("Upgrade package upload failed", error);
       throw new ProblemException(MaintenanceProblems.PACKAGE_INVALID);
     }
@@ -389,7 +389,7 @@ class MaintenanceHttpHandler {
             && updater.isAbsolute()
             && Files.isRegularFile(updater)
             && Files.isExecutable(updater)
-            && Files.isWritable(packageRoot);
+            && Files.isWritable(packageDirectory.getPath());
     return Map.of("updaterReady", updaterReady,
             "backupReady", backupReady,
             "backupFreeBytes", backupFreeBytes,

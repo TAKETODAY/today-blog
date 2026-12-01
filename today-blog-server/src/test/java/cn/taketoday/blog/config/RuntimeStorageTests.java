@@ -18,11 +18,9 @@
 package cn.taketoday.blog.config;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.util.FileUtils;
 import infra.beans.factory.InitializationBeanPostProcessor;
 import infra.context.annotation.AnnotationConfigApplicationContext;
@@ -39,9 +37,6 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
  */
 class RuntimeStorageTests {
 
-  @TempDir
-  Path temp;
-
   @Test
   void resolvesOldLocationsRelativeToTheUploadDirectory() {
     assertThat(FileUtils.relativeUploadPath("upload/image/photo.png")).isEqualTo("image/photo.png");
@@ -56,11 +51,8 @@ class RuntimeStorageTests {
 
   @Test
   void storesMultipartFilesUnderRuntimeTmpWithoutChangingTheUploadThreshold() {
-    Path root = temp.resolve("custom-runtime");
     try (var context = new AnnotationConfigApplicationContext()) {
-      context.registerBean(Layout.class, () -> new Layout(root));
-      context.registerBean(InitializationBeanPostProcessor.class,
-              () -> AppConfig.multipartStorage(context.getBeanProvider(Layout.class)));
+      context.registerBean(InitializationBeanPostProcessor.class, AppConfig::multipartStorage);
       context.registerBean(DefaultMultipartParser.class, () -> {
         var parser = new DefaultMultipartParser();
         parser.setThreshold(32 * 1024);
@@ -69,6 +61,7 @@ class RuntimeStorageTests {
       context.refresh();
 
       var parser = context.getBean(DefaultMultipartParser.class);
+      Path root = Path.of(System.getenv("BLOG_DATA_ROOT"));
       assertThat(parser.getTempRepository()).isEqualTo(root.resolve("tmp/multipart")).isDirectory();
       assertThat(parser.getThreshold()).isEqualTo(32 * 1024);
     }

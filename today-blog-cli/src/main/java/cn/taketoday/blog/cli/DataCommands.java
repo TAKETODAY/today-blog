@@ -31,7 +31,9 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
@@ -43,7 +45,6 @@ import cn.taketoday.blog.updater.DataPolicy;
 import cn.taketoday.blog.updater.DatabaseBackup;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.DatabaseBackupResult;
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 /**
@@ -72,7 +73,19 @@ final class DataCommands {
           数据根目录由 BLOG_DATA_ROOT 指定，默认 /var/lib/today-blog。
           """;
 
-  private final Layout layout;
+  private final Path root;
+
+  private final Path dataDirectory;
+
+  private final Path backupDirectory;
+
+  private final Path packageDirectory;
+
+  private final Path logDirectory;
+
+  private final Path tempDirectory;
+
+  private final Map<Path, String> directories = new LinkedHashMap<>();
 
   private final UpgradeFiles files;
 
@@ -82,8 +95,20 @@ final class DataCommands {
 
   private final PrintStream out = System.out;
 
-  DataCommands(Layout layout, UpgradeFiles files, DatabaseBackupFactory backups, Path policyPath) {
-    this.layout = layout;
+  DataCommands(Path root, UpgradeFiles files, DatabaseBackupFactory backups, Path policyPath) {
+    this.root = root;
+    this.dataDirectory = root.resolve("data");
+    this.backupDirectory = root.resolve("backups/db");
+    this.packageDirectory = root.resolve("upgrade/packages");
+    this.logDirectory = root.resolve("logs");
+    this.tempDirectory = root.resolve("tmp");
+    directories.put(dataDirectory, "业务数据");
+    directories.put(backupDirectory, "数据库备份");
+    directories.put(root.resolve("upgrade"), "升级状态");
+    directories.put(packageDirectory, "升级包");
+    directories.put(logDirectory, "API 日志");
+    directories.put(tempDirectory, "临时文件");
+    directories.put(tempDirectory.resolve("multipart"), "上传临时文件");
     this.files = files;
     this.backups = backups;
     this.policyPath = policyPath;
@@ -109,12 +134,12 @@ final class DataCommands {
   }
 
   private void status() throws IOException {
-    out.println("数据根目录: " + layout.root());
-    if (!Files.isDirectory(layout.root(), LinkOption.NOFOLLOW_LINKS)) {
+    out.println("数据根目录: " + root);
+    if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
       out.println("  目录尚未创建，请执行 install-server.sh。");
       return;
     }
-    for (var entry : layout.directories().entrySet()) {
+    for (var entry : directories.entrySet()) {
       Path directory = entry.getKey();
       if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
         out.println("  %-12s %s（未创建）".formatted(entry.getValue(), display(directory)));
@@ -124,7 +149,7 @@ final class DataCommands {
       out.println("  %-12s %s  文件 %d 个，占用 %s".formatted(
               entry.getValue(), display(directory), usage.files(), human(usage.bytes())));
     }
-    FileStore store = Files.getFileStore(layout.root());
+    FileStore store = Files.getFileStore(root);
     long total = store.getTotalSpace();
     long usable = store.getUsableSpace();
     long used = total - usable;
@@ -157,12 +182,13 @@ final class DataCommands {
   }
 
   private void listBackups() throws IOException {
-    List<Path> entries = listDirectories(layout.backups());
+    Path root = backupDirectory;
+    List<Path> entries = listDirectories(root);
     if (entries.isEmpty()) {
-      out.println("没有数据库备份: " + layout.backups());
+      out.println("没有数据库备份: " + root);
       return;
     }
-    out.println("数据库备份: " + layout.backups());
+    out.println("数据库备份: " + root);
     for (Path entry : entries) {
       Path archive = entry.resolve("database.sql.gz");
       out.println("  %s  %s  %s".formatted(entry.getFileName(),
@@ -171,12 +197,13 @@ final class DataCommands {
   }
 
   private void listPackages() throws IOException {
-    List<Path> entries = listDirectories(layout.packages());
+    Path root = packageDirectory;
+    List<Path> entries = listDirectories(root);
     if (entries.isEmpty()) {
-      out.println("没有升级包: " + layout.packages());
+      out.println("没有升级包: " + root);
       return;
     }
-    out.println("升级包: " + layout.packages());
+    out.println("升级包: " + root);
     for (Path entry : entries) {
       Path archive = entry.resolve("package.zip");
       out.println("  %s  %s  %s".formatted(entry.getFileName(),
@@ -185,12 +212,13 @@ final class DataCommands {
   }
 
   private void listLogs() throws IOException {
-    if (!Files.isDirectory(layout.logs(), LinkOption.NOFOLLOW_LINKS)) {
-      out.println("没有日志目录: " + layout.logs());
+    Path root = logDirectory;
+    if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
+      out.println("没有日志目录: " + root);
       return;
     }
-    out.println("API 日志: " + layout.logs());
-    try (var paths = Files.list(layout.logs())) {
+    out.println("API 日志: " + root);
+    try (var paths = Files.list(root)) {
       List<Path> entries = paths.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
               .sorted(Comparator.comparing(DataCommands::modified).reversed())
               .toList();
@@ -205,23 +233,23 @@ final class DataCommands {
 
   private void check() throws IOException {
     List<String> failures = new ArrayList<>();
-    if (!Files.isDirectory(layout.root(), LinkOption.NOFOLLOW_LINKS)) {
-      failures.add("数据根目录不存在: " + layout.root());
+    if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
+      failures.add("数据根目录不存在: " + root);
       throw new IOException(String.join("；", failures));
     }
-    requireOwned(layout.root(), "数据根目录", "root", failures);
-    for (var entry : layout.directories().entrySet()) {
+    requireOwned(root, "数据根目录", "root", failures);
+    for (var entry : directories.entrySet()) {
       Path directory = entry.getKey();
       if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
         out.println("[缺失] %s %s".formatted(entry.getValue(), display(directory)));
         continue;
       }
-      String owner = directory.equals(layout.data()) || directory.equals(layout.packages())
-              || directory.equals(layout.tmp()) ? "today" : "root";
+      String owner = directory.equals(dataDirectory) || directory.equals(packageDirectory)
+              || directory.equals(tempDirectory) ? "today" : "root";
       boolean safe = requireOwned(directory, entry.getValue(), owner, failures);
       out.println("[%s] %s %s".formatted(safe ? "正常" : "风险", entry.getValue(), display(directory)));
     }
-    FileStore store = Files.getFileStore(layout.root());
+    FileStore store = Files.getFileStore(root);
     DataPolicy policy = loadPolicy();
     out.println("可用空间: %s，阈值 %s".formatted(human(store.getUsableSpace()),
             human(policy.warningFreeBytes())));
@@ -251,22 +279,22 @@ final class DataCommands {
   private int prunedCount;
 
   private void pruneBackups(int keep, boolean apply) throws IOException {
-    List<Path> deletions = obsolete(listDirectories(layout.backups()), keep, path ->
+    List<Path> deletions = obsolete(listDirectories(backupDirectory), keep, path ->
             Files.exists(path.resolve(".protected"), LinkOption.NOFOLLOW_LINKS));
     prune("数据库备份", deletions, apply);
   }
 
   private void prunePackages(int keep, boolean apply) throws IOException {
-    List<Path> deletions = obsolete(listDirectories(layout.packages()), keep, path -> false);
+    List<Path> deletions = obsolete(listDirectories(packageDirectory), keep, path -> false);
     prune("升级包", deletions, apply);
   }
 
   private void pruneLogs(int days, boolean apply) throws IOException {
-    if (!Files.isDirectory(layout.logs(), LinkOption.NOFOLLOW_LINKS)) {
+    if (!Files.isDirectory(logDirectory, LinkOption.NOFOLLOW_LINKS)) {
       return;
     }
     Instant cutoff = Instant.now().minusSeconds(days * 86400L);
-    try (var paths = Files.list(layout.logs())) {
+    try (var paths = Files.list(logDirectory)) {
       List<Path> deletions = paths
               .filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
               .filter(path -> modified(path).isBefore(cutoff))
@@ -277,7 +305,7 @@ final class DataCommands {
 
   private void prune(String label, List<Path> deletions, boolean apply) throws IOException {
     for (Path path : deletions) {
-      out.println("  %s 删除 %s".formatted(apply ? "已" : "将", layout.relative(path)));
+      out.println("  %s 删除 %s".formatted(apply ? "已" : "将", root.relativize(path)));
       if (apply) {
         delete(path);
       }
@@ -287,7 +315,7 @@ final class DataCommands {
 
   private void backup(Options options) throws Exception {
     int timeout = options.intValue("timeout", 600);
-    Files.createDirectories(layout.backups());
+    Files.createDirectories(backupDirectory);
     String id = STAMP.format(Instant.now());
     DatabaseBackupResult result = backups.configured().create(id, timeout);
     out.println("备份完成: " + result.location());
@@ -315,12 +343,12 @@ final class DataCommands {
     if (!Files.isRegularFile(credentials, LinkOption.NOFOLLOW_LINKS)) {
       throw new IOException("数据库凭据文件不存在: " + credentials);
     }
-    Files.createDirectories(layout.tmp());
+    Files.createDirectories(tempDirectory);
     long needed = Math.max(Files.size(archive) * 5, 64L * 1024 * 1024);
-    if (Files.getFileStore(layout.tmp()).getUsableSpace() < needed) {
+    if (Files.getFileStore(tempDirectory).getUsableSpace() < needed) {
       throw new IOException("临时目录可用空间不足，恢复至少需要 " + human(needed));
     }
-    Path sql = new java.io.File(layout.tmp().toFile(), "restore-" + UUID.randomUUID() + ".sql").toPath();
+    Path sql = tempDirectory.resolve("restore-" + UUID.randomUUID() + ".sql");
     try {
       out.println("解压备份到临时文件: " + sql);
       try (var input = new GZIPInputStream(Files.newInputStream(archive));
@@ -350,27 +378,27 @@ final class DataCommands {
     Path output = options.value("output") == null
             ? Path.of("today-blog-data-" + STAMP.format(Instant.now()) + ".zip").toAbsolutePath().normalize()
             : Path.of(options.value("output")).toAbsolutePath().normalize();
-    if (output.startsWith(layout.root())) {
+    if (output.startsWith(root)) {
       throw new IOException("导出文件不能位于数据根目录内: " + output);
     }
     if (Files.exists(output, LinkOption.NOFOLLOW_LINKS)) {
       throw new IOException("导出文件已存在: " + output);
     }
     List<Path> sources = new ArrayList<>();
-    sources.add(layout.data());
-    sources.add(layout.backups());
-    sources.add(layout.packages());
+    sources.add(dataDirectory);
+    sources.add(backupDirectory);
+    sources.add(packageDirectory);
     if (options.has("include-logs")) {
-      sources.add(layout.logs());
+      sources.add(logDirectory);
     }
     long entries = 0;
     try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(output))) {
       for (Path source : sources) {
-        entries += zip(source, layout.root().relativize(source), zip);
+        entries += zip(source, root.relativize(source), zip);
       }
       Properties manifest = new Properties();
       manifest.setProperty("created", Instant.now().toString());
-      manifest.setProperty("root", layout.root().toString());
+      manifest.setProperty("root", root.toString());
       manifest.setProperty("entries", Long.toString(entries));
       ZipEntry entry = new ZipEntry("today-blog-data/META-INF/export.properties");
       zip.putNextEntry(entry);

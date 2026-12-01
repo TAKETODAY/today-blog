@@ -21,6 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -35,9 +37,9 @@ import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import cn.taketoday.blog.file.StoredPath;
 import cn.taketoday.blog.updater.DatabaseBackupResult;
 import cn.taketoday.blog.updater.ReleaseMappings;
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 
@@ -54,6 +56,10 @@ class UpgradeTests {
 
   @TempDir
   Path temp;
+
+  private Path packageDirectory() {
+    return temp.resolve("upgrade/packages");
+  }
 
   @Test
   @EnabledOnOs(OS.LINUX)
@@ -117,6 +123,24 @@ class UpgradeTests {
   }
 
   @Test
+  void storedPackagePathResolvesUnderTheCurrentPackageDirectory() {
+    Path original = packageDirectory();
+    Path relocated = temp.resolve("relocated/packages");
+    String stored = StoredPath.relativize(original, original.resolve("123/package.zip"));
+
+    assertThat(stored).isEqualTo("123/package.zip");
+    assertThat(relocated.resolve(UpgradePackage.storedPath(stored)))
+            .isEqualTo(relocated.resolve("123/package.zip"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "", "/srv/blog/upgrade/packages/123/package.zip", "C:/123/package.zip",
+          "../package.zip", "123/../package.zip", "123//package.zip", "123/other.zip", "package.zip" })
+  void rejectsInvalidStoredPackagePaths(String location) {
+    assertThatThrownBy(() -> UpgradePackage.storedPath(location)).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
   @EnabledOnOs(OS.LINUX)
   void installsAndVerifiesNewRelease() throws Exception {
     Scenario scenario = scenario(false);
@@ -176,7 +200,7 @@ class UpgradeTests {
     executor(scenario, new FakeService(false, false), store,
             (id, timeout) -> backup(scenario, id)).execute(scenario.task);
     assertThat(store.deletedPackage).isEqualTo(10L);
-    assertThat(Files.exists(new Layout(temp).resolvePackage(scenario.task.packagePath()))).isFalse();
+    assertThat(packageDirectory().resolve(scenario.task.packagePath())).doesNotExist();
   }
 
   @Test
@@ -193,7 +217,7 @@ class UpgradeTests {
     metadata.setProperty("build", "1");
     files.write(old.getParent().resolve("release.properties"), metadata);
     Files.createSymbolicLink(root.resolve("current"), old.getParent());
-    Path upload = Files.createDirectories(new Layout(temp).packages().resolve("test-upload")).resolve("package.zip");
+    Path upload = Files.createDirectories(packageDirectory().resolve("test-upload")).resolve("package.zip");
     Files.move(archive(null, false, false), upload);
     UpgradeTask task = new UpgradeTask(1L, 10L, "test-upload/package.zip",
             "3.4", 2, 1L, true, 600, 90, deletePackage, List.of());
@@ -240,7 +264,8 @@ class UpgradeTests {
 
   private UpgradeExecutor executor(Scenario scenario, UpgradeExecutor.ServiceControl service,
           UpgradeTaskStore store, UpgradeExecutor.BackupControl backup) {
-    return new UpgradeExecutor(scenario.root, new Layout(temp), temp.resolve("mapping-policy"),
+    return new UpgradeExecutor(scenario.root, temp.resolve("upgrade"),
+            packageDirectory(), temp.resolve("mapping-policy"),
             files, packages, mappings, service, store, backup);
   }
 

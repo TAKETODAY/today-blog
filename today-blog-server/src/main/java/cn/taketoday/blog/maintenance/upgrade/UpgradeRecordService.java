@@ -23,8 +23,8 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.file.StoredPath;
+import cn.taketoday.blog.updater.UpgradePackage;
 import cn.taketoday.blog.maintenance.MaintenanceProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import infra.persistence.EntityManager;
@@ -53,11 +53,8 @@ public class UpgradeRecordService {
 
   private final EntityManager entityManager;
 
-  private final Layout layout;
-
-  public UpgradeRecordService(EntityManager entityManager, Layout layout) {
+  public UpgradeRecordService(EntityManager entityManager) {
     this.entityManager = entityManager;
-    this.layout = layout;
   }
 
   public List<UpgradeRecordEntity> findAll() {
@@ -76,7 +73,7 @@ public class UpgradeRecordService {
 
   @Transactional
   public void create(UpgradeRecordEntity entity) {
-    layout.resolvePackage(entity.getPackagePath());
+    UpgradePackage.storedPath(entity.getPackagePath());
     if (entity.getReleasePath() != null) {
       StoredPath.parse(entity.getReleasePath());
     }

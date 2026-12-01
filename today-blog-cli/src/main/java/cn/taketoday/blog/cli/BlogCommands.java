@@ -26,11 +26,11 @@ import java.time.Instant;
 import java.util.Properties;
 import java.util.Set;
 
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.updater.BackupJob;
 import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.ReleaseMappings;
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -60,7 +60,6 @@ final class BlogCommands implements ApplicationRunner {
           """;
 
   private final Path root;
-  private final Layout layout;
   private final Path policy;
   private final UpgradeFiles files;
   private final UpgradePackage packages;
@@ -73,11 +72,10 @@ final class BlogCommands implements ApplicationRunner {
 
   private final DataCommands data;
 
-  BlogCommands(Path root, Layout layout, Path policy, UpgradeFiles files, UpgradePackage packages,
+  BlogCommands(Path root, Path policy, UpgradeFiles files, UpgradePackage packages,
           ReleaseMappings mappings, ObjectProvider<UpgradeTaskStore> stores, DatabaseBackupFactory backups,
           ApiServiceControl service, InstallWizard wizard, DataCommands data) {
     this.root = root;
-    this.layout = layout;
     this.policy = policy;
     this.files = files;
     this.packages = packages;
@@ -202,7 +200,8 @@ final class BlogCommands implements ApplicationRunner {
     files.checkId(taskId);
     long id = Long.parseLong(taskId);
     UpgradeTaskStore store = stores.get();
-    UpgradeExecutor executor = new UpgradeExecutor(root, layout, policy, files, packages, mappings,
+    UpgradeExecutor executor = new UpgradeExecutor(root, FileOperations.forDirectory("upgrade").getPath(),
+            FileOperations.forDirectory("upgrade/packages").getPath(), policy, files, packages, mappings,
             service, store, (backupId, timeout) -> backups.configured().create(backupId, timeout));
     if (!executor.execute(store.load(id))) {
       throw new IOException("升级未成功，已回滚到旧版本；请查看任务 " + id + " 的记录");

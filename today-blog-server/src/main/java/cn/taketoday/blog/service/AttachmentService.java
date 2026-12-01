@@ -42,7 +42,6 @@ import infra.transaction.annotation.Transactional;
 import infra.transaction.support.TransactionOperations;
 import infra.web.multipart.Part;
 import infra.web.server.InternalServerException;
-import lombok.RequiredArgsConstructor;
 
 /**
  * 附件服务
@@ -51,7 +50,6 @@ import lombok.RequiredArgsConstructor;
  * @since 2019-03-16 14:46
  */
 @Service
-@RequiredArgsConstructor
 public class AttachmentService {
 
   private final EntityManager entityManager;
@@ -59,6 +57,15 @@ public class AttachmentService {
   private final OssOperations ossOperations;
 
   private final TransactionOperations txOperations;
+
+  private final FileOperations attachments;
+
+  public AttachmentService(EntityManager entityManager, OssOperations ossOperations, TransactionOperations txOperations) {
+    this.entityManager = entityManager;
+    this.ossOperations = ossOperations;
+    this.txOperations = txOperations;
+    this.attachments = FileOperations.attachments;
+  }
 
   /**
    * 新增附件信息
@@ -110,7 +117,7 @@ public class AttachmentService {
     // 先删除数据库，可以回滚
     entityManager.delete(Attachment.class, attachId);
 
-    FileOperations.attachments.delete(FileUtils.relativeUploadPath(attachment.getLocation()));
+    attachments.delete(FileUtils.relativeUploadPath(attachment.getLocation()));
 
     // 删除远程OSS
 
@@ -151,7 +158,7 @@ public class AttachmentService {
   }
 
   private File saveFile(Part file, String uploadUri) {
-    return FileOperations.attachments.persist(FileUtils.relativeUploadPath(uploadUri), file::transferTo)
+    return attachments.persist(FileUtils.relativeUploadPath(uploadUri), file::transferTo)
             .onFailedThrow(cause -> new InternalServerException("本地附件保存失败", cause))
             .get();
   }
@@ -209,7 +216,7 @@ public class AttachmentService {
       // 数据库删除之后文件没有删除可以回滚
       entityManager.updateById(update);
 
-      File dest = FileOperations.attachments.getLocalFile(FileUtils.relativeUploadPath(attachment.getLocation()));
+      File dest = attachments.getLocalFile(FileUtils.relativeUploadPath(attachment.getLocation()));
       ossOperations.uploadFile(attachment.getLocation(), dest);
     }
     else {

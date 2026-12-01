@@ -25,7 +25,6 @@ import java.nio.file.Path;
 import java.util.zip.ZipFile;
 
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,18 +42,17 @@ class DataCommandsTests {
 
   @Test
   void exportsManagedDataAndSkipsTemporaryAndExternalFiles() throws Exception {
-    var layout = new Layout(temp.resolve("custom-runtime"));
-    layout.ensureDirectories();
-    Files.writeString(Files.createDirectories(layout.data().resolve("upload")).resolve("photo.png"), "photo");
-    Files.writeString(Files.createDirectories(layout.backups().resolve("1")).resolve("database.sql.gz"), "backup");
-    Files.writeString(Files.createDirectories(layout.packages().resolve("1")).resolve("package.zip"), "package");
-    Files.writeString(Files.createDirectories(layout.multipart()).resolve("request.tmp"), "temporary");
+    Path root = temp.resolve("custom-runtime");
+    Files.writeString(Files.createDirectories(root.resolve("data/upload")).resolve("photo.png"), "photo");
+    Files.writeString(Files.createDirectories(root.resolve("backups/db/1")).resolve("database.sql.gz"), "backup");
+    Files.writeString(Files.createDirectories(root.resolve("upgrade/packages/1")).resolve("package.zip"), "package");
+    Files.writeString(Files.createDirectories(root.resolve("tmp/multipart")).resolve("request.tmp"), "temporary");
     Files.writeString(Files.createDirectories(temp.resolve("external")).resolve("legacy.png"), "external");
-    Files.writeString(layout.logs().resolve("blog-api.log"), "log");
+    Files.writeString(Files.createDirectories(root.resolve("logs")).resolve("blog-api.log"), "log");
 
     var files = new UpgradeFiles();
-    var backups = new DatabaseBackupFactory(files, temp.resolve("upgrade.properties"), layout);
-    var commands = new DataCommands(layout, files, backups, temp.resolve("data.properties"));
+    var backups = new DatabaseBackupFactory(files, temp.resolve("upgrade.properties"));
+    var commands = new DataCommands(root, files, backups, temp.resolve("data.properties"));
     Path output = temp.resolve("export.zip");
     commands.run(new String[] { "export", "--output", output.toString() });
 

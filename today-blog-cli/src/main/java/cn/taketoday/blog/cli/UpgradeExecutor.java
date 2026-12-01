@@ -31,11 +31,10 @@ import java.util.Comparator;
 import java.util.Properties;
 import java.util.Set;
 
+import cn.taketoday.blog.file.StoredPath;
 import cn.taketoday.blog.updater.DatabaseBackupResult;
 import cn.taketoday.blog.updater.ReleaseMapping;
 import cn.taketoday.blog.updater.ReleaseMappings;
-import cn.taketoday.blog.file.FileOperations.Layout;
-import cn.taketoday.blog.file.StoredPath;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 
@@ -49,7 +48,9 @@ public final class UpgradeExecutor {
 
   private final Path root;
 
-  private final Layout layout;
+  private final Path upgradeDirectory;
+
+  private final Path packageDirectory;
 
   private final Path mappingPolicy;
 
@@ -65,11 +66,13 @@ public final class UpgradeExecutor {
 
   private final BackupControl backup;
 
-  public UpgradeExecutor(Path root, Layout layout, Path mappingPolicy, UpgradeFiles files,
+  public UpgradeExecutor(Path root, Path upgradeDirectory, Path packageDirectory,
+          Path mappingPolicy, UpgradeFiles files,
           UpgradePackage packages, ReleaseMappings mappings, ServiceControl service,
           UpgradeTaskStore store, BackupControl backup) {
     this.root = root.toAbsolutePath().normalize();
-    this.layout = layout;
+    this.upgradeDirectory = upgradeDirectory;
+    this.packageDirectory = packageDirectory;
     this.mappingPolicy = mappingPolicy.toAbsolutePath().normalize();
     this.files = files;
     this.packages = packages;
@@ -158,7 +161,7 @@ public final class UpgradeExecutor {
         switched = true;
         store.started(id, StoredPath.relativize(root, release));
         if (!task.mappings().isEmpty()) {
-          mappings.publish(root, layout.upgrade(), task.mappings(), mappings.roots(mappingPolicy));
+          mappings.publish(root, upgradeDirectory, task.mappings(), mappings.roots(mappingPolicy));
         }
         service.restart();
         store.status(id, "HEALTH_CHECKING", "等待新版本健康检查");
@@ -214,9 +217,9 @@ public final class UpgradeExecutor {
       Path path = Path.of(location);
       if (path.isAbsolute()) {
         // CLI 先于 API 更新时，启动新版本前 Flyway 尚未迁移已有任务。
-        location = StoredPath.relativize(layout.packages(), path);
+        location = StoredPath.relativize(packageDirectory, path);
       }
-      return layout.resolvePackage(location).getParent().getFileName();
+      return UpgradePackage.storedPath(location).getParent().getFileName();
     }
     catch (IllegalArgumentException invalid) {
       throw new IOException("升级包必须位于上传目录内", invalid);
@@ -224,7 +227,7 @@ public final class UpgradeExecutor {
   }
 
   private SecureDirectoryStream<Path> openPackageRoot() throws IOException {
-    var directory = Files.newDirectoryStream(layout.packages());
+    var directory = Files.newDirectoryStream(packageDirectory);
     if (directory instanceof SecureDirectoryStream<Path> secure) {
       return secure;
     }

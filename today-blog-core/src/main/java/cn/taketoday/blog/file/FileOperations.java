@@ -26,8 +26,6 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 import cn.taketoday.blog.util.ReturnValue;
 import cn.taketoday.blog.util.Status;
@@ -42,6 +40,8 @@ import infra.util.SystemPropertyUtils;
 import infra.util.function.IOConsumer;
 
 /**
+ * 针对单个目录的文件操作。
+ *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/11/25
  */
@@ -49,13 +49,15 @@ public class FileOperations {
 
   private static final Logger log = LoggerFactory.getLogger(FileOperations.class);
 
-  private static volatile Layout layout = Layout.fromEnvironment();
+  private static final String BLOG_DATA_ENV = "TODAY_BLOG_DATA";
 
-  public static final FileOperations attachments = new FileOperations(layout.uploads().toFile(), "upload");
+  private static final File baseDataPath = basePath();
 
-  public static final FileOperations tempFile = new FileOperations(layout.data().resolve("temp").toFile(), "temp");
+  public static final FileOperations attachments = FileOperations.forDirectory("upload");
 
-  private volatile File directory;
+  public static final FileOperations tempFile = forDirectory("temp", true);
+
+  private final File directory;
 
   private final String name;
 
@@ -189,10 +191,12 @@ public class FileOperations {
   // Static Factory Methods
 
   /**
-   * for sub directory
+   * 创建指定目录并返回对应的文件操作。业务目录相对于附件数据根目录；
+   * {@code data}、{@code backups}、{@code upgrade}、{@code logs} 和 {@code tmp}
+   * 相对于 {@code BLOG_DATA_ROOT}。
    *
-   * @param sub Directory
-   * @return Directory operations
+   * @param sub 规范化的相对目录路径
+   * @return 指定目录的文件操作
    */
   public static FileOperations forDirectory(String sub) {
     return forDirectory(sub, false);
@@ -200,8 +204,7 @@ public class FileOperations {
 
   public static FileOperations forDirectory(String sub, boolean cleanOnStartup) {
     Assert.notNull(sub, "sub dir is required");
-    Path path = "upload".equals(sub) ? layout.uploads() : layout.data().resolve(StoredPath.parse(sub));
-    File directory = path.toFile();
+    File directory = directoryPath(sub);
     if (cleanOnStartup && directory.exists()) {
       Assert.state(FileSystemUtils.deleteRecursively(directory), () -> "Directory: '" + directory + "' delete failed");
     }
@@ -215,151 +218,38 @@ public class FileOperations {
     return tempFile;
   }
 
-  /**
-   * 设置当前进程使用的运行时目录布局。
-   *
-   * @param configured 运行时目录布局
-   */
-  public static void configure(Layout configured) {
-    Assert.notNull(configured, "layout is required");
-    layout = configured;
-    attachments.directory = configured.uploads().toFile();
-    tempFile.directory = configured.data().resolve("temp").toFile();
+  private static File directoryPath(String sub) {
+    Path path = StoredPath.parse(sub);
+    File root = switch (path.getName(0).toString()) {
+      case "data", "backups", "upgrade", "logs", "tmp" -> runtimeRoot();
+      default -> baseDataPath;
+    };
+    return root.toPath().resolve(path).toFile();
   }
 
-  /**
-   * 获取当前进程的运行时目录布局。读取布局不会创建或清理目录。
-   */
-  public static Layout layout() {
-    return layout;
+  private static File runtimeRoot() {
+    String configured = System.getenv("BLOG_DATA_ROOT");
+    Path root = StringUtils.hasText(configured) ? Path.of(configured.trim()) : Path.of("/var/lib/today-blog");
+    Assert.isTrue(root.isAbsolute(), "BLOG_DATA_ROOT 必须是绝对路径");
+    return root.normalize().toFile();
   }
 
-  /**
-   * API 和 CLI 共用的运行时数据目录布局。
-   */
-  public static final class Layout {
-
-    public static final String ROOT_ENVIRONMENT = "BLOG_DATA_ROOT";
-
-    public static final Path DEFAULT_ROOT = Path.of("/var/lib/today-blog");
-
-    private final Path root;
-
-    private final Path attachmentData;
-
-    public Layout(Path root) {
-      this(root, null);
+  private static File basePath() {
+    String resPath = System.getenv(BLOG_DATA_ENV);
+    if (StringUtils.hasText(resPath)) {
+      return new File(resPath);
     }
 
-    private Layout(Path root, Path attachmentData) {
-      if (root == null || !root.isAbsolute()) {
-        throw new IllegalArgumentException("运行时数据根目录必须是绝对路径");
-      }
-      this.root = root.normalize();
-      this.attachmentData = attachmentData == null ? data() : attachmentData.toAbsolutePath().normalize();
+    resPath = System.getProperty("today-blog.data.path");
+    if (StringUtils.hasText(resPath)) {
+      resPath = SystemPropertyUtils.resolvePlaceholders(resPath, true);
+      resPath = SystemPropertyUtils.resolvePlaceholders(resPath, true);
+      return new File(resPath);
     }
-
-    public static Layout fromEnvironment() {
-      Path defaultRoot = System.getProperty("infra.profiles.active", "").contains("prod")
-              ? DEFAULT_ROOT : Path.of(System.getProperty("user.home"), "today-blog");
-      return fromEnvironment(System.getenv(), defaultRoot, System.getProperty("today-blog.data.path"));
+    if (StringUtils.hasText(System.getenv("BLOG_DATA_ROOT"))) {
+      return new File(runtimeRoot(), "data");
     }
-
-    public static Layout fromEnvironment(Map<String, String> environment) {
-      return fromEnvironment(environment, DEFAULT_ROOT);
-    }
-
-    public static Layout fromEnvironment(Map<String, String> environment, Path defaultRoot) {
-      return fromEnvironment(environment, defaultRoot, null);
-    }
-
-    public static Layout fromEnvironment(Map<String, String> environment, Path defaultRoot, String dataProperty) {
-      String configured = environment.get(ROOT_ENVIRONMENT);
-      Path root = configured == null || configured.isBlank() ? defaultRoot : Path.of(configured.trim());
-      String data = environment.get("TODAY_BLOG_DATA");
-      if (!StringUtils.hasText(data) && StringUtils.hasText(dataProperty)) {
-        data = SystemPropertyUtils.resolvePlaceholders(dataProperty, true);
-      }
-      return new Layout(root, StringUtils.hasText(data) ? Path.of(data) : null);
-    }
-
-    public Path root() {
-      return root;
-    }
-
-    public Path data() {
-      return root.resolve("data");
-    }
-
-    public Path attachmentData() {
-      return attachmentData;
-    }
-
-    public Path uploads() {
-      return attachmentData.resolve("upload");
-    }
-
-    public Path backups() {
-      return root.resolve("backups").resolve("db");
-    }
-
-    public Path upgrade() {
-      return root.resolve("upgrade");
-    }
-
-    public Path packages() {
-      return upgrade().resolve("packages");
-    }
-
-    public Path resolvePackage(String location) {
-      Path path = StoredPath.parse(location);
-      if (path.getNameCount() != 2 || !path.getFileName().toString().equals("package.zip")) {
-        throw new IllegalArgumentException("升级包必须位于上传目录内");
-      }
-      return packages().resolve(path);
-    }
-
-    public Path logs() {
-      return root.resolve("logs");
-    }
-
-    public Path tmp() {
-      return root.resolve("tmp");
-    }
-
-    public Path multipart() {
-      return tmp().resolve("multipart");
-    }
-
-    /**
-     * 按显示顺序返回受统一数据根目录管理的目录。
-     */
-    public Map<Path, String> directories() {
-      Map<Path, String> directories = new LinkedHashMap<>();
-      directories.put(data(), "业务数据");
-      directories.put(backups(), "数据库备份");
-      directories.put(upgrade(), "升级状态");
-      directories.put(packages(), "升级包");
-      directories.put(logs(), "API 日志");
-      directories.put(tmp(), "临时文件");
-      directories.put(multipart(), "上传临时文件");
-      return directories;
-    }
-
-    public void ensureDirectories() throws IOException {
-      for (Path directory : directories().keySet()) {
-        Files.createDirectories(directory);
-      }
-    }
-
-    public String relative(Path path) {
-      Path normalized = path.toAbsolutePath().normalize();
-      if (!normalized.startsWith(root)) {
-        return normalized.toString();
-      }
-      return normalized.equals(root) ? "." : root.relativize(normalized).toString();
-    }
-
+    return new File(System.getProperty("user.dir") + "/today-blog/data/");
   }
 
 }

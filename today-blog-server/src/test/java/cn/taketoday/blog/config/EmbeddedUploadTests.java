@@ -63,13 +63,15 @@ class EmbeddedUploadTests {
   @TempDir
   Path temp;
 
+  private final FileOperations attachments = FileOperations.attachments;
+
   Path fixtures;
 
   Path uploadedFile;
 
   @BeforeEach
   void createFixtureDirectory() throws Exception {
-    fixtures = Files.createTempDirectory(Files.createDirectories(FileOperations.attachments.getPath()), "embedded-test-");
+    fixtures = Files.createTempDirectory(attachments.getPath(), "embedded-test-");
   }
 
   @AfterEach
@@ -111,7 +113,7 @@ class EmbeddedUploadTests {
       }).when(part).transferTo(any(File.class));
       var attachment = context.getBean(AttachmentService.class).upload(part, null);
 
-      Path expected = FileOperations.attachments.getPath().resolve(FileUtils.relativeUploadPath(attachment.getUri()));
+      Path expected = attachments.getPath(FileUtils.relativeUploadPath(attachment.getUri()));
       assertThat(uploadedFile).isEqualTo(expected).hasContent("new photo");
       var mvc = MockMvcTester.from(context);
       var uri = new URI(null, null, attachment.getUri(), null);

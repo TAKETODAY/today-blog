@@ -33,7 +33,11 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** 完整发行包校验。摘要仅检查完整性，不验证发布者身份；所有安装文件必须列入清单。 */
+import cn.taketoday.blog.file.StoredPath;
+
+/**
+ * 完整发行包校验。摘要仅检查完整性，不验证发布者身份；所有安装文件必须列入清单。
+ */
 public final class UpgradePackage {
 
   public static final long MAX_PACKAGE_BYTES = 512L * 1024 * 1024;
@@ -43,6 +47,17 @@ public final class UpgradePackage {
   private static final String MANIFEST = PREFIX + "META-INF/upgrade.properties";
 
   public UpgradePackage() {
+  }
+
+  /**
+   * 校验并返回数据库中保存的升级包相对路径（目录名/package.zip）。
+   */
+  public static Path storedPath(String location) {
+    Path path = StoredPath.parse(location);
+    if (path.getNameCount() != 2 || !path.getFileName().toString().equals("package.zip")) {
+      throw new IllegalArgumentException("升级包必须位于上传目录内");
+    }
+    return path;
   }
 
   public record Manifest(String version, long build, String frontendMode, Map<String, String> hashes) {
@@ -88,7 +103,7 @@ public final class UpgradePackage {
       boolean hasFrontend = frontendMode.equals("nginx")
               ? hashes.keySet().containsAll(Set.of("console/index.html", "desktop/index.html"))
               : hashes.keySet().stream().anyMatch(name -> name.startsWith("api/lib/")
-              && name.contains("today-blog-frontend") && name.endsWith(".jar"));
+                      && name.contains("today-blog-frontend") && name.endsWith(".jar"));
       if (!hasApi || !hasFrontend) {
         throw new IOException("升级包缺少后端或前端必要文件");
       }

@@ -58,9 +58,10 @@ class EmbeddedUploadConfiguration {
 
   @Bean
   RouterFunction<ServerResponse> embeddedUploadRouter(Environment environment) {
+    FileOperations attachments = FileOperations.attachments;
     return RouterFunctions.resources(request -> {
       String path = request.requestPath().pathWithinApplication().value();
-      return path.startsWith("/upload/") ? findUpload(path) : Optional.empty();
+      return path.startsWith("/upload/") ? findUpload(attachments, path) : Optional.empty();
     }, (resource, headers) -> {
       headers.setCacheControl(environment.getProperty("frontend.cache.upload", HttpHeaders.NO_CACHE));
       // 用户上传的 HTML 或 SVG 不能以博客同源页面的权限执行。
@@ -69,11 +70,11 @@ class EmbeddedUploadConfiguration {
     });
   }
 
-  private static Optional<Resource> findUpload(String path) {
+  private static Optional<Resource> findUpload(FileOperations attachments, String path) {
     try {
       String location = UriUtils.decode(path, StandardCharsets.UTF_8);
-      Path file = FileOperations.attachments.getPath(FileUtils.relativeUploadPath(location)).toRealPath();
-      Path root = FileOperations.attachments.getPath().toRealPath();
+      Path file = attachments.getPath(FileUtils.relativeUploadPath(location)).toRealPath();
+      Path root = attachments.getPath().toRealPath();
       if (file.startsWith(root) && Files.isRegularFile(file) && Files.isReadable(file)) {
         return Optional.of(new FileSystemResource(file));
       }

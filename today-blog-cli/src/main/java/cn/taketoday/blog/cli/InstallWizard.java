@@ -47,7 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 
-import cn.taketoday.blog.file.FileOperations.Layout;
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.util.BCrypt;
 import infra.jdbc.Query;
@@ -81,14 +81,11 @@ final class InstallWizard {
 
   private final UpgradeFiles files;
 
-  private final Layout layout;
-
-  InstallWizard(Path root, UpgradeFiles files, Layout layout) {
+  InstallWizard(Path root, UpgradeFiles files) {
     this.root = root.toAbsolutePath().normalize();
     this.configDirectory = Path.of(System.getenv().getOrDefault("BLOG_CONFIG_DIRECTORY", CONFIG_DIRECTORY))
             .toAbsolutePath().normalize();
     this.files = files;
-    this.layout = layout;
   }
 
   void run() throws Exception {
@@ -224,7 +221,7 @@ final class InstallWizard {
 
   private void writeConfiguration(InstallationRequest request) throws IOException {
     Files.createDirectories(configDirectory);
-    Path data = layout.data();
+    Path data = FileOperations.forDirectory("data").getPath();
     Files.createDirectories(data);
     setOwner(data, "today");
     writeSecret(configDirectory.resolve("upgrade-db.password"), request.databasePassword() + "\n");

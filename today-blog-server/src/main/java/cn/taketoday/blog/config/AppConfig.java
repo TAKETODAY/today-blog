@@ -22,15 +22,11 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import org.aopalliance.aop.Advice;
 import org.jspecify.annotations.Nullable;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import cn.taketoday.blog.file.FileOperations;
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.BloggerService;
@@ -49,7 +45,6 @@ import infra.aot.hint.MemberCategory;
 import infra.aot.hint.RuntimeHints;
 import infra.aot.hint.RuntimeHintsRegistrar;
 import infra.beans.factory.InitializationBeanPostProcessor;
-import infra.beans.factory.ObjectProvider;
 import infra.beans.factory.annotation.Qualifier;
 import infra.beans.factory.config.BeanDefinition;
 import infra.cache.annotation.EnableCaching;
@@ -58,7 +53,6 @@ import infra.context.annotation.ImportRuntimeHints;
 import infra.context.annotation.Primary;
 import infra.context.annotation.Role;
 import infra.context.annotation.config.DisableDIAutoConfiguration;
-import infra.core.env.Environment;
 import infra.flyway.config.FlywayMigrationStrategy;
 import infra.session.SessionManager;
 import infra.session.SessionManagerOperations;
@@ -120,28 +114,14 @@ class AppConfig implements WebMvcConfigurer {
   }
 
   @Component
-  static Layout runtimeLayout(Environment environment) {
-    Path defaultRoot = environment.matchesProfiles("dev")
-            ? Path.of(System.getProperty("user.home"), "today-blog") : Layout.DEFAULT_ROOT;
-    Layout layout = Layout.fromEnvironment(System.getenv(), defaultRoot, System.getProperty("today-blog.data.path"));
-    FileOperations.configure(layout);
-    return layout;
-  }
-
-  @Component
   @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-  static InitializationBeanPostProcessor multipartStorage(ObjectProvider<Layout> layouts) {
+  static InitializationBeanPostProcessor multipartStorage() {
     return new InitializationBeanPostProcessor() {
       @Override
       public Object postProcessAfterInitialization(Object bean, String beanName) {
         if (bean instanceof DefaultMultipartParser parser) {
           // 保留框架配置的上传阈值和限制，只替换落盘目录。
-          try {
-            parser.setTempRepository(Files.createDirectories(layouts.get().multipart()));
-          }
-          catch (IOException failure) {
-            throw new UncheckedIOException("无法创建上传临时目录", failure);
-          }
+          parser.setTempRepository(FileOperations.forDirectory("tmp/multipart").getPath());
         }
         return bean;
       }
@@ -149,9 +129,9 @@ class AppConfig implements WebMvcConfigurer {
   }
 
   @Component
-  static DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files, Layout layout) {
+  static DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files) {
     Path config = Path.of(System.getenv().getOrDefault("BLOG_UPGRADE_CONFIG", DatabaseBackup.CONFIG.toString()));
-    return new DatabaseBackupFactory(files, config, layout);
+    return new DatabaseBackupFactory(files, config);
   }
 
   @Override

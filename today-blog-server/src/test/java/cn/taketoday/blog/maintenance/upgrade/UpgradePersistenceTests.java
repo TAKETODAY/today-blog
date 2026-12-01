@@ -30,7 +30,6 @@ import java.util.List;
 import javax.sql.DataSource;
 
 import cn.taketoday.blog.updater.ReleaseMapping;
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
@@ -68,10 +67,9 @@ class UpgradePersistenceTests {
 
   @Test
   void packageCrudKeepsFileInStepWithRecord() throws Exception {
-    Layout layout = new Layout(temp);
-    UpgradePackageService packages = new UpgradePackageService(entityManager, layout);
+    UpgradePackageService packages = new UpgradePackageService(entityManager, temp);
     String relativeLocation = "upload-id/package.zip";
-    Path location = layout.resolvePackage(relativeLocation);
+    Path location = temp.resolve(relativeLocation);
     Files.createDirectories(location.getParent());
     Files.writeString(location, "zip");
     UpgradePackageEntity entity = packageEntity(relativeLocation);
@@ -94,9 +92,8 @@ class UpgradePersistenceTests {
 
   @Test
   void rejectsAbsolutePackagePathsBeforePersisting() {
-    Layout layout = new Layout(temp);
-    UpgradePackageService packages = new UpgradePackageService(entityManager, layout);
-    String absolute = layout.packages().resolve("upload-id/package.zip").toString();
+    UpgradePackageService packages = new UpgradePackageService(entityManager, temp);
+    String absolute = temp.resolve("upload-id/package.zip").toString();
     UpgradePackageEntity entity = packageEntity(absolute);
     UpgradeRecordEntity record = recordEntity();
     record.setPackagePath(absolute);

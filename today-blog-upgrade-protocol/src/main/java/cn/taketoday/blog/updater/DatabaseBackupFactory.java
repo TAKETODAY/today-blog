@@ -25,7 +25,6 @@ import java.nio.file.attribute.GroupPrincipal;
 import java.util.Properties;
 
 import cn.taketoday.blog.file.FileOperations;
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.file.StoredPath;
 
 /**
@@ -40,20 +39,13 @@ public final class DatabaseBackupFactory {
 
   private final Path config;
 
-  private final Layout layout;
-
   public DatabaseBackupFactory(UpgradeFiles files) {
     this(files, DatabaseBackup.CONFIG);
   }
 
   public DatabaseBackupFactory(UpgradeFiles files, Path config) {
-    this(files, config, FileOperations.layout());
-  }
-
-  public DatabaseBackupFactory(UpgradeFiles files, Path config, Layout layout) {
     this.files = files;
     this.config = config;
-    this.layout = layout;
   }
 
   public DatabaseBackup configured() throws IOException {
@@ -110,7 +102,8 @@ public final class DatabaseBackupFactory {
   }
 
   private Path backupRoot(Properties values) throws IOException {
-    Path root = Path.of(values.getProperty("backupRoot", layout.backups().toString()));
+    String configured = values.getProperty("backupRoot");
+    Path root = configured == null ? FileOperations.forDirectory("backups/db").getPath() : Path.of(configured);
     files.verifyTrusted(root, false);
     if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
       throw new IOException("数据库备份目录未就绪");

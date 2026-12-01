@@ -28,7 +28,6 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 /**
@@ -39,7 +38,7 @@ import cn.taketoday.blog.updater.UpgradeFiles;
  */
 public final class ProcessServiceControl extends ApiServiceControl {
 
-  private final Layout layout;
+  private final Path runtimeRoot;
 
   private final List<String> launcherPrefix;
 
@@ -47,10 +46,10 @@ public final class ProcessServiceControl extends ApiServiceControl {
 
   private Process started;
 
-  public ProcessServiceControl(Path root, Layout layout, URI healthUrl,
+  public ProcessServiceControl(Path root, Path runtimeRoot, URI healthUrl,
           List<String> launcherPrefix, UpgradeFiles files) {
     super(root, healthUrl, files);
-    this.layout = layout;
+    this.runtimeRoot = runtimeRoot;
     this.launcherPrefix = List.copyOf(launcherPrefix);
     this.files = files;
   }
@@ -119,18 +118,17 @@ public final class ProcessServiceControl extends ApiServiceControl {
       throw new IOException("当前发行版缺少可执行的 blog-api");
     }
     Path run = Files.createDirectories(root.resolve("run"));
-    Files.createDirectories(layout.root());
-    Files.createDirectories(layout.logs());
+    Path logs = Files.createDirectories(runtimeRoot.resolve("logs"));
     var command = new ArrayList<>(launcherPrefix);
     command.add(executable.toString());
     ProcessBuilder builder = new ProcessBuilder(command);
     builder.environment().put("BLOG_RELEASE_PATH", release.toString());
     builder.environment().put("BLOG_INSTALL_PATH", root.toString());
-    builder.environment().put(Layout.ROOT_ENVIRONMENT, layout.root().toString());
+    builder.environment().put("BLOG_DATA_ROOT", runtimeRoot.toString());
     Process process = builder
-            .directory(layout.root().toFile())
+            .directory(runtimeRoot.toFile())
             .redirectInput(Path.of("/dev/null").toFile())
-            .redirectOutput(ProcessBuilder.Redirect.appendTo(layout.logs().resolve("blog-api.log").toFile()))
+            .redirectOutput(ProcessBuilder.Redirect.appendTo(logs.resolve("blog-api.log").toFile()))
             .redirectErrorStream(true)
             .start();
     try {

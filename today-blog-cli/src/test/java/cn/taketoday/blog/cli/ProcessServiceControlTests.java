@@ -34,7 +34,6 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-import cn.taketoday.blog.file.FileOperations.Layout;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -133,7 +132,7 @@ class ProcessServiceControlTests {
     });
     server.start();
     var url = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/api/internal/health");
-    var service = new ProcessServiceControl(root, new Layout(dataRoot), url, List.of(), files);
+    var service = service(url);
     try {
       service.restartAndWait(5);
       body.set("UP:41");
@@ -150,8 +149,11 @@ class ProcessServiceControlTests {
   }
 
   private ProcessServiceControl service() {
-    return new ProcessServiceControl(root, new Layout(dataRoot),
-            URI.create("http://127.0.0.1:8080/api/internal/health"), List.of(), files);
+    return service(URI.create("http://127.0.0.1:8080/api/internal/health"));
+  }
+
+  private ProcessServiceControl service(URI healthUrl) {
+    return new ProcessServiceControl(root, dataRoot, healthUrl, List.of(), files);
   }
 
 }
