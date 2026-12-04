@@ -19,7 +19,6 @@ package cn.taketoday.blog.web;
 
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.model.User;
-import infra.app.webmvc.test.config.MockMvcBuilderCustomizer;
 import infra.context.annotation.Bean;
 import infra.context.annotation.Configuration;
 import infra.session.HeaderSessionIdResolver;
@@ -32,6 +31,7 @@ import infra.session.SessionListener;
 import infra.session.SessionRepository;
 import infra.stereotype.Component;
 import infra.test.web.mock.setup.ConfigurableMockMvcBuilder;
+import infra.webmvc.test.config.MockMvcBuilderCustomizer;
 
 import static infra.test.web.mock.request.MockMvcRequestBuilders.get;
 

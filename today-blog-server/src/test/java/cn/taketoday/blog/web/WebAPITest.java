@@ -22,10 +22,10 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-import infra.app.resttestclient.config.AutoConfigureRestTestClient;
-import infra.app.webmvc.test.config.AutoConfigureMockMvc;
+import infra.resttestclient.config.AutoConfigureRestTestClient;
 import infra.test.app.context.InfraTest;
 import infra.test.context.ActiveProfiles;
+import infra.webmvc.test.config.AutoConfigureMockMvc;
 
 /**
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
