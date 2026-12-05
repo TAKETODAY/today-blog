@@ -43,6 +43,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
 
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -63,6 +64,10 @@ final class SiteBackup {
 
   private final Path installRoot;
 
+  private final FileOperations siteBackups;
+
+  private final FileOperations attachments;
+
   private final Service service;
 
   private final Database database;
@@ -70,13 +75,18 @@ final class SiteBackup {
   private final Trust trust;
 
   SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot, Service service, Database database) {
-    this(files, packages, installRoot, service, database, files::verifyTrusted);
+    this(files, packages, installRoot, FileOperations.siteBackups, FileOperations.attachments,
+            service, database, files::verifyTrusted);
   }
 
-  SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot, Service service, Database database, Trust trust) {
+  SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot,
+          FileOperations siteBackups, FileOperations attachments,
+          Service service, Database database, Trust trust) {
     this.files = files;
     this.packages = packages;
     this.installRoot = installRoot;
+    this.siteBackups = siteBackups;
+    this.attachments = attachments;
     this.service = service;
     this.database = database;
     this.trust = trust;
@@ -90,7 +100,8 @@ final class SiteBackup {
     BackupType.encode(types);
     trust.verify(config, true);
     Properties settings = files.read(config);
-    Path output = trusted(settings, "output", true);
+    Path output = siteBackups.getPath();
+    trust.verify(output, true);
     if (!Files.isDirectory(output) || overlaps(output, installRoot)) {
       throw new IOException("整站备份输出目录无效");
     }
@@ -235,7 +246,7 @@ final class SiteBackup {
       data.force(true);
     }
     String name = metadata.getProperty("capturedAt").replaceAll("[^0-9TZ]", "") + "-" + UUID.randomUUID();
-    return Files.move(encrypted, stage.getParent().resolve("site-" + name + ".tar.gz.age"), StandardCopyOption.ATOMIC_MOVE);
+    return Files.move(encrypted, siteBackups.getPath("site-" + name + ".tar.gz.age"), StandardCopyOption.ATOMIC_MOVE);
   }
 
   private List<BackupProvider> providers() {
@@ -302,9 +313,11 @@ final class SiteBackup {
 
     @Override
     List<String> sources(Properties settings) throws IOException {
-      if (!Files.isDirectory(path(settings, "source.upload"), LinkOption.NOFOLLOW_LINKS)) {
-        throw new IOException("请配置实际生效的本地 upload 目录");
+      Path upload = attachments.getPath();
+      if (!Files.isDirectory(upload, LinkOption.NOFOLLOW_LINKS)) {
+        throw new IOException("本地附件目录未就绪: " + upload);
       }
+      settings.setProperty("source.upload", upload.toString());
       return List.of("source.upload");
     }
   }

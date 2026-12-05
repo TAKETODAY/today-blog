@@ -20,11 +20,15 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
 PID_FILE="$SCRIPT_DIR/app.pid"
-DATA_ROOT=${BLOG_DATA_ROOT:-}
+DATA_ROOT=${TODAY_BLOG_DATA:-}
 if [[ -z "$DATA_ROOT" && -r /etc/today-blog/data-root ]]; then
   DATA_ROOT=$(cat /etc/today-blog/data-root)
 fi
 DATA_ROOT=${DATA_ROOT:-/var/lib/today-blog}
+if [[ "$DATA_ROOT" != /* ]]; then
+  echo 'TODAY_BLOG_DATA 必须是绝对路径' >&2
+  exit 2
+fi
 
 if [[ -e "$PID_FILE" ]]; then
   pid=$(cat "$PID_FILE")
@@ -36,8 +40,7 @@ if [[ -e "$PID_FILE" ]]; then
 fi
 
 install -d -m 755 "$DATA_ROOT/logs"
-export BLOG_DATA_ROOT="$DATA_ROOT"
-export TODAY_BLOG_DATA="${TODAY_BLOG_DATA:-$DATA_ROOT/data}"
+export TODAY_BLOG_DATA="$DATA_ROOT"
 cd -- "$SCRIPT_DIR"
 nohup "$SCRIPT_DIR/blog-api" >>"$DATA_ROOT/logs/blog-api.log" 2>&1 </dev/null &
 

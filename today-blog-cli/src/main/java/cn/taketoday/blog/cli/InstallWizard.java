@@ -221,9 +221,7 @@ final class InstallWizard {
 
   private void writeConfiguration(InstallationRequest request) throws IOException {
     Files.createDirectories(configDirectory);
-    Path data = FileOperations.forDirectory("data").getPath();
-    Files.createDirectories(data);
-    setOwner(data, "today");
+    setOwner(Files.createDirectories(FileOperations.data.getPath()), "today");
     writeSecret(configDirectory.resolve("upgrade-db.password"), request.databasePassword() + "\n");
 
     // 只覆盖安装向导负责的配置项，保留发行包内 application.yaml 的框架、Flyway 和日志默认值。

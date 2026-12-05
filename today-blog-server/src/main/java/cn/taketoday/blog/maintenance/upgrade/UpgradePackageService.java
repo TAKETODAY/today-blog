@@ -49,7 +49,7 @@ public class UpgradePackageService {
 
   @Autowired
   public UpgradePackageService(EntityManager entityManager) {
-    this(entityManager, FileOperations.forDirectory("upgrade/packages").getPath());
+    this(entityManager, FileOperations.upgradePackages.getPath());
   }
 
   UpgradePackageService(EntityManager entityManager, Path packageDirectory) {

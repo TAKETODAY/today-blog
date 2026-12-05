@@ -75,7 +75,7 @@ Linux 服务器需要 JDK、sudo >= 1.9.10、Bash 和 rsync。直接进程模式
 systemd 模式要求服务器运行 systemd（支持 `Type=exec` 和 `ExecCondition`）。
 部署用户需要 SSH 和首次安装 sudo 权限。数据库需自行创建并备份。安装向导只连接已经创建的空库，
 自动导入发行包内的初始化脚本；已有博客不要导入初始化脚本。
-运行时数据统一放在 `BLOG_DATA_ROOT`（默认 `/var/lib/today-blog`），可用 `today-blog data` 管理。
+`TODAY_BLOG_DATA` 统一指定运行时数据根目录（绝对路径，默认 `/var/lib/today-blog`），可用 `today-blog data` 管理。
 
 ```bash
 bash scripts/deploy.sh deploy@server build/today-blog-<version>-<build>-<frontendMode>.zip
@@ -91,23 +91,21 @@ bash scripts/deploy.sh --systemd deploy@server build/today-blog-<version>-<build
 `frontendMode` 记录部署模式，仅在 NGINX 模式生成 `nginx.conf.example`；已有博客不要使用向导，
 直接配置并走升级流程。
 `today-blog.env` 采用 Bash 赋值语法，由 `today` 用户加载，含空格的值须加引号。默认 prod profile，
-API 工作目录为 `$BLOG_DATA_ROOT`，运行时数据不得写入 release。
+API 工作目录为运行时数据根目录，运行时数据不得写入 release。
 API 可通过 `JAVA_HOME` 选择 Java；默认部署的 CLI JAR 使用 `/usr/bin/java`。
 配置文件不得存储在版本目录；需要时通过 `JAVA_OPTS` 的
 `-Dapp.config.additional-location=file:<path>` 追加外部覆盖文件，向导生成的 `today-blog.env` 即采用这种方式。
-附件、头像和背景图统一保存在 `TODAY_BLOG_DATA` 下的 `upload/` 目录。标准启动脚本默认将
-`TODAY_BLOG_DATA` 设为 `$BLOG_DATA_ROOT/data`，也可在 `today-blog.env` 中指定已有的数据目录。
-不经启动脚本直接运行 API 时，若未设置 `TODAY_BLOG_DATA`，则依次使用 JVM 属性 `today-blog.data.path`
-和 `$BLOG_DATA_ROOT/data`（数据根目录默认 `/var/lib/today-blog`）。本地开发可通过 `BLOG_DATA_ROOT` 指定用户可写目录。
-如果附件不在 `$BLOG_DATA_ROOT/data` 下，请单独备份；
-`today-blog data` 不会从其他目录查找附件。
+附件、头像和背景图统一保存在运行时数据根目录下的 `data/upload/`。部署时在运行 `install-server.sh` 前设置
+`TODAY_BLOG_DATA`，安装脚本会将根目录记录到 `/etc/today-blog/data-root`，供 API 和 CLI 共用。直接运行 API 或
+CLI JAR 时，可用 `TODAY_BLOG_DATA` 指定同一个根目录，未设置时使用 `/var/lib/today-blog`。
+本地开发可将它设为当前用户可写的绝对路径。已部署的站点通过安装脚本修改根目录，无需在 `today-blog.env` 中重复配置。
 附件 CDN 地址使用后台「系统选项」中的 `site.cdn`，修改后立即应用于新的上传响应，留空时返回原 URI。
 
 反向代理静态目录（仅 `frontendMode=nginx`）：
 
 - Console：`/opt/today-blog/current/console`
 - Desktop：`/opt/today-blog/current/desktop`
-- 本地附件：在 NGINX 中将 `/upload/` 映射到实际的 `TODAY_BLOG_DATA/upload/`（标准部署默认为 `$BLOG_DATA_ROOT/data/upload/`）。
+- 本地附件：在 NGINX 中将 `/upload/` 映射到实际的附件目录（默认 `/var/lib/today-blog/data/upload/`）。
 - API：代理到 `127.0.0.1:8080`
 - 向导生成的 NGINX 草案：`/etc/today-blog/nginx.conf.example`；审核后复制，先执行 `nginx -t` 再 reload。
 - 必须拒绝外部访问 `/api/internal/health`；绑定本机 API 或用防火墙阻止公网直连端口。
@@ -115,7 +113,7 @@ API 可通过 `JAVA_HOME` 选择 Java；默认部署的 CLI JAR 使用 `/usr/bin
 
 `frontendMode=embedded` 不需要 NGINX，CDN 可以直接将 API 服务作为源站。API 提供 Console `/blog-admin/`、
 Desktop `/` 和本地附件 `/upload/**`。两套单页应用的前端路由可回退到各自的 `index.html`，但缺失的
-JS、CSS、图片或附件返回 404。附件读取与写入共用同一目录，标准部署默认为 `$BLOG_DATA_ROOT/data/upload/`。
+JS、CSS、图片或附件返回 404。附件读取与写入共用运行时数据根目录下的 `data/upload/`。
 
 在后台 Console 的 **系统 → 缓存设置** 中，可以分别为 Console 和 Desktop 的入口页（含 SPA 回退）、
 普通静态资源、带内容哈希的资源，以及本地附件选择缓存策略。可选不缓存、每次使用前验证，以及缓存
@@ -250,8 +248,7 @@ database=today
 backupReadGroup=today
 ```
 
-备份默认写入 `$BLOG_DATA_ROOT/backups/db`。已有的 `backupRoot` 显式配置仍然生效；
-若它指向默认目录之外，`today-blog data list backups`、`data prune` 和 `data export` 不会管理该位置。
+数据库备份统一写入数据根目录下的 `backups/db`，由 `today-blog data` 管理。
 
 创建 root:root、0600 的 `/etc/today-blog/backup.cnf`，不要将实际密码放入仓库：
 
@@ -289,8 +286,7 @@ SQL 临时文件仍为 0600。未设置该项时，新任务目录和归档继�
 API 无需读取数据库密码，只检查凭据文件的元信息。
 若配置文件设为 0600，API 无法检查环境，会显示未就绪；密码必须单独保存在 0600 的 defaultsFile 中。
 
-使用自定义备份目录时须预先创建目录，不可放在 release 下。即使关闭升级前备份，仍需配置
-升级器的任务数据库连接；关闭备份只跳过导出，不跳过数据库状态读写。
+即使关闭升级前备份，仍需配置升级器的任务数据库连接；关闭备份只跳过导出，不跳过数据库状态读写。
 
 备份在解压准备完成后、切换 current 和启动新版本之前执行；失败或超时不会重启旧服务。
 导出先写私有临时 SQL，再压缩为 `database.sql.gz`，成功后才发布备份文件与元信息。
@@ -335,7 +331,7 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 
 升级器通过 `EntityManager` 读取 `t_upgrade_record` 和 `t_upgrade_path_mapping`，
 直接更新任务状态。成功后会按 `delete_package_after_upgrade` 删除升级包文件和记录。
-`t_backup_operation` 不再创建；加密备份任务状态由独立执行器写入 root 管理的 `/var/lib/today-blog-backup-jobs/`，不依赖应用数据库。
+`t_backup_operation` 不再创建；加密备份任务状态由独立执行器写入数据根目录下由 root 管理的 `backups/jobs/`，不依赖应用数据库。
 
 管理后台「系统管理 → 系统备份」（`/system/backups`）提供备份列表和详情。配置 [后台备份权限](backup-restore.md#管理后台)后，可提交按类型选择的加密备份任务；
 接口统一使用 `/api/console/backups`；旧页面 `/system/snapshots` 重定向到新入口。
@@ -359,9 +355,11 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 /etc/today-blog/data.properties          保留策略与空间告警阈值，root 所有
 /etc/today-blog/upgrade.properties       升级器数据库和备份配置，root 所有
 /etc/today-blog/release-mapping-roots    root 所有，前端映射目标白名单
-/var/lib/today-blog/                     运行时数据根目录（BLOG_DATA_ROOT）
+/var/lib/today-blog/                     运行时数据根目录（TODAY_BLOG_DATA）
   data/                                  today 写，业务数据、上传和附件
   backups/db/                            root 写，数据库备份
+  backups/jobs/                          root 写，加密备份任务记录
+  backups/site/                          仅 root 可读写，加密整站备份和暂存文件
   upgrade/packages/                      today 写，升级包文件
   upgrade/updater.log                    升级进程日志，root 写
   logs/blog-api.log                      直接进程模式下的 API 日志
@@ -376,24 +374,26 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 
 ## 运行时数据统一管理
 
-默认情况下，可由运维清理、备份或搬迁的数据集中在 `BLOG_DATA_ROOT`（默认 `/var/lib/today-blog`）下。
+博客管理的本地数据集中在 `TODAY_BLOG_DATA` 指定的目录下（默认 `/var/lib/today-blog`）。
 直接进程模式的 API 控制台日志由 CLI 写入该根目录的 `logs/blog-api.log`，systemd 模式由 journal 收集。
-上传请求超出内存阈值时，临时文件写入 `$BLOG_DATA_ROOT/tmp/multipart`，不会纳入数据导出。
+上传请求超出内存阈值时，临时文件写入根目录下的 `tmp/multipart`，不会纳入数据导出。
 配置、发行版本和受信任的运维入口仍保留在 `/etc/today-blog`、
 `/opt/today-blog` 和 `/usr/local`。
 
-升级目录和直接进程模式的工作目录分别使用 `$BLOG_DATA_ROOT/upgrade` 和 `$BLOG_DATA_ROOT`，
+升级目录和直接进程模式的工作目录分别使用根目录下的 `upgrade` 和根目录本身，
 不再读取 `BLOG_UPGRADE_STATE`、`BLOG_API_WORK_PATH`。更换数据根目录不会迁移文件，
-请先停止服务，备份并搬迁数据，再以 `BLOG_DATA_ROOT` 指定新目录运行 `install-server.sh --runtime-only`，
-并检查 `TODAY_BLOG_DATA`、`backupRoot` 和反向代理配置。未显式指定新目录时，
-`--runtime-only` 会保留 `/etc/today-blog/data-root` 中已有的根目录；部署后的 API 和 CLI 共用这份配置。
-数据库只保存相对文件路径：附件相对于附件根目录，升级包相对于 `$BLOG_DATA_ROOT/upgrade/packages`，
-备份相对于配置的 `backupRoot`，发行目录相对于安装根目录。映射目标在库中相对于服务器文件系统根，
+请先停止服务，备份并搬迁数据，再以 `TODAY_BLOG_DATA` 指定新目录运行 `install-server.sh --runtime-only`，
+并更新反向代理的附件路径。未显式指定新目录时，`--runtime-only` 会保留 `/etc/today-blog/data-root` 中已有的根目录。
+数据库只保存相对文件路径：附件相对于附件目录，升级包相对于根目录下的 `upgrade/packages`，
+数据库备份相对于 `backups/db`，发行目录相对于安装根目录。映射目标在库中相对于服务器文件系统根，
 API 仍用绝对路径显示和编辑，并在发布前校验白名单。附件的公开 `/upload/...` URL 不变。
 Flyway v3.8 会转换旧记录中的路径，不会移动文件。只要按原目录结构搬迁升级包，修改数据根目录后无需重新上传。
-从仍使用旧附件目录配置的版本升级时，请先用新版 `install-server.sh --runtime-only` 更新启动脚本；
-原配置中的目录覆盖不再生效。如需沿用原附件目录，将 `TODAY_BLOG_DATA` 指向原 `upload/` 的父目录。
-部署本版本时请先更新 CLI，再更新 API。新版 CLI 可读取迁移前的任务；旧版 CLI 无法读取迁移后的升级包路径。
+升级前请用新版 `install-server.sh --runtime-only` 更新 CLI 和启动脚本。本版本不再读取旧附件目录覆盖（包括 `today-blog.data.path`）、
+`backupRoot` 或整站备份的 `output` 配置。原目录不在数据根下时，停服并将已有附件、数据库备份和整站密文归档分别迁入
+`data/upload/`、`backups/db/` 和 `backups/site/`；需要保留的旧备份任务记录可迁入 `backups/jobs/`。
+仅在 `today-blog.env` 中配置过旧附件目录的部署，也需迁移到 `data/upload/`。直接运行 API 且原 `TODAY_BLOG_DATA`
+指向 `upload/` 父目录的部署，应改为指向统一根目录。保持各目录内的相对文件路径和现有权限。
+新版 CLI 可读取迁移前的任务；旧版 CLI 无法读取迁移后的升级包路径。
 若回滚到迁移前的 API，旧 API 的升级包管理与已迁移的记录不兼容；不要用旧 API 管理这些升级包。
 
 ```bash

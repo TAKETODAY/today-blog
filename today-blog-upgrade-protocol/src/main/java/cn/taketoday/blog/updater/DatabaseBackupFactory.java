@@ -50,7 +50,7 @@ public final class DatabaseBackupFactory {
 
   public DatabaseBackup configured() throws IOException {
     Properties values = configuration();
-    Path root = backupRoot(values);
+    Path root = backupRoot();
     String readGroup = values.getProperty("backupReadGroup", "").strip();
     GroupPrincipal group = readGroup.isEmpty() ? null
             : root.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByGroupName(readGroup);
@@ -88,7 +88,8 @@ public final class DatabaseBackupFactory {
       throw new IOException("不是受管理的数据库备份文件");
     }
     files.checkId(relative.getName(0).toString());
-    Path archive = backupRoot(configuration()).resolve(relative);
+    files.verifyTrusted(config, false);
+    Path archive = backupRoot().resolve(relative);
     files.verifyTrusted(archive, false);
     if (!Files.isRegularFile(archive, LinkOption.NOFOLLOW_LINKS) || !Files.isReadable(archive)) {
       throw new IOException("数据库备份文件不可读取");
@@ -101,9 +102,8 @@ public final class DatabaseBackupFactory {
     return files.read(config);
   }
 
-  private Path backupRoot(Properties values) throws IOException {
-    String configured = values.getProperty("backupRoot");
-    Path root = configured == null ? FileOperations.forDirectory("backups/db").getPath() : Path.of(configured);
+  private Path backupRoot() throws IOException {
+    Path root = FileOperations.databaseBackups.getPath();
     files.verifyTrusted(root, false);
     if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
       throw new IOException("数据库备份目录未就绪");

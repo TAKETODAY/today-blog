@@ -22,4 +22,5 @@ dependencies {
 
 test {
   useJUnitPlatform()
+  environment 'TODAY_BLOG_DATA', layout.buildDirectory.dir('test-blog-data').get().asFile.absolutePath
 }

@@ -116,12 +116,13 @@ class AppConfig implements WebMvcConfigurer {
   @Component
   @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
   static InitializationBeanPostProcessor multipartStorage() {
+    FileOperations.initializeApplicationDirectories();
     return new InitializationBeanPostProcessor() {
       @Override
       public Object postProcessAfterInitialization(Object bean, String beanName) {
         if (bean instanceof DefaultMultipartParser parser) {
           // 保留框架配置的上传阈值和限制，只替换落盘目录。
-          parser.setTempRepository(FileOperations.forDirectory("tmp/multipart").getPath());
+          parser.setTempRepository(FileOperations.multipart.getPath());
         }
         return bean;
       }

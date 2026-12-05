@@ -1,6 +1,5 @@
 # /etc/today-blog/site-backup.properties: root:root 0600，使用 UTF-8。
 # 替换示例路径和公钥。这里不存放密码或 age 私钥。
-output=/var/backups/today-blog
 releaseZip=/var/lib/today-blog-release-artifacts/current-release.zip
 cliJar=/usr/local/lib/today-blog/cli.jar
 installer=/var/lib/today-blog-release-artifacts/install-server.sh
@@ -14,7 +13,6 @@ noExternalWriters=false
 # ossExporter=/usr/local/lib/today-blog/site-oss-export
 # offsiteUploader=/usr/local/lib/today-blog/site-offsite-upload
 
-source.upload=/var/lib/today-blog/data/upload
 source.app-config=/etc/today-blog/today-blog.env
 source.proxy-config=/etc/nginx/sites-available/today-blog.conf
 # 逐项列出生效的外部文件。使用真实文件路径，不要填写符号链接。

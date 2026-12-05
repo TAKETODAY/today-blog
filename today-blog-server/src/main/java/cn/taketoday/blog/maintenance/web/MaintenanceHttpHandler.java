@@ -19,6 +19,8 @@ package cn.taketoday.blog.maintenance.web;
 
 import org.jspecify.annotations.Nullable;
 
+import java.io.IOException;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -130,8 +132,8 @@ class MaintenanceHttpHandler {
     this.files = files;
     this.upgradePackage = upgradePackage;
     this.backupFactory = backupFactory;
-    this.state = FileOperations.forDirectory("upgrade").getPath();
-    this.packageDirectory = FileOperations.forDirectory("upgrade/packages");
+    this.state = FileOperations.upgradeState.getPath();
+    this.packageDirectory = FileOperations.upgradePackages;
   }
 
   @GET
@@ -216,11 +218,13 @@ class MaintenanceHttpHandler {
       throw new ProblemException(MaintenanceProblems.PACKAGE_SIZE_INVALID);
     }
     String id = UUID.randomUUID().toString();
-    FileOperations uploadDirectory = FileOperations.forDirectory("upgrade/packages/" + id);
-    Path temp = uploadDirectory.getPath("upload.tmp");
+    FileOperations uploadDirectory = packageDirectory.subdirectory(id);
+    String tempName = "upload.tmp";
+    Path temp = uploadDirectory.getPath(tempName);
     Path location = uploadDirectory.getPath("package.zip");
     try {
-      file.transferTo(temp);
+      uploadDirectory.persist(tempName, file::transferTo)
+              .onFailedThrow(cause -> new IOException("升级包暂存失败", cause));
       var manifest = upgradePackage.verify(temp);
       Files.move(temp, location, StandardCopyOption.ATOMIC_MOVE);
       String originalName = file.getOriginalFilename();

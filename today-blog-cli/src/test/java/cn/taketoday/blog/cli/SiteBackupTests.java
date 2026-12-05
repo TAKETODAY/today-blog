@@ -40,6 +40,7 @@ import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -69,6 +70,8 @@ class SiteBackupTests {
 
   private Path root;
 
+  private Path upload;
+
   private Path output;
 
   private Path config;
@@ -82,11 +85,10 @@ class SiteBackupTests {
     packages.extract(zip, release, packages.verify(zip));
     Files.writeString(release.resolve("release.properties"), "version=4.0\nbuild=123\n");
     Files.createSymbolicLink(root.resolve("current"), release);
-    output = Files.createDirectory(temp.resolve("backups"));
+    output = Files.createDirectory(temp.resolve("archives"));
     config = temp.resolve("site-backup.properties");
-    Path upload = Files.createDirectory(temp.resolve("upload"));
+    upload = Files.createDirectory(temp.resolve("uploads"));
     Files.writeString(upload.resolve("头像.png"), "site file");
-    settings.setProperty("output", output.toString());
     settings.setProperty("releaseZip", zip.toString());
     settings.setProperty("cliJar", Files.writeString(temp.resolve("cli.jar"), "cli").toString());
     settings.setProperty("installer", Files.writeString(temp.resolve("install.sh"), "installer").toString());
@@ -101,18 +103,19 @@ class SiteBackupTests {
             """).toString());
     settings.setProperty("recipient", "age1" + "q".repeat(58));
     settings.setProperty("noExternalWriters", "true");
-    settings.setProperty("source.upload", upload.toString());
     settings.setProperty("source.app-config", Files.writeString(temp.resolve("app.env"), "app config").toString());
     settings.setProperty("source.proxy-config", Files.writeString(temp.resolve("proxy.conf"), "proxy config").toString());
   }
 
   @Test
   void restoresArchivedInputsFromOneCapture() throws Exception {
+    settings.setProperty("output", temporary.resolve("legacy-output").toString());
+    settings.setProperty("source.upload", temporary.resolve("legacy-upload").toString());
     // 服务重启后的同名文件变更不进入本次归档。
-    service.afterRestart = () -> Files.writeString(Path.of(settings.getProperty("source.upload")).resolve("头像.png"),
-            "next version of the file");
+    service.afterRestart = () -> Files.writeString(upload.resolve("头像.png"), "next version of the file");
     Path archive = create(this::dump);
     assertThat(service.running).isTrue();
+    assertThat(archive.getParent()).isEqualTo(output);
     assertThat(Files.getPosixFilePermissions(archive)).isEqualTo(PosixFilePermissions.fromString("rw-------"));
     assertThat(output.toFile().list()).containsExactly(archive.getFileName().toString());
     Path site = extract(archive);
@@ -131,7 +134,6 @@ class SiteBackupTests {
 
   @Test
   void databaseOnlyDoesNotNeedFileSourcesOrStopTheService() throws Exception {
-    settings.remove("source.upload");
     settings.remove("releaseZip");
     settings.remove("noExternalWriters");
     files.write(config, settings);
@@ -227,7 +229,6 @@ class SiteBackupTests {
 
   @Test
   void doesNotFollowSymlinksInsideWebsiteFiles() throws Exception {
-    Path upload = Path.of(settings.getProperty("source.upload"));
     Files.createSymbolicLink(upload.resolve("external"), config);
     assertThatThrownBy(() -> create(this::dump)).hasMessageContaining("符号链接");
     assertThat(service.restarts).isEqualTo(1);
@@ -261,9 +262,10 @@ class SiteBackupTests {
   }
 
   private SiteBackup executor(SiteBackup.Database.Dump dump) {
-    return new SiteBackup(files, packages, root, service, staging -> dump, (path, privatePath) -> {
-      assertThat(path).exists();
-    });
+    return new SiteBackup(files, packages, root, FileOperations.ofDirectory(output), FileOperations.ofDirectory(upload),
+            service, staging -> dump, (path, privatePath) -> {
+              assertThat(path).exists();
+            });
   }
 
   private void dump(Path destination) throws IOException {

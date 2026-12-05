@@ -49,8 +49,6 @@ import static infra.app.Application.forNormalApplication;
 @InfraApplication(proxyBeanMethods = false)
 public class BlogCliApplication {
 
-  private final Path runtimeRoot = runtimeRoot();
-
   public static void main(String[] args) {
     forNormalApplication(BlogCliApplication.class)
             .bannerMode(Banner.Mode.OFF)
@@ -91,7 +89,7 @@ public class BlogCliApplication {
     return switch (System.getenv().getOrDefault("BLOG_SERVICE_MANAGER", "direct")) {
       case "direct" -> {
         String launcher = System.getenv().getOrDefault("BLOG_API_LAUNCHER", "/usr/local/lib/today-blog/launch-api");
-        yield new ProcessServiceControl(installRoot(), runtimeRoot, health, List.of(launcher), files);
+        yield new ProcessServiceControl(installRoot(), health, List.of(launcher), files);
       }
       case "systemd" -> new SystemdServiceControl(installRoot(), health, files);
       default -> throw new IllegalArgumentException("BLOG_SERVICE_MANAGER 必须为 direct 或 systemd");
@@ -101,7 +99,7 @@ public class BlogCliApplication {
   @Bean
   DataCommands dataCommands(UpgradeFiles files, DatabaseBackupFactory backups) {
     Path policy = Path.of(System.getenv().getOrDefault("BLOG_DATA_POLICY", DataPolicy.DEFAULT_CONFIG.toString()));
-    return new DataCommands(runtimeRoot, files, backups, policy);
+    return new DataCommands(files, backups, policy);
   }
 
   @Bean
@@ -114,15 +112,6 @@ public class BlogCliApplication {
 
   private Path installRoot() {
     return Path.of(System.getenv().getOrDefault("BLOG_INSTALL_PATH", "/opt/today-blog"));
-  }
-
-  private static Path runtimeRoot() {
-    String configured = System.getenv("BLOG_DATA_ROOT");
-    Path root = configured == null || configured.isBlank() ? Path.of("/var/lib/today-blog") : Path.of(configured.trim());
-    if (!root.isAbsolute()) {
-      throw new IllegalArgumentException("BLOG_DATA_ROOT 必须是绝对路径");
-    }
-    return root.normalize();
   }
 
 }

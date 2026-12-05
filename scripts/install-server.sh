@@ -21,15 +21,16 @@ if [[ "$MODE" != direct && "$MODE" != systemd ]]; then
 fi
 ROOT=/opt/today-blog
 DATA_ROOT_FILE=/etc/today-blog/data-root
-DATA_ROOT=${BLOG_DATA_ROOT:-}
+DATA_ROOT=${TODAY_BLOG_DATA:-}
 if [[ -z "$DATA_ROOT" && $1 == --runtime-only && -f "$DATA_ROOT_FILE" ]]; then
   DATA_ROOT=$(cat "$DATA_ROOT_FILE")
 fi
 DATA_ROOT=${DATA_ROOT:-/var/lib/today-blog}
 if [[ "$DATA_ROOT" != /* ]]; then
-  echo 'BLOG_DATA_ROOT 必须是绝对路径' >&2
+  echo 'TODAY_BLOG_DATA 必须是绝对路径' >&2
   exit 2
 fi
+DATA_ROOT=$(realpath -ms -- "$DATA_ROOT")
 STATE=$DATA_ROOT/upgrade
 if [[ $1 != --runtime-only ]]; then
   [[ ! -e "$ROOT/current" ]] || { echo '已有安装，请使用后台升级'; exit 1; }
@@ -62,8 +63,10 @@ install -d -m 755 "$ROOT/releases" /etc/today-blog /usr/local/lib/today-blog
 install -d -m 755 "$DATA_ROOT" "$DATA_ROOT/backups" "$DATA_ROOT/backups/db" \
   "$DATA_ROOT/upgrade" "$DATA_ROOT/logs"
 install -d -m 755 /var/www/today-blog
-install -d -m 700 -o today -g today "$STATE/packages" "$DATA_ROOT/tmp/multipart"
-install -d -m 755 -o today -g today "$DATA_ROOT/data"
+install -d -m 755 -o root -g root "$DATA_ROOT/tmp" "$DATA_ROOT/backups/jobs"
+install -d -m 700 -o root -g root "$DATA_ROOT/backups/site"
+install -d -m 700 -o today -g today "$STATE/packages" "$DATA_ROOT/tmp/multipart" "$DATA_ROOT/tmp/files"
+install -d -m 755 -o today -g today "$DATA_ROOT/data" "$DATA_ROOT/data/upload"
 touch "$DATA_ROOT/data/.keep"
 chown today:today "$DATA_ROOT/data/.keep"
 # 数据根目录供 CLI 和启动脚本读取，避免同一组路径在多处硬编码。
@@ -83,7 +86,8 @@ trap '[[ -z "$WORK" ]] || rm -rf -- "$WORK"; [[ -z "$SUDOERS" ]] || rm -f -- "$S
 if [[ $1 != --runtime-only ]]; then
   WORK="$(mktemp -d "$ROOT/releases/.initial-XXXXXX")"
   cp "$1" "$WORK/package.zip"
-  /usr/bin/java -jar /usr/local/lib/today-blog/cli.jar prepare-release "$WORK/package.zip" "$WORK/release"
+  TODAY_BLOG_DATA="$DATA_ROOT" /usr/bin/java -jar /usr/local/lib/today-blog/cli.jar \
+    prepare-release "$WORK/package.zip" "$WORK/release"
   [[ -f "$WORK/release/release.properties" ]] || exit 1
   chmod -R a+rX "$WORK/release"
   INITIAL="initial-$(date -u +%Y%m%d%H%M%S)"
@@ -108,16 +112,24 @@ if [[ -r /etc/today-blog/today-blog.env ]]; then
   source /etc/today-blog/today-blog.env
   set +a
 fi
-export BLOG_DATA_ROOT="$DATA_ROOT"
-export TODAY_BLOG_DATA="${TODAY_BLOG_DATA:-$DATA_ROOT/data}"
 if [[ $# == 1 ]]; then
-  exec "$1"
+  executable=$1
+else
+  export BLOG_INSTALL_PATH=/opt/today-blog
+  BLOG_RELEASE_PATH=$(/usr/bin/readlink -e "$BLOG_INSTALL_PATH/current")
+  [[ ${BLOG_RELEASE_PATH%/*} == "$BLOG_INSTALL_PATH/releases" ]]
+  export BLOG_RELEASE_PATH
+  executable="$BLOG_RELEASE_PATH/api/bin/blog-api"
 fi
-export BLOG_INSTALL_PATH=/opt/today-blog
-BLOG_RELEASE_PATH=$(/usr/bin/readlink -e "$BLOG_INSTALL_PATH/current")
-[[ ${BLOG_RELEASE_PATH%/*} == "$BLOG_INSTALL_PATH/releases" ]]
-export BLOG_RELEASE_PATH
-exec "$BLOG_RELEASE_PATH/api/bin/blog-api"
+if [[ -f "${executable%/*}/data-root-layout" ]]; then
+  unset BLOG_DATA_ROOT
+  export TODAY_BLOG_DATA="$DATA_ROOT"
+else
+  # 旧发行版仅在启动边界转换变量；两个值仍来自同一个已安装的数据根目录。
+  export BLOG_DATA_ROOT="$DATA_ROOT"
+  export TODAY_BLOG_DATA="$DATA_ROOT/data"
+fi
+exec "$executable"
 EOF
 cat > /usr/local/bin/today-blog <<'EOF'
 #!/bin/bash
@@ -128,7 +140,7 @@ if [[ $# != 0 && $1 != --help && $EUID != 0 ]]; then
 fi
 umask 022
 DATA_ROOT=$(/usr/bin/cat /etc/today-blog/data-root 2>/dev/null || echo /var/lib/today-blog)
-export BLOG_DATA_ROOT="$DATA_ROOT"
+export TODAY_BLOG_DATA="$DATA_ROOT"
 export BLOG_SERVICE_MANAGER=direct
 if [[ -f /etc/today-blog/service-manager ]]; then
   BLOG_SERVICE_MANAGER=$(/usr/bin/cat /etc/today-blog/service-manager)
@@ -192,13 +204,24 @@ ExecStart=/usr/local/bin/today-blog upgrade --task-id %i
 TimeoutStartSec=2h
 PrivateTmp=true
 EOF
-  install -d -o root -g root -m 755 /var/lib/today-blog-backup-jobs
   cat > /usr/local/lib/today-blog/backup-submit <<'EOF'
 #!/bin/bash
 set -euo pipefail
-STATUS=/var/lib/today-blog-backup-jobs
 PATTERN='^[0-9a-f]{32}_[A-Z-]{1,80}_[01]$'
 [[ $EUID == 0 && $# == 1 ]] || exit 2
+DATA_ROOT=$(/usr/bin/cat /etc/today-blog/data-root)
+STATUS=$DATA_ROOT/backups/jobs
+# 任务目录及其父目录必须由 root 控制，拒绝符号链接和非 root 可写的目录。
+[[ $(/usr/bin/realpath -e -- "$STATUS") == "$STATUS" ]] || exit 2
+directory=$STATUS
+while :; do
+  [[ -d "$directory" ]] || exit 2
+  read -r owner permissions < <(/usr/bin/stat -c '%u %a' -- "$directory")
+  [[ $owner == 0 ]] && (( (8#$permissions & 022) == 0 )) || exit 2
+  [[ $directory == / ]] && break
+  directory=${directory%/*}
+  directory=${directory:-/}
+done
 if [[ $1 == --run ]]; then
   IFS= read -r job < "$STATUS/.pending"
   /usr/bin/rm -- "$STATUS/.pending"
@@ -267,5 +290,5 @@ if [[ "$MODE" == systemd ]]; then
   echo 'systemd 模式：API 日志使用 journalctl -u today-blog.service；如需开机自启，配置完成后执行 systemctl enable today-blog.service'
 fi
 echo '安装完成。配置 /etc/today-blog/today-blog.env、数据库和反向代理后，执行 sudo today-blog install --wizard'
-echo "运行时数据根目录: $DATA_ROOT（可通过 BLOG_DATA_ROOT 指定，使用 today-blog data --help 管理）"
+echo "运行时数据根目录: $DATA_ROOT（可通过 TODAY_BLOG_DATA 指定，使用 today-blog data --help 管理）"
 echo '向导完成后执行 sudo today-blog start；也可以直接编辑配置文件后跳过向导。'

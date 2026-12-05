@@ -29,6 +29,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.updater.BackupJob;
@@ -88,7 +89,7 @@ public class BackupService {
       var files = new UpgradeFiles();
       files.verifyTrusted(BackupJob.POLICY, false);
       files.verifyTrusted(SUBMIT, false);
-      files.verifyTrusted(BackupJob.STATUS, false);
+      files.verifyTrusted(FileOperations.backupJobs.getPath(), false);
       if (!Files.isExecutable(SUBMIT)) {
         return null;
       }
@@ -138,16 +139,17 @@ public class BackupService {
 
   public List<JobView> jobs() {
     var files = new UpgradeFiles();
+    Path jobs = FileOperations.backupJobs.getPath();
     try {
-      files.verifyTrusted(BackupJob.STATUS, false);
-      try (var paths = Files.list(BackupJob.STATUS)) {
+      files.verifyTrusted(jobs, false);
+      try (var paths = Files.list(jobs)) {
         return paths.filter(path -> path.getFileName().toString().matches("[0-9a-f]{32}\\.properties"))
                 .map(this::readJob).filter(Objects::nonNull)
                 .sorted(Comparator.comparing(JobView::createdAt).reversed()).limit(LIST_LIMIT).toList();
       }
     }
     catch (IOException | UnsupportedOperationException failure) {
-      if (Files.notExists(BackupJob.STATUS)) {
+      if (Files.notExists(jobs)) {
         return List.of();
       }
       throw new ProblemException(BackupProblems.EXECUTOR_UNAVAILABLE);

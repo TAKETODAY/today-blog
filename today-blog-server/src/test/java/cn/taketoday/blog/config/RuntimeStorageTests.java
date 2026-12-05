@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.util.FileUtils;
 import infra.beans.factory.InitializationBeanPostProcessor;
 import infra.context.annotation.AnnotationConfigApplicationContext;
@@ -50,7 +51,7 @@ class RuntimeStorageTests {
   }
 
   @Test
-  void storesMultipartFilesUnderRuntimeTmpWithoutChangingTheUploadThreshold() {
+  void usesTheSameDataRootForAttachmentsAndMultipartFiles() {
     try (var context = new AnnotationConfigApplicationContext()) {
       context.registerBean(InitializationBeanPostProcessor.class, AppConfig::multipartStorage);
       context.registerBean(DefaultMultipartParser.class, () -> {
@@ -61,7 +62,13 @@ class RuntimeStorageTests {
       context.refresh();
 
       var parser = context.getBean(DefaultMultipartParser.class);
-      Path root = Path.of(System.getenv("BLOG_DATA_ROOT"));
+      Path root = Path.of(System.getenv("TODAY_BLOG_DATA"));
+      assertThat(FileOperations.attachments.getPath()).isEqualTo(root.resolve("data/upload")).isDirectory();
+      assertThat(FileOperations.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files")).isDirectory();
+      assertThat(FileOperations.siteBackups.getPath()).isEqualTo(root.resolve("backups/site"));
+      assertThat(FileOperations.upgradePackages.getPath()).isEqualTo(root.resolve("upgrade/packages"));
+      assertThat(FileOperations.databaseBackups.getPath()).isEqualTo(root.resolve("backups/db"));
+      assertThat(FileOperations.backupJobs.getPath()).isEqualTo(root.resolve("backups/jobs"));
       assertThat(parser.getTempRepository()).isEqualTo(root.resolve("tmp/multipart")).isDirectory();
       assertThat(parser.getThreshold()).isEqualTo(32 * 1024);
     }

@@ -28,8 +28,6 @@ import java.util.UUID;
  * @since 4.0 2026/11/25
  */
 public record BackupJob(String id, Set<BackupType> types, boolean offsite) {
-  public static final Path STATUS = Path.of("/var/lib/today-blog-backup-jobs");
-
   public static final Path POLICY = Path.of("/etc/today-blog/backup-console.properties");
 
   public BackupJob {

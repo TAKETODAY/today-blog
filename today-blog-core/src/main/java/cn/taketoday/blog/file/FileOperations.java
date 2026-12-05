@@ -22,6 +22,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,7 +37,6 @@ import infra.logging.LoggerFactory;
 import infra.util.Assert;
 import infra.util.FileSystemUtils;
 import infra.util.StringUtils;
-import infra.util.SystemPropertyUtils;
 import infra.util.function.IOConsumer;
 
 /**
@@ -49,13 +49,30 @@ public class FileOperations {
 
   private static final Logger log = LoggerFactory.getLogger(FileOperations.class);
 
-  private static final String BLOG_DATA_ENV = "TODAY_BLOG_DATA";
+  private static final Path DATA_ROOT = resolveDataRoot();
 
-  private static final File baseDataPath = basePath();
+  // 只绑定目录，供 CLI 查询目录状态。安装脚本负责设置部署环境下的所有者和权限。
+  public static final FileOperations data = forDirectory("data", DirectoryAction.BIND);
 
-  public static final FileOperations attachments = FileOperations.forDirectory("upload");
+  public static final FileOperations attachments = forDirectory("data/upload", DirectoryAction.BIND);
 
-  public static final FileOperations tempFile = forDirectory("temp", true);
+  public static final FileOperations databaseBackups = forDirectory("backups/db", DirectoryAction.BIND);
+
+  public static final FileOperations backupJobs = forDirectory("backups/jobs", DirectoryAction.BIND);
+
+  public static final FileOperations siteBackups = forDirectory("backups/site", DirectoryAction.BIND);
+
+  public static final FileOperations upgradeState = forDirectory("upgrade", DirectoryAction.BIND);
+
+  public static final FileOperations upgradePackages = forDirectory("upgrade/packages", DirectoryAction.BIND);
+
+  public static final FileOperations logs = forDirectory("logs", DirectoryAction.BIND);
+
+  public static final FileOperations temp = forDirectory("tmp", DirectoryAction.BIND);
+
+  public static final FileOperations multipart = forDirectory("tmp/multipart", DirectoryAction.BIND);
+
+  public static final FileOperations tempFiles = forDirectory("tmp/files", DirectoryAction.BIND);
 
   private final File directory;
 
@@ -84,6 +101,11 @@ public class FileOperations {
 
   public File getFile() {
     return directory;
+  }
+
+  public FileOperations subdirectory(String relative) {
+    Path path = StoredPath.parse(relative);
+    return new FileOperations(getPath().resolve(path).toFile(), relative);
   }
 
   public File getLocalFile(Locatable locatable) {
@@ -121,14 +143,8 @@ public class FileOperations {
 
   public ReturnValue<File> persist(String path, IOConsumer<File> consumer) {
     File file = new File(directory, path);
-    File parentFile = file.getParentFile();
-    if (!parentFile.exists()) {
-      if (!parentFile.mkdirs()) {
-        return ReturnValue.failed(new IOException("Failed to create directory " + parentFile.getAbsolutePath()));
-      }
-    }
-
     try {
+      Files.createDirectories(file.toPath().getParent());
       consumer.acceptWithException(file);
     }
     catch (Throwable e) {
@@ -191,65 +207,76 @@ public class FileOperations {
   // Static Factory Methods
 
   /**
-   * 创建指定目录并返回对应的文件操作。业务目录相对于附件数据根目录；
-   * {@code data}、{@code backups}、{@code upgrade}、{@code logs} 和 {@code tmp}
-   * 相对于 {@code BLOG_DATA_ROOT}。
+   * 返回数据根目录，供整目录运维和进程工作目录使用。
+   */
+  public static Path dataRootPath() {
+    return DATA_ROOT;
+  }
+
+  private static Path resolveDataRoot() {
+    String configured = System.getenv("TODAY_BLOG_DATA");
+    Path root = StringUtils.hasText(configured) ? Path.of(configured) : Path.of("/var/lib/today-blog");
+    Assert.isTrue(root.isAbsolute(), "TODAY_BLOG_DATA 必须是绝对路径");
+    return root.normalize();
+  }
+
+  /**
+   * 绑定已有或待创建的目录，不修改文件系统。
+   */
+  public static FileOperations ofDirectory(Path directory) {
+    return new FileOperations(directory.toFile(), directory.toString());
+  }
+
+  /**
+   * 在 {@code TODAY_BLOG_DATA} 指定的数据根目录下创建子目录并返回对应的文件操作。
    *
    * @param sub 规范化的相对目录路径
    * @return 指定目录的文件操作
    */
   public static FileOperations forDirectory(String sub) {
-    return forDirectory(sub, false);
+    return forDirectory(sub, DirectoryAction.CREATE);
   }
 
   public static FileOperations forDirectory(String sub, boolean cleanOnStartup) {
+    return forDirectory(sub, cleanOnStartup ? DirectoryAction.CLEAN_AND_CREATE : DirectoryAction.CREATE);
+  }
+
+  private static FileOperations forDirectory(String sub, DirectoryAction action) {
     Assert.notNull(sub, "sub dir is required");
-    File directory = directoryPath(sub);
-    if (cleanOnStartup && directory.exists()) {
+    File directory = DATA_ROOT.resolve(StoredPath.parse(sub)).toFile();
+    FileOperations operations = new FileOperations(directory, sub);
+    if (action == DirectoryAction.BIND) {
+      return operations;
+    }
+    if (action == DirectoryAction.CLEAN_AND_CREATE && directory.exists()) {
       Assert.state(FileSystemUtils.deleteRecursively(directory), () -> "Directory: '" + directory + "' delete failed");
     }
-    if (!directory.exists()) {
-      Assert.state(directory.mkdirs(), () -> "Directory: '" + directory + "' create failed");
-    }
-    return new FileOperations(directory, sub);
+    return createDirectory(operations);
   }
 
-  public static FileOperations forTempFiles() {
-    return tempFile;
+  /**
+   * 服务启动时准备应用可写的附件与临时目录，支持未经过安装脚本的启动方式。
+   */
+  public static void initializeApplicationDirectories() {
+    createDirectory(attachments);
+    createDirectory(multipart);
+    createDirectory(tempFiles);
   }
 
-  private static File directoryPath(String sub) {
-    Path path = StoredPath.parse(sub);
-    File root = switch (path.getName(0).toString()) {
-      case "data", "backups", "upgrade", "logs", "tmp" -> runtimeRoot();
-      default -> baseDataPath;
-    };
-    return root.toPath().resolve(path).toFile();
+  private static FileOperations createDirectory(FileOperations operations) {
+    try {
+      Files.createDirectories(operations.getPath());
+      return operations;
+    }
+    catch (IOException failure) {
+      throw new UncheckedIOException("Failed to create directory " + operations.getPath(), failure);
+    }
   }
 
-  private static File runtimeRoot() {
-    String configured = System.getenv("BLOG_DATA_ROOT");
-    Path root = StringUtils.hasText(configured) ? Path.of(configured.trim()) : Path.of("/var/lib/today-blog");
-    Assert.isTrue(root.isAbsolute(), "BLOG_DATA_ROOT 必须是绝对路径");
-    return root.normalize().toFile();
-  }
-
-  private static File basePath() {
-    String resPath = System.getenv(BLOG_DATA_ENV);
-    if (StringUtils.hasText(resPath)) {
-      return new File(resPath);
-    }
-
-    resPath = System.getProperty("today-blog.data.path");
-    if (StringUtils.hasText(resPath)) {
-      resPath = SystemPropertyUtils.resolvePlaceholders(resPath, true);
-      resPath = SystemPropertyUtils.resolvePlaceholders(resPath, true);
-      return new File(resPath);
-    }
-    if (StringUtils.hasText(System.getenv("BLOG_DATA_ROOT"))) {
-      return new File(runtimeRoot(), "data");
-    }
-    return new File(System.getProperty("user.dir") + "/today-blog/data/");
+  private enum DirectoryAction {
+    BIND,
+    CREATE,
+    CLEAN_AND_CREATE
   }
 
 }

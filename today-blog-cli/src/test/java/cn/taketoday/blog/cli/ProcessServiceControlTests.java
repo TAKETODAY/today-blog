@@ -34,6 +34,7 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,9 +52,6 @@ class ProcessServiceControlTests {
   @TempDir
   Path root;
 
-  @TempDir
-  Path dataRoot;
-
   private final UpgradeFiles files = new UpgradeFiles();
 
   @Test
@@ -62,16 +60,18 @@ class ProcessServiceControlTests {
     Path bin = Files.createDirectories(release.resolve("api/bin"));
     Path launcher = Files.writeString(bin.resolve("blog-api"), """
             #!/bin/sh
-            printf '%s\\n' "$BLOG_RELEASE_PATH" "$BLOG_DATA_ROOT" "$PWD"
+            printf '%s\\n' "$BLOG_RELEASE_PATH" "$TODAY_BLOG_DATA" "$PWD"
             exec /bin/sleep 60
             """);
     assertThat(launcher.toFile().setExecutable(true)).isTrue();
     Files.createSymbolicLink(root.resolve("current"), release);
     Path pidFile = root.resolve("run/blog-api.pid");
     ProcessServiceControl service = service();
+    Path log = FileOperations.logs.getPath("blog-api.log");
+    Files.deleteIfExists(log);
     service.start();
     try {
-      Path log = dataRoot.resolve("logs/blog-api.log");
+      Path dataRoot = Path.of(System.getenv("TODAY_BLOG_DATA"));
       String expected = String.join("\n", release.toString(), dataRoot.toString(), dataRoot.toString()) + "\n";
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
       while (!Files.readString(log).contains(expected) && System.nanoTime() < deadline) {
@@ -153,7 +153,7 @@ class ProcessServiceControlTests {
   }
 
   private ProcessServiceControl service(URI healthUrl) {
-    return new ProcessServiceControl(root, dataRoot, healthUrl, List.of(), files);
+    return new ProcessServiceControl(root, healthUrl, List.of(), files);
   }
 
 }

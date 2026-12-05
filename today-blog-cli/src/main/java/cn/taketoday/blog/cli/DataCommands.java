@@ -41,6 +41,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.updater.DataPolicy;
 import cn.taketoday.blog.updater.DatabaseBackup;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
@@ -70,7 +71,7 @@ final class DataCommands {
             policy [--backups-keep N] [--packages-keep N]
                    [--logs-days N] [--warn-used-percent N]
                    [--warn-free-bytes N]                查看或保存保留策略
-          数据根目录由 BLOG_DATA_ROOT 指定，默认 /var/lib/today-blog。
+          数据根目录由 TODAY_BLOG_DATA 指定，默认 /var/lib/today-blog。
           """;
 
   private final Path root;
@@ -95,20 +96,23 @@ final class DataCommands {
 
   private final PrintStream out = System.out;
 
-  DataCommands(Path root, UpgradeFiles files, DatabaseBackupFactory backups, Path policyPath) {
-    this.root = root;
-    this.dataDirectory = root.resolve("data");
-    this.backupDirectory = root.resolve("backups/db");
-    this.packageDirectory = root.resolve("upgrade/packages");
-    this.logDirectory = root.resolve("logs");
-    this.tempDirectory = root.resolve("tmp");
+  DataCommands(UpgradeFiles files, DatabaseBackupFactory backups, Path policyPath) {
+    this.root = FileOperations.dataRootPath();
+    this.dataDirectory = FileOperations.data.getPath();
+    this.backupDirectory = FileOperations.databaseBackups.getPath();
+    this.packageDirectory = FileOperations.upgradePackages.getPath();
+    this.logDirectory = FileOperations.logs.getPath();
+    this.tempDirectory = FileOperations.temp.getPath();
     directories.put(dataDirectory, "业务数据");
     directories.put(backupDirectory, "数据库备份");
-    directories.put(root.resolve("upgrade"), "升级状态");
+    directories.put(FileOperations.backupJobs.getPath(), "备份任务");
+    directories.put(FileOperations.siteBackups.getPath(), "加密整站备份");
+    directories.put(FileOperations.upgradeState.getPath(), "升级状态");
     directories.put(packageDirectory, "升级包");
     directories.put(logDirectory, "API 日志");
     directories.put(tempDirectory, "临时文件");
-    directories.put(tempDirectory.resolve("multipart"), "上传临时文件");
+    directories.put(FileOperations.multipart.getPath(), "上传临时文件");
+    directories.put(FileOperations.tempFiles.getPath(), "应用临时文件");
     this.files = files;
     this.backups = backups;
     this.policyPath = policyPath;
@@ -245,7 +249,7 @@ final class DataCommands {
         continue;
       }
       String owner = directory.equals(dataDirectory) || directory.equals(packageDirectory)
-              || directory.equals(tempDirectory) ? "today" : "root";
+              || tempDirectory.equals(directory.getParent()) ? "today" : "root";
       boolean safe = requireOwned(directory, entry.getValue(), owner, failures);
       out.println("[%s] %s %s".formatted(safe ? "正常" : "风险", entry.getValue(), display(directory)));
     }

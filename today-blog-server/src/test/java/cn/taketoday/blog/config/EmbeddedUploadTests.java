@@ -71,7 +71,7 @@ class EmbeddedUploadTests {
 
   @BeforeEach
   void createFixtureDirectory() throws Exception {
-    fixtures = Files.createTempDirectory(attachments.getPath(), "embedded-test-");
+    fixtures = Files.createTempDirectory(Files.createDirectories(attachments.getPath()), "embedded-test-");
   }
 
   @AfterEach

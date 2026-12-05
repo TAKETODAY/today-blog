@@ -18,7 +18,9 @@
 package cn.taketoday.blog.file;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.UUID;
 
@@ -40,7 +42,7 @@ class FileOperationsTests {
     String name = "file-operations-test-" + UUID.randomUUID();
     FileOperations directory = FileOperations.forDirectory(name);
     try {
-      Path expected = FileOperations.attachments.getPath().resolveSibling(name);
+      Path expected = Path.of(System.getenv("TODAY_BLOG_DATA"), name);
       assertThat(directory.getPath()).isEqualTo(expected).isDirectory();
       assertThat(directory.getPath("image/photo.png")).isEqualTo(expected.resolve("image/photo.png"));
     }
@@ -50,13 +52,31 @@ class FileOperationsTests {
   }
 
   @Test
-  void usesTheSharedTempDirectory() {
-    assertThat(FileOperations.forTempFiles()).isSameAs(FileOperations.tempFile);
+  void preparesApplicationDirectoriesTogether() {
+    FileOperations.initializeApplicationDirectories();
+
+    Path root = Path.of(System.getenv("TODAY_BLOG_DATA"));
+    assertThat(FileOperations.attachments.getPath()).isEqualTo(root.resolve("data/upload")).isDirectory();
+    assertThat(FileOperations.multipart.getPath()).isEqualTo(root.resolve("tmp/multipart")).isDirectory();
+    assertThat(FileOperations.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files")).isDirectory();
+  }
+
+  @Test
+  void createsMissingDirectoriesWhenPersisting(@TempDir Path temp) {
+    FileOperations directory = FileOperations.ofDirectory(temp.resolve("uploads"));
+    assertThat(directory.getPath()).doesNotExist();
+
+    var result = directory.persistOutputStream("image/photo.txt", output -> output.write("photo".getBytes(StandardCharsets.UTF_8)));
+
+    assertThat(result.isSuccess()).isTrue();
+    assertThat(directory.getPath("image/photo.txt")).hasContent("photo");
   }
 
   @Test
   void rejectsPathsOutsideTheBaseDirectory() {
     assertThatThrownBy(() -> FileOperations.forDirectory("../outside"))
+            .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> FileOperations.upgradePackages.subdirectory("../outside"))
             .isInstanceOf(IllegalArgumentException.class);
   }
 
