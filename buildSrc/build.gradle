@@ -28,18 +28,18 @@ repositories {
 
 
 dependencies {
-  implementation(platform("cn.taketoday:infra-bom:$infraVersion"))
-  implementation "cn.taketoday:infra-core"
-  implementation "cn.taketoday:infra-gradle-plugin"
+  implementation(platform("cn.infra-tech:infra-bom:$infraVersion"))
+  implementation "cn.infra-tech:infra-core"
+  implementation "cn.infra-tech:infra-gradle-plugin"
 }
 
 gradlePlugin {
   plugins {
-    conventionsPlugin {
+    create("conventions") {
       id = "cn.taketoday.blog.conventions"
       implementationClass = "cn.taketoday.blog.ConventionsPlugin"
     }
-    optionalDependenciesPlugin {
+    create("optionalDependencies") {
       id = "cn.taketoday.blog.optional-dependencies"
       implementationClass = "cn.taketoday.blog.optional.OptionalDependenciesPlugin"
     }
