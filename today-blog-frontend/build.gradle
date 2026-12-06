@@ -122,7 +122,6 @@ tasks.withType(JavaCompile).configureEach {
 
 dependencies {
   compileOnly 'cn.infra-tech:infra-webmvc'
-  testImplementation platform('cn.infra-tech:infra-bom')
   testImplementation 'cn.infra-tech:infra-starter-test'
   testImplementation 'cn.infra-tech:infra-starter-webmvc-test'
 }
