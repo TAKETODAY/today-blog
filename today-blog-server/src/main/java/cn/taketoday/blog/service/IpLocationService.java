@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 import cn.taketoday.blog.model.IpLocation;
-import cn.taketoday.ip2region.IpSearcher;
 import infra.aop.framework.AopProxyUtils;
 import infra.aot.hint.RuntimeHints;
 import infra.aot.hint.RuntimeHintsRegistrar;
@@ -34,6 +33,7 @@ import infra.http.service.annotation.GetExchange;
 import infra.http.service.annotation.HttpExchange;
 import infra.http.service.invoker.HttpServiceProxyFactory;
 import infra.http.service.support.RestClientAdapter;
+import infra.ip2region.IpSearcher;
 import infra.restclient.ClientResponse;
 import infra.restclient.RestClient;
 import infra.restclient.RestClientException;
