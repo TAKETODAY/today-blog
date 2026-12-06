@@ -3,6 +3,7 @@ import java.util.regex.Pattern
 plugins {
   id 'base'
   id 'java-library'
+  id 'infra.application'
 }
 
 description = 'TODAY BLOG frontend applications'
@@ -120,9 +121,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 dependencies {
-  compileOnly platform('cn.infra-tech:infra-bom:5.0-Draft.10-SNAPSHOT')
   compileOnly 'cn.infra-tech:infra-webmvc'
-  testImplementation platform('cn.infra-tech:infra-bom:5.0-Draft.10-SNAPSHOT')
+  testImplementation platform('cn.infra-tech:infra-bom')
   testImplementation 'cn.infra-tech:infra-starter-test'
   testImplementation 'cn.infra-tech:infra-starter-webmvc-test'
 }
