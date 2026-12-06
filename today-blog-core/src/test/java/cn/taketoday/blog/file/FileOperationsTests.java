@@ -18,7 +18,6 @@
 package cn.taketoday.blog.file;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -62,14 +61,20 @@ class FileOperationsTests {
   }
 
   @Test
-  void createsMissingDirectoriesWhenPersisting(@TempDir Path temp) {
-    FileOperations directory = FileOperations.ofDirectory(temp.resolve("uploads"));
-    assertThat(directory.getPath()).doesNotExist();
+  void createsMissingDirectoriesWhenPersisting() {
+    FileOperations workspace = FileOperations.forDirectory("file-operations-test-" + UUID.randomUUID());
+    try {
+      FileOperations directory = workspace.subdirectory("uploads");
+      assertThat(directory.getPath()).doesNotExist();
 
-    var result = directory.persistOutputStream("image/photo.txt", output -> output.write("photo".getBytes(StandardCharsets.UTF_8)));
+      var result = directory.persistOutputStream("image/photo.txt", output -> output.write("photo".getBytes(StandardCharsets.UTF_8)));
 
-    assertThat(result.isSuccess()).isTrue();
-    assertThat(directory.getPath("image/photo.txt")).hasContent("photo");
+      assertThat(result.isSuccess()).isTrue();
+      assertThat(directory.getPath("image/photo.txt")).hasContent("photo");
+    }
+    finally {
+      FileSystemUtils.deleteRecursively(workspace.getFile());
+    }
   }
 
   @Test

@@ -17,11 +17,11 @@
 
 package cn.taketoday.blog.cli;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -35,6 +35,7 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
+import java.util.UUID;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
@@ -44,6 +45,7 @@ import cn.taketoday.blog.file.FileOperations;
 import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
+import infra.util.FileSystemUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -57,9 +59,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @EnabledOnOs(OS.LINUX)
 class SiteBackupTests {
 
-  @TempDir
-  Path temporary;
-
   private final UpgradeFiles files = new UpgradeFiles();
 
   private final UpgradePackage packages = new UpgradePackage();
@@ -68,7 +67,15 @@ class SiteBackupTests {
 
   private final FakeService service = new FakeService();
 
+  private FileOperations workspace;
+
+  private Path temporary;
+
   private Path root;
+
+  private FileOperations attachments;
+
+  private FileOperations siteBackups;
 
   private Path upload;
 
@@ -78,20 +85,23 @@ class SiteBackupTests {
 
   @BeforeEach
   void prepare() throws Exception {
-    Path temp = temporary.toRealPath();
-    root = Files.createDirectory(temp.resolve("install"));
+    workspace = FileOperations.forDirectory("site-backup-test-" + UUID.randomUUID());
+    temporary = workspace.getPath().toRealPath();
+    siteBackups = workspace.subdirectory("archives");
+    attachments = workspace.subdirectory("uploads");
+    root = Files.createDirectory(temporary.resolve("install"));
     Path release = Files.createDirectories(root.resolve("releases/current-build"));
-    Path zip = releaseZip(temp);
+    Path zip = releaseZip(temporary);
     packages.extract(zip, release, packages.verify(zip));
     Files.writeString(release.resolve("release.properties"), "version=4.0\nbuild=123\n");
     Files.createSymbolicLink(root.resolve("current"), release);
-    output = Files.createDirectory(temp.resolve("archives"));
-    config = temp.resolve("site-backup.properties");
-    upload = Files.createDirectory(temp.resolve("uploads"));
+    output = Files.createDirectory(siteBackups.getPath());
+    config = temporary.resolve("site-backup.properties");
+    upload = Files.createDirectory(attachments.getPath());
     Files.writeString(upload.resolve("头像.png"), "site file");
     settings.setProperty("releaseZip", zip.toString());
-    settings.setProperty("cliJar", Files.writeString(temp.resolve("cli.jar"), "cli").toString());
-    settings.setProperty("installer", Files.writeString(temp.resolve("install.sh"), "installer").toString());
+    settings.setProperty("cliJar", Files.writeString(temporary.resolve("cli.jar"), "cli").toString());
+    settings.setProperty("installer", Files.writeString(temporary.resolve("install.sh"), "installer").toString());
     settings.setProperty("tar", Path.of("/usr/bin/tar").toRealPath().toString());
     // 替身仅测试流程与归档内容；安全性由部署的 age 工具提供。
     settings.setProperty("age", executable("test-age", """
@@ -103,8 +113,15 @@ class SiteBackupTests {
             """).toString());
     settings.setProperty("recipient", "age1" + "q".repeat(58));
     settings.setProperty("noExternalWriters", "true");
-    settings.setProperty("source.app-config", Files.writeString(temp.resolve("app.env"), "app config").toString());
-    settings.setProperty("source.proxy-config", Files.writeString(temp.resolve("proxy.conf"), "proxy config").toString());
+    settings.setProperty("source.app-config", Files.writeString(temporary.resolve("app.env"), "app config").toString());
+    settings.setProperty("source.proxy-config", Files.writeString(temporary.resolve("proxy.conf"), "proxy config").toString());
+  }
+
+  @AfterEach
+  void removeWorkspace() throws IOException {
+    if (workspace != null) {
+      FileSystemUtils.deleteRecursively(workspace.getPath());
+    }
   }
 
   @Test
@@ -262,7 +279,7 @@ class SiteBackupTests {
   }
 
   private SiteBackup executor(SiteBackup.Database.Dump dump) {
-    return new SiteBackup(files, packages, root, FileOperations.ofDirectory(output), FileOperations.ofDirectory(upload),
+    return new SiteBackup(files, packages, root, siteBackups, attachments,
             service, staging -> dump, (path, privatePath) -> {
               assertThat(path).exists();
             });

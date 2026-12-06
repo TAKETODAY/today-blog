@@ -221,13 +221,6 @@ public class FileOperations {
   }
 
   /**
-   * 绑定已有或待创建的目录，不修改文件系统。
-   */
-  public static FileOperations ofDirectory(Path directory) {
-    return new FileOperations(directory.toFile(), directory.toString());
-  }
-
-  /**
    * 在 {@code TODAY_BLOG_DATA} 指定的数据根目录下创建子目录并返回对应的文件操作。
    *
    * @param sub 规范化的相对目录路径
