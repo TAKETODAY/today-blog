@@ -41,7 +41,7 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.DataPolicy;
 import cn.taketoday.blog.updater.DatabaseBackup;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
@@ -97,22 +97,22 @@ final class DataCommands {
   private final PrintStream out = System.out;
 
   DataCommands(UpgradeFiles files, DatabaseBackupFactory backups, Path policyPath) {
-    this.root = FileOperations.dataRootPath();
-    this.dataDirectory = FileOperations.data.getPath();
-    this.backupDirectory = FileOperations.databaseBackups.getPath();
-    this.packageDirectory = FileOperations.upgradePackages.getPath();
-    this.logDirectory = FileOperations.logs.getPath();
-    this.tempDirectory = FileOperations.temp.getPath();
+    this.root = RuntimeDirectory.dataRootPath();
+    this.dataDirectory = RuntimeDirectory.data.getPath();
+    this.backupDirectory = RuntimeDirectory.databaseBackups.getPath();
+    this.packageDirectory = RuntimeDirectory.upgradePackages.getPath();
+    this.logDirectory = RuntimeDirectory.logs.getPath();
+    this.tempDirectory = RuntimeDirectory.temp.getPath();
     directories.put(dataDirectory, "业务数据");
     directories.put(backupDirectory, "数据库备份");
-    directories.put(FileOperations.backupJobs.getPath(), "备份任务");
-    directories.put(FileOperations.siteBackups.getPath(), "加密整站备份");
-    directories.put(FileOperations.upgradeState.getPath(), "升级状态");
+    directories.put(RuntimeDirectory.backupJobs.getPath(), "备份任务");
+    directories.put(RuntimeDirectory.siteBackups.getPath(), "加密整站备份");
+    directories.put(RuntimeDirectory.upgradeState.getPath(), "升级状态");
     directories.put(packageDirectory, "升级包");
     directories.put(logDirectory, "API 日志");
     directories.put(tempDirectory, "临时文件");
-    directories.put(FileOperations.multipart.getPath(), "上传临时文件");
-    directories.put(FileOperations.tempFiles.getPath(), "应用临时文件");
+    directories.put(RuntimeDirectory.multipart.getPath(), "上传临时文件");
+    directories.put(RuntimeDirectory.tempFiles.getPath(), "应用临时文件");
     this.files = files;
     this.backups = backups;
     this.policyPath = policyPath;

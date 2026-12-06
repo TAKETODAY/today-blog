@@ -24,7 +24,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.GroupPrincipal;
 import java.util.Properties;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.file.StoredPath;
 
 /**
@@ -103,7 +103,7 @@ public final class DatabaseBackupFactory {
   }
 
   private Path backupRoot() throws IOException {
-    Path root = FileOperations.databaseBackups.getPath();
+    Path root = RuntimeDirectory.databaseBackups.getPath();
     files.verifyTrusted(root, false);
     if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
       throw new IOException("数据库备份目录未就绪");

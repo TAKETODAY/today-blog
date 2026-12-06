@@ -34,12 +34,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/11/22
  */
-class FileOperationsTests {
+class RuntimeDirectoryTests {
 
   @Test
   void createsDirectoryUnderTheConfiguredDataPath() {
     String name = "file-operations-test-" + UUID.randomUUID();
-    FileOperations directory = FileOperations.forDirectory(name);
+    RuntimeDirectory directory = RuntimeDirectory.forDirectory(name);
     try {
       Path expected = Path.of(System.getenv("TODAY_BLOG_DATA"), name);
       assertThat(directory.getPath()).isEqualTo(expected).isDirectory();
@@ -52,19 +52,19 @@ class FileOperationsTests {
 
   @Test
   void preparesApplicationDirectoriesTogether() {
-    FileOperations.initializeApplicationDirectories();
+    RuntimeDirectory.initializeApplicationDirectories();
 
     Path root = Path.of(System.getenv("TODAY_BLOG_DATA"));
-    assertThat(FileOperations.attachments.getPath()).isEqualTo(root.resolve("data/upload")).isDirectory();
-    assertThat(FileOperations.multipart.getPath()).isEqualTo(root.resolve("tmp/multipart")).isDirectory();
-    assertThat(FileOperations.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files")).isDirectory();
+    assertThat(RuntimeDirectory.attachments.getPath()).isEqualTo(root.resolve("data/upload")).isDirectory();
+    assertThat(RuntimeDirectory.multipart.getPath()).isEqualTo(root.resolve("tmp/multipart")).isDirectory();
+    assertThat(RuntimeDirectory.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files")).isDirectory();
   }
 
   @Test
   void createsMissingDirectoriesWhenPersisting() {
-    FileOperations workspace = FileOperations.forDirectory("file-operations-test-" + UUID.randomUUID());
+    RuntimeDirectory workspace = RuntimeDirectory.forDirectory("file-operations-test-" + UUID.randomUUID());
     try {
-      FileOperations directory = workspace.subdirectory("uploads");
+      RuntimeDirectory directory = workspace.subdirectory("uploads");
       assertThat(directory.getPath()).doesNotExist();
 
       var result = directory.persistOutputStream("image/photo.txt", output -> output.write("photo".getBytes(StandardCharsets.UTF_8)));
@@ -79,9 +79,9 @@ class FileOperationsTests {
 
   @Test
   void rejectsPathsOutsideTheBaseDirectory() {
-    assertThatThrownBy(() -> FileOperations.forDirectory("../outside"))
+    assertThatThrownBy(() -> RuntimeDirectory.forDirectory("../outside"))
             .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> FileOperations.upgradePackages.subdirectory("../outside"))
+    assertThatThrownBy(() -> RuntimeDirectory.upgradePackages.subdirectory("../outside"))
             .isInstanceOf(IllegalArgumentException.class);
   }
 

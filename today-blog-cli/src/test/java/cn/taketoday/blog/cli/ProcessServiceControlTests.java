@@ -34,7 +34,7 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,7 +67,7 @@ class ProcessServiceControlTests {
     Files.createSymbolicLink(root.resolve("current"), release);
     Path pidFile = root.resolve("run/blog-api.pid");
     ProcessServiceControl service = service();
-    Path log = FileOperations.logs.getPath("blog-api.log");
+    Path log = RuntimeDirectory.logs.getPath("blog-api.log");
     Files.deleteIfExists(log);
     service.start();
     try {

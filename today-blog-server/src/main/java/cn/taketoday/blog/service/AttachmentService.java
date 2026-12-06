@@ -25,7 +25,7 @@ import java.io.File;
 import java.util.Objects;
 import java.util.Optional;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.model.Attachment;
 import cn.taketoday.blog.model.enums.AttachmentType;
 import cn.taketoday.blog.model.form.AttachmentForm;
@@ -58,13 +58,13 @@ public class AttachmentService {
 
   private final TransactionOperations txOperations;
 
-  private final FileOperations attachments;
+  private final RuntimeDirectory attachments;
 
   public AttachmentService(EntityManager entityManager, OssOperations ossOperations, TransactionOperations txOperations) {
     this.entityManager = entityManager;
     this.ossOperations = ossOperations;
     this.txOperations = txOperations;
-    this.attachments = FileOperations.attachments;
+    this.attachments = RuntimeDirectory.attachments;
   }
 
   /**

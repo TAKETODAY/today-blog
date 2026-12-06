@@ -29,7 +29,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.service.AttachmentService;
 import cn.taketoday.blog.util.FileUtils;
 import cn.taketoday.blog.util.OssOperations;
@@ -63,7 +63,7 @@ class EmbeddedUploadTests {
   @TempDir
   Path temp;
 
-  private final FileOperations attachments = FileOperations.attachments;
+  private final RuntimeDirectory attachments = RuntimeDirectory.attachments;
 
   Path fixtures;
 

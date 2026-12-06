@@ -45,40 +45,40 @@ import infra.util.function.IOConsumer;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/11/25
  */
-public class FileOperations {
+public class RuntimeDirectory {
 
-  private static final Logger log = LoggerFactory.getLogger(FileOperations.class);
+  private static final Logger log = LoggerFactory.getLogger(RuntimeDirectory.class);
 
   private static final Path DATA_ROOT = resolveDataRoot();
 
   // 只绑定目录，供 CLI 查询目录状态。安装脚本负责设置部署环境下的所有者和权限。
-  public static final FileOperations data = forDirectory("data", DirectoryAction.BIND);
+  public static final RuntimeDirectory data = forDirectory("data", DirectoryAction.BIND);
 
-  public static final FileOperations attachments = forDirectory("data/upload", DirectoryAction.BIND);
+  public static final RuntimeDirectory attachments = forDirectory("data/upload", DirectoryAction.BIND);
 
-  public static final FileOperations databaseBackups = forDirectory("backups/db", DirectoryAction.BIND);
+  public static final RuntimeDirectory databaseBackups = forDirectory("backups/db", DirectoryAction.BIND);
 
-  public static final FileOperations backupJobs = forDirectory("backups/jobs", DirectoryAction.BIND);
+  public static final RuntimeDirectory backupJobs = forDirectory("backups/jobs", DirectoryAction.BIND);
 
-  public static final FileOperations siteBackups = forDirectory("backups/site", DirectoryAction.BIND);
+  public static final RuntimeDirectory siteBackups = forDirectory("backups/site", DirectoryAction.BIND);
 
-  public static final FileOperations upgradeState = forDirectory("upgrade", DirectoryAction.BIND);
+  public static final RuntimeDirectory upgradeState = forDirectory("upgrade", DirectoryAction.BIND);
 
-  public static final FileOperations upgradePackages = forDirectory("upgrade/packages", DirectoryAction.BIND);
+  public static final RuntimeDirectory upgradePackages = forDirectory("upgrade/packages", DirectoryAction.BIND);
 
-  public static final FileOperations logs = forDirectory("logs", DirectoryAction.BIND);
+  public static final RuntimeDirectory logs = forDirectory("logs", DirectoryAction.BIND);
 
-  public static final FileOperations temp = forDirectory("tmp", DirectoryAction.BIND);
+  public static final RuntimeDirectory temp = forDirectory("tmp", DirectoryAction.BIND);
 
-  public static final FileOperations multipart = forDirectory("tmp/multipart", DirectoryAction.BIND);
+  public static final RuntimeDirectory multipart = forDirectory("tmp/multipart", DirectoryAction.BIND);
 
-  public static final FileOperations tempFiles = forDirectory("tmp/files", DirectoryAction.BIND);
+  public static final RuntimeDirectory tempFiles = forDirectory("tmp/files", DirectoryAction.BIND);
 
   private final File directory;
 
   private final String name;
 
-  FileOperations(File directory, String name) {
+  RuntimeDirectory(File directory, String name) {
     this.directory = directory;
     this.name = name;
   }
@@ -103,9 +103,9 @@ public class FileOperations {
     return directory;
   }
 
-  public FileOperations subdirectory(String relative) {
+  public RuntimeDirectory subdirectory(String relative) {
     Path path = StoredPath.parse(relative);
-    return new FileOperations(getPath().resolve(path).toFile(), relative);
+    return new RuntimeDirectory(getPath().resolve(path).toFile(), relative);
   }
 
   public File getLocalFile(Locatable locatable) {
@@ -154,7 +154,7 @@ public class FileOperations {
     return ReturnValue.ok(file);
   }
 
-  public Status transferFrom(FileOperations fromDir, Locatable from, Locatable to) {
+  public Status transferFrom(RuntimeDirectory fromDir, Locatable from, Locatable to) {
     return transferTo(fromDir.getPath(from), to);
   }
 
@@ -175,7 +175,7 @@ public class FileOperations {
     return transferTo(getPath(from), to);
   }
 
-  public Status transferTo(Locatable from, FileOperations toDir, Locatable to) {
+  public Status transferTo(Locatable from, RuntimeDirectory toDir, Locatable to) {
     return toDir.transferFrom(this, from, to);
   }
 
@@ -226,18 +226,18 @@ public class FileOperations {
    * @param sub 规范化的相对目录路径
    * @return 指定目录的文件操作
    */
-  public static FileOperations forDirectory(String sub) {
+  public static RuntimeDirectory forDirectory(String sub) {
     return forDirectory(sub, DirectoryAction.CREATE);
   }
 
-  public static FileOperations forDirectory(String sub, boolean cleanOnStartup) {
+  public static RuntimeDirectory forDirectory(String sub, boolean cleanOnStartup) {
     return forDirectory(sub, cleanOnStartup ? DirectoryAction.CLEAN_AND_CREATE : DirectoryAction.CREATE);
   }
 
-  private static FileOperations forDirectory(String sub, DirectoryAction action) {
+  private static RuntimeDirectory forDirectory(String sub, DirectoryAction action) {
     Assert.notNull(sub, "sub dir is required");
     File directory = DATA_ROOT.resolve(StoredPath.parse(sub)).toFile();
-    FileOperations operations = new FileOperations(directory, sub);
+    RuntimeDirectory operations = new RuntimeDirectory(directory, sub);
     if (action == DirectoryAction.BIND) {
       return operations;
     }
@@ -256,7 +256,7 @@ public class FileOperations {
     createDirectory(tempFiles);
   }
 
-  private static FileOperations createDirectory(FileOperations operations) {
+  private static RuntimeDirectory createDirectory(RuntimeDirectory operations) {
     try {
       Files.createDirectories(operations.getPath());
       return operations;

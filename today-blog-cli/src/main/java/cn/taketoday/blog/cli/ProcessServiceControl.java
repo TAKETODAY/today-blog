@@ -28,7 +28,7 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 /**
@@ -116,9 +116,9 @@ public final class ProcessServiceControl extends ApiServiceControl {
       throw new IOException("当前发行版缺少可执行的 blog-api");
     }
     Path run = Files.createDirectories(root.resolve("run"));
-    FileOperations logs = FileOperations.logs;
+    RuntimeDirectory logs = RuntimeDirectory.logs;
     Files.createDirectories(logs.getPath());
-    Path runtimeRoot = FileOperations.dataRootPath();
+    Path runtimeRoot = RuntimeDirectory.dataRootPath();
     var command = new ArrayList<>(launcherPrefix);
     command.add(executable.toString());
     ProcessBuilder builder = new ProcessBuilder(command);

@@ -26,7 +26,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.BloggerService;
@@ -116,13 +116,13 @@ class AppConfig implements WebMvcConfigurer {
   @Component
   @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
   static InitializationBeanPostProcessor multipartStorage() {
-    FileOperations.initializeApplicationDirectories();
+    RuntimeDirectory.initializeApplicationDirectories();
     return new InitializationBeanPostProcessor() {
       @Override
       public Object postProcessAfterInitialization(Object bean, String beanName) {
         if (bean instanceof DefaultMultipartParser parser) {
           // 保留框架配置的上传阈值和限制，只替换落盘目录。
-          parser.setTempRepository(FileOperations.multipart.getPath());
+          parser.setTempRepository(RuntimeDirectory.multipart.getPath());
         }
         return bean;
       }

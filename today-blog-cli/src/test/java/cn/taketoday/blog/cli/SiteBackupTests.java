@@ -41,7 +41,7 @@ import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -67,15 +67,15 @@ class SiteBackupTests {
 
   private final FakeService service = new FakeService();
 
-  private FileOperations workspace;
+  private RuntimeDirectory workspace;
 
   private Path temporary;
 
   private Path root;
 
-  private FileOperations attachments;
+  private RuntimeDirectory attachments;
 
-  private FileOperations siteBackups;
+  private RuntimeDirectory siteBackups;
 
   private Path upload;
 
@@ -85,7 +85,7 @@ class SiteBackupTests {
 
   @BeforeEach
   void prepare() throws Exception {
-    workspace = FileOperations.forDirectory("site-backup-test-" + UUID.randomUUID());
+    workspace = RuntimeDirectory.forDirectory("site-backup-test-" + UUID.randomUUID());
     temporary = workspace.getPath().toRealPath();
     siteBackups = workspace.subdirectory("archives");
     attachments = workspace.subdirectory("uploads");

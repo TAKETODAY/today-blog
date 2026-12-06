@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.file.StoredPath;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.maintenance.MaintenanceProblems;
@@ -95,7 +95,7 @@ class MaintenanceHttpHandler {
   private final Path updater = Path.of(System.getenv().getOrDefault(
           "BLOG_UPDATER_COMMAND", "/usr/local/lib/today-blog/today-updater"));
 
-  private final FileOperations packageDirectory;
+  private final RuntimeDirectory packageDirectory;
 
   private final ServerStatus serverStatus;
 
@@ -132,8 +132,8 @@ class MaintenanceHttpHandler {
     this.files = files;
     this.upgradePackage = upgradePackage;
     this.backupFactory = backupFactory;
-    this.state = FileOperations.upgradeState.getPath();
-    this.packageDirectory = FileOperations.upgradePackages;
+    this.state = RuntimeDirectory.upgradeState.getPath();
+    this.packageDirectory = RuntimeDirectory.upgradePackages;
   }
 
   @GET
@@ -218,7 +218,7 @@ class MaintenanceHttpHandler {
       throw new ProblemException(MaintenanceProblems.PACKAGE_SIZE_INVALID);
     }
     String id = UUID.randomUUID().toString();
-    FileOperations uploadDirectory = packageDirectory.subdirectory(id);
+    RuntimeDirectory uploadDirectory = packageDirectory.subdirectory(id);
     String tempName = "upload.tmp";
     Path temp = uploadDirectory.getPath(tempName);
     Path location = uploadDirectory.getPath("package.zip");

@@ -24,7 +24,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.maintenance.MaintenanceProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -49,7 +49,7 @@ public class UpgradePackageService {
 
   @Autowired
   public UpgradePackageService(EntityManager entityManager) {
-    this(entityManager, FileOperations.upgradePackages.getPath());
+    this(entityManager, RuntimeDirectory.upgradePackages.getPath());
   }
 
   UpgradePackageService(EntityManager entityManager, Path packageDirectory) {

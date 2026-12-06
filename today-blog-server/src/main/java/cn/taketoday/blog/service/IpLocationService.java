@@ -65,8 +65,8 @@ public class IpLocationService {
     if (isValidIPv4(ip)) {
       var ipLocation = ipv4Searcher.find(ip);
       if (ipLocation != null) {
-        return new IpLocation(ipLocation.getCountry(), ipLocation.getProvince(),
-                ipLocation.getCity(), ipLocation.getArea(), ipLocation.getIsp());
+        return new IpLocation(ipLocation.country(), ipLocation.province(),
+                ipLocation.city(), ipLocation.area(), ipLocation.isp());
       }
     }
 

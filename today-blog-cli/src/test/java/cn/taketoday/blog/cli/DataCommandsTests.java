@@ -24,7 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.zip.ZipFile;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
@@ -43,12 +43,12 @@ class DataCommandsTests {
 
   @Test
   void exportsManagedDataAndSkipsTemporaryAndExternalFiles() throws Exception {
-    writeFixture(FileOperations.attachments, "photo.png", "photo");
-    writeFixture(FileOperations.databaseBackups, "1/database.sql.gz", "backup");
-    writeFixture(FileOperations.upgradePackages, "1/package.zip", "package");
-    writeFixture(FileOperations.multipart, "request.tmp", "temporary");
+    writeFixture(RuntimeDirectory.attachments, "photo.png", "photo");
+    writeFixture(RuntimeDirectory.databaseBackups, "1/database.sql.gz", "backup");
+    writeFixture(RuntimeDirectory.upgradePackages, "1/package.zip", "package");
+    writeFixture(RuntimeDirectory.multipart, "request.tmp", "temporary");
     Files.writeString(Files.createDirectories(temp.resolve("external")).resolve("legacy.png"), "external");
-    writeFixture(FileOperations.logs, "export-test.log", "log");
+    writeFixture(RuntimeDirectory.logs, "export-test.log", "log");
 
     var files = new UpgradeFiles();
     var backups = new DatabaseBackupFactory(files, temp.resolve("upgrade.properties"));
@@ -64,7 +64,7 @@ class DataCommandsTests {
     }
   }
 
-  private static void writeFixture(FileOperations operations, String name, String contents) throws Exception {
+  private static void writeFixture(RuntimeDirectory operations, String name, String contents) throws Exception {
     Path file = operations.getPath(name);
     Files.createDirectories(file.getParent());
     Files.writeString(file, contents);

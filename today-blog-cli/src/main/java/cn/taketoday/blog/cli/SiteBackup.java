@@ -43,7 +43,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -64,9 +64,9 @@ final class SiteBackup {
 
   private final Path installRoot;
 
-  private final FileOperations siteBackups;
+  private final RuntimeDirectory siteBackups;
 
-  private final FileOperations attachments;
+  private final RuntimeDirectory attachments;
 
   private final Service service;
 
@@ -75,12 +75,12 @@ final class SiteBackup {
   private final Trust trust;
 
   SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot, Service service, Database database) {
-    this(files, packages, installRoot, FileOperations.siteBackups, FileOperations.attachments,
+    this(files, packages, installRoot, RuntimeDirectory.siteBackups, RuntimeDirectory.attachments,
             service, database, files::verifyTrusted);
   }
 
   SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot,
-          FileOperations siteBackups, FileOperations attachments,
+          RuntimeDirectory siteBackups, RuntimeDirectory attachments,
           Service service, Database database, Trust trust) {
     this.files = files;
     this.packages = packages;

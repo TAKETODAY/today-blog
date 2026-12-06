@@ -23,7 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.util.FileUtils;
 import infra.context.annotation.Bean;
 import infra.context.annotation.Configuration;
@@ -58,7 +58,7 @@ class EmbeddedUploadConfiguration {
 
   @Bean
   RouterFunction<ServerResponse> embeddedUploadRouter(Environment environment) {
-    FileOperations attachments = FileOperations.attachments;
+    RuntimeDirectory attachments = RuntimeDirectory.attachments;
     return RouterFunctions.resources(request -> {
       String path = request.requestPath().pathWithinApplication().value();
       return path.startsWith("/upload/") ? findUpload(attachments, path) : Optional.empty();
@@ -70,7 +70,7 @@ class EmbeddedUploadConfiguration {
     });
   }
 
-  private static Optional<Resource> findUpload(FileOperations attachments, String path) {
+  private static Optional<Resource> findUpload(RuntimeDirectory attachments, String path) {
     try {
       String location = UriUtils.decode(path, StandardCharsets.UTF_8);
       Path file = attachments.getPath(FileUtils.relativeUploadPath(location)).toRealPath();

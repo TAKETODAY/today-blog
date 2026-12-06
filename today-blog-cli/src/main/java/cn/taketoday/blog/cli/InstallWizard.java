@@ -47,7 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.util.BCrypt;
 import infra.jdbc.Query;
@@ -221,7 +221,7 @@ final class InstallWizard {
 
   private void writeConfiguration(InstallationRequest request) throws IOException {
     Files.createDirectories(configDirectory);
-    setOwner(Files.createDirectories(FileOperations.data.getPath()), "today");
+    setOwner(Files.createDirectories(RuntimeDirectory.data.getPath()), "today");
     writeSecret(configDirectory.resolve("upgrade-db.password"), request.databasePassword() + "\n");
 
     // 只覆盖安装向导负责的配置项，保留发行包内 application.yaml 的框架、Flyway 和日志默认值。

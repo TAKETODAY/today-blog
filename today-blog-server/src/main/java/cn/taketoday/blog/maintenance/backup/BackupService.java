@@ -29,7 +29,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import cn.taketoday.blog.file.FileOperations;
+import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.updater.BackupJob;
@@ -89,7 +89,7 @@ public class BackupService {
       var files = new UpgradeFiles();
       files.verifyTrusted(BackupJob.POLICY, false);
       files.verifyTrusted(SUBMIT, false);
-      files.verifyTrusted(FileOperations.backupJobs.getPath(), false);
+      files.verifyTrusted(RuntimeDirectory.backupJobs.getPath(), false);
       if (!Files.isExecutable(SUBMIT)) {
         return null;
       }
@@ -139,7 +139,7 @@ public class BackupService {
 
   public List<JobView> jobs() {
     var files = new UpgradeFiles();
-    Path jobs = FileOperations.backupJobs.getPath();
+    Path jobs = RuntimeDirectory.backupJobs.getPath();
     try {
       files.verifyTrusted(jobs, false);
       try (var paths = Files.list(jobs)) {
