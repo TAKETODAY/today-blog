@@ -30,7 +30,15 @@ interface BackupDetail {
   location: string | null;
 }
 
-const backupTypes = ['DATABASE', 'ATTACHMENTS', 'WEBSITE', 'CONFIGURATION', 'RELEASE', 'OSS'];
+interface BackupCapabilities {
+  reason?: string;
+  create?: boolean;
+  types?: string[];
+  recommendedTypes?: string[];
+  offsite?: boolean;
+}
+
+const legacyRecommendedTypes = ['DATABASE', 'ATTACHMENTS', 'WEBSITE', 'CONFIGURATION', 'RELEASE'];
 
 interface BackupJob {
   id: string;
@@ -68,7 +76,7 @@ export default function Backups() {
     return <Tag color={color}>{statusNames[value] || value}</Tag>;
   };
   const actionRef = useRef<ActionType>();
-  const [capabilities, setCapabilities] = useState<{ reason?: string; create?: boolean; types?: string[]; offsite?: boolean }>();
+  const [capabilities, setCapabilities] = useState<BackupCapabilities>();
   const [jobs, setJobs] = useState<BackupJob[]>([]);
   const [jobsError, setJobsError] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -76,9 +84,10 @@ export default function Backups() {
   const [offsite, setOffsite] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(false);
-  const allowed = backupTypes.filter(type => capabilities?.types?.includes(type));
-  const recommended = allowed.filter(type => type !== 'OSS');
-  const isFullScope = (types: string[]) => backupTypes.filter(type => type !== 'OSS').every(type => types.includes(type));
+  const allowed = capabilities?.types ?? [];
+  const fullLocalScope = capabilities?.recommendedTypes ?? legacyRecommendedTypes;
+  const recommended = fullLocalScope.filter(type => allowed.includes(type));
+  const isFullScope = (types: string[]) => fullLocalScope.every(type => types.includes(type));
   const typeLabel = (type: string) => t(`backups.type.${type}`);
   const [error, setError] = useState(false);
   const [detail, setDetail] = useState<BackupDetail>();
@@ -366,11 +375,11 @@ export default function Backups() {
         {!!selected.length && <Tag>{t(isFullScope(selected) ? 'backups.fullLocalScope' : 'backups.partialScope')}</Tag>}
         <Space>
           <Button size="small" onClick={() => setSelected(allowed)}>{t('backups.selectAll')}</Button>
-          <Button size="small" onClick={() => setSelected(recommended)}>{t('backups.recommended')}</Button>
+          <Button size="small" disabled={!recommended.length} onClick={() => setSelected(recommended)}>{t('backups.recommended')}</Button>
         </Space>
         <Checkbox.Group value={selected} onChange={values => setSelected(values.map(String))}>
           <Space direction="vertical">
-            {backupTypes.map(type => <Checkbox key={type} value={type} disabled={!allowed.includes(type)}>{typeLabel(type)}</Checkbox>)}
+            {allowed.map(type => <Checkbox key={type} value={type}>{typeLabel(type)}</Checkbox>)}
           </Space>
         </Checkbox.Group>
         <Checkbox checked={offsite} disabled={!capabilities?.offsite} onChange={event => setOffsite(event.target.checked)}>{t('backups.offsite')}</Checkbox>

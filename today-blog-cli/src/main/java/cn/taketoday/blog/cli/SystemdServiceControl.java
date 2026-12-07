@@ -33,7 +33,7 @@ import cn.taketoday.blog.updater.UpgradeFiles;
  */
 final class SystemdServiceControl extends ApiServiceControl implements SiteBackup.Service {
 
-  private static final String UNIT = "today-blog.service";
+  static final String UNIT = "today-blog.service";
 
   private ProcessHandle started;
 

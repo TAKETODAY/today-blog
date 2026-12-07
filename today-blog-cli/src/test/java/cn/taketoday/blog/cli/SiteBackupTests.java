@@ -77,6 +77,8 @@ class SiteBackupTests {
 
   private RuntimeDirectory siteBackups;
 
+  private RuntimeDirectory logs;
+
   private Path upload;
 
   private Path output;
@@ -89,6 +91,7 @@ class SiteBackupTests {
     temporary = workspace.getPath().toRealPath();
     siteBackups = workspace.subdirectory("archives");
     attachments = workspace.subdirectory("uploads");
+    logs = workspace.subdirectory("logs");
     root = Files.createDirectory(temporary.resolve("install"));
     Path release = Files.createDirectories(root.resolve("releases/current-build"));
     Path zip = releaseZip(temporary);
@@ -139,6 +142,7 @@ class SiteBackupTests {
     assertThat(Files.readString(site.resolve("files/upload/头像.png"))).isEqualTo("site file");
     assertThat(Files.readString(site.resolve("files/app-config"))).isEqualTo("app config");
     assertThat(site.resolve("oss")).doesNotExist();
+    assertThat(site.resolve("logs")).doesNotExist();
     assertThat(packages.verify(site.resolve("artifacts/release.zip")).build()).isEqualTo(123);
     assertThat(files.read(site.resolve("manifest.properties"))).containsEntry("build", "123")
             .containsEntry("oss", "none").containsEntry("siteScope", "full-local-site")
@@ -182,6 +186,53 @@ class SiteBackupTests {
     assertThat(site.resolve("database.sql.gz")).doesNotExist();
     assertThat(files.read(site.resolve("manifest.properties"))).containsEntry("siteScope", "partial")
             .containsEntry("types", "ATTACHMENTS,WEBSITE");
+  }
+
+  @Test
+  void backsUpLogsWithoutStoppingTheServiceOrCollectingOtherModules() throws Exception {
+    settings.remove("noExternalWriters");
+    settings.setProperty("journalctl", executable("test-journalctl", """
+            [ "$*" = '--system --no-pager --unit today-blog.service --lines=10000 --output=short-iso' ]
+            echo 'API started'
+            """).toString());
+    Path logDirectory = Files.createDirectory(logs.getPath());
+    Files.writeString(logDirectory.resolve("blog-api.log"), "file log");
+    files.write(config, settings);
+
+    Path site = extract(executor(destination -> {
+      throw new AssertionError("Unselected database provider must not run");
+    }).create(config, Set.of(BackupType.LOGS), false));
+
+    assertThat(service.stops).isZero();
+    assertThat(service.restarts).isZero();
+    assertThat(site.resolve("logs/journal.log")).hasContent("API started");
+    assertThat(site.resolve("logs/files/blog-api.log")).hasContent("file log");
+    assertThat(site.resolve("database.sql.gz")).doesNotExist();
+    assertThat(site.resolve("files")).doesNotExist();
+    assertThat(site.resolve("artifacts")).doesNotExist();
+    assertThat(files.read(site.resolve("manifest.properties"))).containsEntry("consistency", "online-logs")
+            .containsEntry("siteScope", "partial").containsEntry("types", "LOGS");
+    assertThat(Files.readString(site.resolve("SHA256SUMS"))).contains("  logs/journal.log", "  logs/files/blog-api.log");
+  }
+
+  @Test
+  void backsUpDatabaseAndJournalTogetherWhenLocalLogDirectoryIsAbsent() throws Exception {
+    settings.remove("noExternalWriters");
+    settings.setProperty("journalctl", executable("test-journalctl", "echo 'API started'\n").toString());
+    files.write(config, settings);
+
+    Path site = extract(executor(destination -> {
+      assertThat(service.running).isTrue();
+      writeDump(destination);
+    }).create(config, Set.of(BackupType.DATABASE, BackupType.LOGS), false));
+
+    assertThat(service.stops).isZero();
+    assertThat(service.restarts).isZero();
+    assertThat(site.resolve("database.sql.gz")).exists();
+    assertThat(site.resolve("logs/journal.log")).hasContent("API started");
+    assertThat(site.resolve("logs/files")).doesNotExist();
+    assertThat(files.read(site.resolve("manifest.properties"))).containsEntry("consistency", "online-database-and-logs")
+            .containsEntry("types", "DATABASE,LOGS");
   }
 
   @Test
@@ -279,7 +330,7 @@ class SiteBackupTests {
   }
 
   private SiteBackup executor(SiteBackup.Database.Dump dump) {
-    return new SiteBackup(files, packages, root, siteBackups, attachments,
+    return new SiteBackup(files, packages, root, siteBackups, attachments, logs,
             service, staging -> dump, (path, privatePath) -> {
               assertThat(path).exists();
             });

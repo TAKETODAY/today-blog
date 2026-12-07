@@ -70,6 +70,7 @@ public class BackupService {
     if (policy != null) {
       return Map.of("create", true, "restore", false, "delete", false, "protect", false,
               "types", BackupType.parse(policy.getProperty("types")),
+              "recommendedTypes", BackupType.recommended(),
               "offsite", "true".equals(policy.getProperty("offsite")));
     }
     // 在独立执行器具备完整校验和停写能力之前，后端也必须拒绝危险操作。
@@ -77,6 +78,7 @@ public class BackupService {
             "restore", false,
             "delete", false,
             "protect", false,
+            "recommendedTypes", BackupType.recommended(),
             "reason", "备份与恢复执行器尚未接通，暂不能创建、保护、删除或恢复备份。仅备份数据库不等于完整备份。"
     );
   }

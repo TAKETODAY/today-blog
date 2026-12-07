@@ -104,10 +104,11 @@ describe('Backups', () => {
   });
 
   it('defaults to the recommended scope and submits only selected types', async () => {
-    const types = ['DATABASE', 'ATTACHMENTS', 'WEBSITE', 'CONFIGURATION', 'RELEASE', 'OSS'];
+    const recommendedTypes = ['DATABASE', 'ATTACHMENTS', 'WEBSITE', 'CONFIGURATION', 'RELEASE'];
+    const types = [...recommendedTypes, 'OSS', 'LOGS'];
     (http.get as jest.Mock).mockImplementation(async (url: string) => {
       if (url.endsWith('/capabilities')) {
-        return {data: {create: true, types, offsite: true}};
+        return {data: {create: true, types, recommendedTypes, offsite: false}};
       }
       return {data: []};
     });
@@ -120,21 +121,21 @@ describe('Backups', () => {
     const dialog = document.body.querySelector('[role="dialog"]')!;
     const checked = () => Array.from(dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked'))
       .map(input => input.value).filter(value => types.includes(value));
-    expect(checked()).toEqual(types.slice(0, -1));
+    expect(checked()).toEqual(recommendedTypes);
     const all = Array.from(dialog.querySelectorAll('button')).find(item => item.textContent === '全选可用类型');
     await act(async () => all?.click());
     expect(checked()).toEqual(types);
 
     for (const input of Array.from(dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:checked'))) {
-      if (input.value !== 'DATABASE') {
+      if (types.includes(input.value) && !['DATABASE', 'LOGS'].includes(input.value)) {
         await act(async () => input.click());
       }
     }
-    expect(checked()).toEqual(['DATABASE']);
+    expect(checked()).toEqual(['DATABASE', 'LOGS']);
     expect(dialog.textContent).toContain('部分备份');
     const submit = Array.from(dialog.querySelectorAll('button')).find(item => item.textContent === '创建备份');
     await act(async () => submit?.click());
-    expect(http.post).toHaveBeenCalledWith('/api/console/backups', {types: ['DATABASE'], offsite: false});
+    expect(http.post).toHaveBeenCalledWith('/api/console/backups', {types: ['DATABASE', 'LOGS'], offsite: false});
     expect(http.get).toHaveBeenCalledWith('/api/console/backups/jobs');
   });
 });

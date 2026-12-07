@@ -22,13 +22,17 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 备份范围的共享协议，默认不包含 OSS。
+ * 可选备份模块的共享协议，默认不包含 OSS 和日志。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/11/25
  */
 public enum BackupType {
-  DATABASE, ATTACHMENTS, WEBSITE, CONFIGURATION, RELEASE, OSS;
+  DATABASE, ATTACHMENTS, WEBSITE, CONFIGURATION, RELEASE, OSS, LOGS;
+
+  public boolean requiresStoppedApi() {
+    return this != DATABASE && this != LOGS;
+  }
 
   public static Set<BackupType> recommended() {
     return EnumSet.of(DATABASE, ATTACHMENTS, WEBSITE, CONFIGURATION, RELEASE);

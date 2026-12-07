@@ -12,7 +12,7 @@
 2. 安装 `age`、GNU tar 和兼容的 `mysqldump`/`mariadb-dump`。按[数据库备份配置](deployment.md#数据库备份配置)设置 `upgrade.properties` 和仅 root 可读的 MySQL defaults 文件。确认导出连接的是应用真正使用的库；导出应包含表、Flyway 历史、触发器、事件和例程。禁止 DB 事件、外部脚本、其他节点或管理操作在采集时写入/执行 DDL；不要把 API 维护模式当作停写。只有确认前提成立才设 `noExternalWriters=true`；定时执行要求这一前提对每次执行都成立。
 3. 将 [`site-backup.properties.example`](../../scripts/backup/site-backup.properties.example) 按实际路径配置为 `/etc/today-blog/site-backup.properties`（root:root、0600）。安装脚本会在数据根目录下创建 `backups/site/`（root:root、0700），用于暂存和输出。暂存含明文，数据根目录应位于加密卷，不发布为 NGINX 静态目录；磁盘预留原始 SQL、压缩 SQL、本地文件副本及密文同时存在所需空间（1 GiB 只是最低门槛）。在隔离可信机器用 `age-keygen` 生成密钥，仅将 `age1…` 公钥放到网站服务器；私钥至少保存两份独立且受保护的副本。发布签名私钥如有，单独加密离线保管，不放入站点服务器或恢复点。
 4. 保留部署时使用的原始发行 ZIP 和匹配当前 CLI 的安装脚本，放到 root 管理的目录。`releaseZip` 必须与 `/opt/today-blog/current` 的版本、构建号和发行文件摘要一致。**每次升级后**更新 `releaseZip` 指向对应的可信工件，再验证定时任务；不要用待升级的 ZIP，也不要依赖升级器留存上传的 ZIP。
-5. 清点生效配置。备份自动从数据根目录下的 `data/upload/` 采集本地附件，无需配置 `source.upload`。列出应用环境、外部 YAML/密钥引用、NGINX 站点文件及 include、systemd drop-in、自定义静态文件、映射策略等；只保存重建所需数据。排除日志、缓存、临时上传、历史备份、待升级 ZIP。每项使用 `source.<标签>=绝对路径`，仅接受普通文件和目录；有符号链接时列出实际目标，并记录如何重建链接。不要整包归档 `/etc` 或整个运行时数据根目录。文件复制不保留所有者、ACL 或原权限；在恢复前把必要的权限规则、外部依赖版本和配置步骤记录为一个 `source.runbook` 文件。
+5. 清点生效配置。备份自动从数据根目录下的 `data/upload/` 采集本地附件，无需配置 `source.upload`。列出应用环境、外部 YAML/密钥引用、NGINX 站点文件及 include、systemd drop-in、自定义静态文件、映射策略等；只保存重建所需数据。日志使用独立的 `LOGS` 模块，配置和网站文件来源应排除日志、缓存、临时上传、历史备份和待升级 ZIP。每项使用 `source.<标签>=绝对路径`，仅接受普通文件和目录；有符号链接时列出实际目标，并记录如何重建链接。不要整包归档 `/etc` 或整个运行时数据根目录。文件复制不保留所有者、ACL 或原权限；在恢复前把必要的权限规则、外部依赖版本和配置步骤记录为一个 `source.runbook` 文件。
 
    `source.upload` 归属本地附件，`source.custom-static` 和 `source.website-*` 归属网站文件，其余 `source.*` 归属运行配置。如果没有外置网站文件，网站文件范围为空，发行包内静态资源由发布工件覆盖。
 
@@ -22,9 +22,11 @@
 
 ### 管理后台
 
-先在隔离环境验证备份配置，再将 [`backup-console.properties.example`](../../scripts/backup/backup-console.properties.example) 安装为 `/etc/today-blog/backup-console.properties`（root:root、0644）。它只含允许的类型和异地上传开关，不含凭据。后台「系统管理 → 系统备份」可按类型选择或全选已授权类型；推荐范围不含 OSS。只允许经过验证的类型，异地上传与 OSS 未验证前不要授权。删除此策略文件可关闭后台提交，不影响运维 CLI 与定时任务。
+先在隔离环境验证备份配置，再将 [`backup-console.properties.example`](../../scripts/backup/backup-console.properties.example) 安装为 `/etc/today-blog/backup-console.properties`（root:root、0644）。它只含允许的模块和异地上传开关，不含凭据。后台「系统管理 → 系统备份」可单选、多选或全选已授权的模块；推荐范围不含日志或 OSS。需要在后台选择日志时，在 `types` 中加入 `LOGS`。只允许经过验证的模块，异地上传与 OSS 未验证前不要授权。删除此策略文件可关闭后台提交，不影响运维 CLI 与定时任务。
 
 后台同时只执行一项请求，通过 `today-blog-backup-console.service` 执行，采集期间网页可能暂时不可访问，服务恢复后可查看状态、范围、耗时及本地归档名称。任务记录位于数据根目录下的 `backups/jobs/`，不含凭据，不随数据库回滚；按需定期归档旧记录。故障排查使用 `sudo journalctl -u today-blog-backup-console.service`，并为此 unit 配置告警。后台不提供加密归档下载、在线恢复或删除，不能替代异地读回确认和恢复演练。
+
+API 客户端可先通过 `GET /api/console/backups/capabilities` 查询允许的 `types` 和默认推荐的 `recommendedTypes`，再向 `POST /api/console/backups` 提交本次选择，例如 `{"types":["DATABASE","LOGS"],"offsite":false}`。
 
 ### 执行、告警与保留
 
@@ -32,11 +34,14 @@
 sudo today-blog backup-site
 sudo today-blog backup-site --types DATABASE
 sudo today-blog backup-site --types DATABASE,ATTACHMENTS
+sudo today-blog backup-site --types LOGS
 # 只有在配置 OSS 导出器后才可使用 all
 sudo today-blog backup-site --types all
 ```
 
-命令以现有升级锁串行化采集。仅数据库范围在线执行，需要 InnoDB 且不得并发执行 DDL；其余范围停止 API 并验证已停止，采集后若原先在运行则恢复并核对构建号。不要并行手动启动 unit、修改应用配置或执行发布。支持加密前预检、归档校验和原子发布。采集/压缩/加密失败返回非零，不发布新归档；服务无法恢复时优先检查 `today-blog.service`。断电、强制杀进程或 systemd 超时并不保证恢复执行：立即检查服务状态，仅在确认没有备份或升级运行后手工恢复服务、清理专用目录下遗留的 `.site-work-*`。不要把残留明文目录及不完整产物当备份。
+命令以现有升级锁串行化采集。只选择数据库、日志或这两项时可在线执行；在线数据库导出需要 InnoDB 且不得并发执行 DDL。选中其他模块时停止 API 并验证已停止，采集后若原先在运行则恢复并核对构建号。不要并行手动启动 unit、修改应用配置或执行发布。支持加密前预检、归档校验和原子发布。采集/压缩/加密失败返回非零，不发布新归档；服务无法恢复时优先检查 `today-blog.service`。断电、强制杀进程或 systemd 超时并不保证恢复执行：立即检查服务状态，仅在确认没有备份或升级运行后手工恢复服务、清理专用目录下遗留的 `.site-work-*`。不要把残留明文目录及不完整产物当备份。
+
+日志模块导出 `today-blog.service` 最近最多 10,000 条可用的 journal 记录到 `logs/journal.log`，并复制运行时根目录下已有的 `logs/` 到 `logs/files/`。在线采集时日志可继续写入，归档用于排查问题，不是日志的事务快照，也不影响整站恢复点的范围判定。
 
 配置 `offsiteUploader` 后，本地发布后执行该程序，唯一参数是 `.tar.gz.age` 路径；只有上传并读回校验通过后才允许返回 0。可参考 [`site-offsite-upload.example`](../../scripts/backup/site-offsite-upload.example) 的 rclone 实现。异地存储走加密传输，使用独立账号和专用桶，启用不可变保留或仅追加权限，禁止网站运行账号删除备份。不配置上传器时，命令只生成本地归档，须手工上传和读回校验；上传失败非零退出并保留本地归档，可只重试传输，不必再停机。
 

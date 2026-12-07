@@ -49,7 +49,7 @@ import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 
 /**
- * 一次停写窗口内采集网站状态，仅发布完整的加密归档。
+ * 按选定模块采集网站状态，需要时停写，仅发布完整的加密归档。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/11/25
@@ -68,6 +68,8 @@ final class SiteBackup {
 
   private final RuntimeDirectory attachments;
 
+  private final RuntimeDirectory logs;
+
   private final Service service;
 
   private final Database database;
@@ -76,17 +78,18 @@ final class SiteBackup {
 
   SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot, Service service, Database database) {
     this(files, packages, installRoot, RuntimeDirectory.siteBackups, RuntimeDirectory.attachments,
-            service, database, files::verifyTrusted);
+            RuntimeDirectory.logs, service, database, files::verifyTrusted);
   }
 
   SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot,
-          RuntimeDirectory siteBackups, RuntimeDirectory attachments,
+          RuntimeDirectory siteBackups, RuntimeDirectory attachments, RuntimeDirectory logs,
           Service service, Database database, Trust trust) {
     this.files = files;
     this.packages = packages;
     this.installRoot = installRoot;
     this.siteBackups = siteBackups;
     this.attachments = attachments;
+    this.logs = logs;
     this.service = service;
     this.database = database;
     this.trust = trust;
@@ -155,7 +158,7 @@ final class SiteBackup {
     }
     run(List.of(age.toString(), "-r", recipient, "-o", stage.resolve("age-check").toString(), DEV_NULL.toString()),
             "age 加密预检失败", 15);
-    boolean stopRequired = !types.equals(Set.of(BackupType.DATABASE));
+    boolean stopRequired = types.stream().anyMatch(BackupType::requiresStoppedApi);
     if (stopRequired && !"true".equals(settings.getProperty("noExternalWriters"))) {
       throw new IOException("请确认没有数据库、本地网站文件的外部写入，再配置 noExternalWriters=true");
     }
@@ -164,7 +167,7 @@ final class SiteBackup {
     metadata.setProperty("types", BackupType.encode(types));
     metadata.setProperty("siteScope", types.containsAll(BackupType.recommended()) ? "full-local-site" : "partial");
     metadata.setProperty("oss", types.contains(BackupType.OSS) ? "export" : "none");
-    metadata.setProperty("consistency", stopRequired ? "stopped" : "online-database");
+    metadata.setProperty("consistency", consistency(types, stopRequired));
     Context context = new Context(settings, stage, payload, metadata);
     var captures = new ArrayList<BackupProvider.Capture>();
     Path lockPath = installRoot.resolve("upgrade.lock");
@@ -252,7 +255,17 @@ final class SiteBackup {
   private List<BackupProvider> providers() {
     return List.of(new DatabaseBackupProvider(), new AttachmentBackupProvider(),
             new WebsiteBackupProvider(), new ConfigurationBackupProvider(),
-            new ReleaseBackupProvider(), new OssBackupProvider());
+            new ReleaseBackupProvider(), new OssBackupProvider(), new LogsBackupProvider());
+  }
+
+  private static String consistency(Set<BackupType> types, boolean stopRequired) {
+    if (stopRequired) {
+      return "stopped";
+    }
+    if (types.contains(BackupType.LOGS)) {
+      return types.contains(BackupType.DATABASE) ? "online-database-and-logs" : "online-logs";
+    }
+    return "online-database";
   }
 
   record Context(Properties settings, Path stage, Path payload, Properties metadata) {
@@ -385,6 +398,37 @@ final class SiteBackup {
         Path inventory = objects.resolve("inventory.json");
         if (!Files.isRegularFile(inventory, LinkOption.NOFOLLOW_LINKS) || Files.size(inventory) == 0) {
           throw new IOException("OSS 导出未生成对象清单");
+        }
+      };
+    }
+  }
+
+  private final class LogsBackupProvider implements BackupProvider {
+    @Override
+    public BackupType type() {
+      return BackupType.LOGS;
+    }
+
+    @Override
+    public Capture prepare(Context context) throws IOException {
+      context.settings().putIfAbsent("journalctl", "/usr/bin/journalctl");
+      Path journalctl = executable(context.settings(), "journalctl");
+      Path localLogs = logs.getPath();
+      boolean copyLocalLogs = !Files.notExists(localLogs, LinkOption.NOFOLLOW_LINKS);
+      if (copyLocalLogs) {
+        trust.verify(localLogs, false);
+        if (!Files.isDirectory(localLogs, LinkOption.NOFOLLOW_LINKS)) {
+          throw new IOException("运行时日志目录无效: " + localLogs);
+        }
+      }
+      return () -> {
+        Path destination = Files.createDirectory(context.payload().resolve("logs"));
+        var export = command(List.of(journalctl.toString(), "--system", "--no-pager", "--unit", SystemdServiceControl.UNIT,
+                "--lines=10000", "--output=short-iso"))
+                .redirectOutput(destination.resolve("journal.log").toFile());
+        run(export, "API journal 日志导出失败", 60);
+        if (copyLocalLogs) {
+          copySource(localLogs, destination.resolve("files"));
         }
       };
     }
@@ -539,7 +583,11 @@ final class SiteBackup {
   }
 
   private static void run(List<String> args, String message, int seconds) throws Exception {
-    Process process = command(args).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+    run(command(args).redirectOutput(ProcessBuilder.Redirect.DISCARD), message, seconds);
+  }
+
+  private static void run(ProcessBuilder builder, String message, int seconds) throws Exception {
+    Process process = builder.start();
     try {
       if (!process.waitFor(seconds, TimeUnit.SECONDS) || process.exitValue() != 0) {
         throw new IOException(message);

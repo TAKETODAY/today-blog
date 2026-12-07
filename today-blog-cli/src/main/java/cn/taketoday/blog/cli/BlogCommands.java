@@ -56,7 +56,8 @@ final class BlogCommands implements ApplicationRunner {
             upgrade --task-id <ID>      执行已提交的升级任务
             data <命令>                 统一管理备份、升级包和日志（data --help）
             backup-site                 停写并生成加密的整站恢复点（systemd）
-            backup-site --types <类型>   选择逗号分隔的类型，或 all
+            backup-site --types <模块>   选择逗号分隔的模块，或 all
+                                        DATABASE,ATTACHMENTS,WEBSITE,CONFIGURATION,RELEASE,OSS,LOGS
             --help                      显示帮助
           """;
 
