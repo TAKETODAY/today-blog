@@ -64,6 +64,10 @@ task:
 app:
   main:
     lazy-initialization: false
+  admin:
+    diagnostics:
+      - property_sources
+      - beans
 
 logging:
   level:
