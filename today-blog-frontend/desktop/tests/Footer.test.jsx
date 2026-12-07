@@ -23,3 +23,10 @@ test.each([undefined, '', '  '])('hides the police filing link when the option i
 
   expect(screen.getAllByRole('link')).toEqual([screen.getByRole('link', { name: 'ICP备案' })]);
 });
+
+test.each([undefined, '', '  '])('hides the ICP filing row when the option is blank (%s)', value => {
+  const { container } = renderFooter({ 'site.icp': value, 'site.policeFiling': '沪公网安备31010102000001号' });
+
+  expect(screen.getAllByRole('link')).toEqual([screen.getByRole('link', { name: '沪公网安备31010102000001号' })]);
+  expect(container.querySelectorAll('.footer-p')).toHaveLength(3);
+});

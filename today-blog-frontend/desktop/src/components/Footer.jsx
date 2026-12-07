@@ -19,6 +19,7 @@ function buildOptions(options) {
 
 function Footer() {
   const options = useSelector(state => state.options)
+  const icp = options['site.icp']?.trim();
   const policeFiling = options['site.policeFiling']?.trim();
   const policeFilingCode = policeFiling?.match(/([0-9]+)\s*号?$/)?.[1];
   const policeFilingUrl = 'https://beian.mps.gov.cn/#/query/webSearch';
@@ -34,11 +35,13 @@ function Footer() {
         <img onClick={() => shareWeiBo(buildOptions(options))} className="share" title={weiboLabel} src={weibo} width="25" height="19" alt={weiboLabel}/>
       </div>
       <div className="copyright">
-        <p className="footer-p">
-          <a href="https://beian.miit.gov.cn/" target="_blank">
-            {options['site.icp']}
-          </a>
-        </p>
+        {icp && (
+          <p className="footer-p">
+            <a href="https://beian.miit.gov.cn/" target="_blank">
+              {icp}
+            </a>
+          </p>
+        )}
         {policeFiling && (
           <p className="footer-p">
             <a href={policeFilingCode ? `${policeFilingUrl}?code=${policeFilingCode}` : policeFilingUrl}
