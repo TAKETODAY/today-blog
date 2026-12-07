@@ -15,7 +15,7 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.cli;
+package cn.taketoday.blog.backup;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -54,7 +54,9 @@ import cn.taketoday.blog.updater.UpgradePackage;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/11/25
  */
-final class SiteBackup {
+public final class SiteBackup {
+
+  public static final String SYSTEMD_API_UNIT = "today-blog.service";
 
   private static final Path DEV_NULL = Path.of("/dev/null");
 
@@ -76,12 +78,15 @@ final class SiteBackup {
 
   private final Trust trust;
 
-  SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot, Service service, Database database) {
+  public SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot, Service service, DatabaseBackupFactory backups) {
     this(files, packages, installRoot, RuntimeDirectory.backups.subdirectory("site"), RuntimeDirectory.attachments,
-            RuntimeDirectory.logs, service, database, files::verifyTrusted);
+            RuntimeDirectory.logs, service, staging -> {
+              DatabaseBackup dump = backups.privateBackup(staging);
+              return destination -> Files.move(dump.create("1", 600).location(), destination);
+            }, files::verifyTrusted);
   }
 
-  SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot,
+  public SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot,
           RuntimeDirectory siteBackups, RuntimeDirectory attachments, RuntimeDirectory logs,
           Service service, Database database, Trust trust) {
     this.files = files;
@@ -95,11 +100,7 @@ final class SiteBackup {
     this.trust = trust;
   }
 
-  Path create(Path config) throws Exception {
-    return create(config, BackupType.recommended(), null);
-  }
-
-  Path create(Path config, Set<BackupType> types, Boolean uploadOffsite) throws Exception {
+  public Path create(Path config, Set<BackupType> types, Boolean uploadOffsite) throws Exception {
     BackupType.encode(types);
     trust.verify(config, true);
     Properties settings = files.read(config);
@@ -271,7 +272,7 @@ final class SiteBackup {
   record Context(Properties settings, Path stage, Path payload, Properties metadata) {
   }
 
-  static BackupType fileSourceType(String key) {
+  public static BackupType fileSourceType(String key) {
     if (key.equals("source.upload")) {
       return BackupType.ATTACHMENTS;
     }
@@ -432,7 +433,7 @@ final class SiteBackup {
       }
       return () -> {
         Path destination = Files.createDirectory(context.payload().resolve("logs"));
-        var export = command(List.of(journalctl.toString(), "--system", "--no-pager", "--unit", SystemdServiceControl.UNIT,
+        var export = command(List.of(journalctl.toString(), "--system", "--no-pager", "--unit", SYSTEMD_API_UNIT,
                 "--lines=10000", "--output=short-iso"))
                 .redirectOutput(destination.resolve("journal.log").toFile());
         run(export, "API journal 日志导出失败", 60);
@@ -566,7 +567,7 @@ final class SiteBackup {
     }
   }
 
-  static void writeChecksums(Path payload, Path checksums) throws IOException {
+  public static void writeChecksums(Path payload, Path checksums) throws IOException {
     try (var paths = Files.walk(payload);
             var list = Files.newBufferedWriter(checksums)) {
       for (Path file : paths.sorted().toList()) {
@@ -614,7 +615,7 @@ final class SiteBackup {
     }
   }
 
-  interface Service {
+  public interface Service {
     boolean running() throws Exception;
 
     void stop() throws Exception;
@@ -622,7 +623,7 @@ final class SiteBackup {
     void restartAndWait(int timeoutSeconds) throws Exception;
   }
 
-  static final class OffsiteUploadFailed extends IOException {
+  public static final class OffsiteUploadFailed extends IOException {
     private final Path archive;
 
     OffsiteUploadFailed(Path archive, Exception cause) {
@@ -630,12 +631,12 @@ final class SiteBackup {
       this.archive = archive;
     }
 
-    Path archive() {
+    public Path archive() {
       return archive;
     }
   }
 
-  interface Database {
+  public interface Database {
     Dump prepare(Path staging) throws Exception;
 
     interface Dump {
@@ -643,7 +644,7 @@ final class SiteBackup {
     }
   }
 
-  interface Trust {
+  public interface Trust {
     void verify(Path path, boolean privatePath) throws IOException;
   }
 }

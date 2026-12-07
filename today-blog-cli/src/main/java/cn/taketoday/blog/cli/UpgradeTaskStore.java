@@ -17,7 +17,8 @@
 
 package cn.taketoday.blog.cli;
 
-import cn.taketoday.blog.updater.DatabaseBackupResult;
+import cn.taketoday.blog.backup.DatabaseBackupResult;
+
 
 /**
  * 升级器与数据库的任务状态协议。

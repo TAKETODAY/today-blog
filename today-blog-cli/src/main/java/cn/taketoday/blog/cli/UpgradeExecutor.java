@@ -31,8 +31,8 @@ import java.util.Comparator;
 import java.util.Properties;
 import java.util.Set;
 
+import cn.taketoday.blog.backup.DatabaseBackupResult;
 import cn.taketoday.blog.file.StoredPath;
-import cn.taketoday.blog.updater.DatabaseBackupResult;
 import cn.taketoday.blog.updater.ReleaseMapping;
 import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;

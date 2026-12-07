@@ -29,7 +29,7 @@ import java.util.UUID;
 import java.util.zip.GZIPOutputStream;
 
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.updater.DatabaseBackupFactory;
+import cn.taketoday.blog.updater.DatabaseBackupArchive;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
 import infra.core.ParameterizedTypeReference;
@@ -66,7 +66,7 @@ class BackupHttpHandlerTests {
   private SessionRepository sessions;
 
   @MockitoBean
-  private DatabaseBackupFactory archives;
+  private DatabaseBackupArchive archives;
 
   @TempDir
   Path directory;
@@ -79,7 +79,7 @@ class BackupHttpHandlerTests {
       gzip.write(new byte[] { 1, 2, 3 });
     }
     byte[] bytes = Files.readAllBytes(archive);
-    when(archives.archive(backup.getLocation())).thenReturn(archive);
+    when(archives.resolve(backup.getLocation())).thenReturn(archive);
 
     String route = "/api/console/backups/{id}/download";
     mvc.get().uri(route, backup.getId()).assertThat().hasStatusOk()
@@ -109,7 +109,7 @@ class BackupHttpHandlerTests {
   @Test
   void missingArchiveAndUnfinishedBackupCannotBeDownloaded() throws IOException {
     Backup backup = insertDatabaseBackup();
-    when(archives.archive(backup.getLocation())).thenThrow(new IOException("unreadable"));
+    when(archives.resolve(backup.getLocation())).thenThrow(new IOException("unreadable"));
     String route = "/api/console/backups/{id}/download";
     mvc.get().uri(route, Long.MAX_VALUE).assertThat().hasStatus(404);
     mvc.get().uri(route, backup.getId()).assertThat().hasStatus(404);
@@ -117,7 +117,7 @@ class BackupHttpHandlerTests {
     backup.setStatus(BackupStatus.CREATING);
     entityManager.updateById(backup);
     Path archive = Files.createFile(directory.resolve("unfinished.sql.gz"));
-    doReturn(archive).when(archives).archive(backup.getLocation());
+    doReturn(archive).when(archives).resolve(backup.getLocation());
     mvc.get().uri(route, backup.getId()).assertThat().hasStatus(404);
   }
 

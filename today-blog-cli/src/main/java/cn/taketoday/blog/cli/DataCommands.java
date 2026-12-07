@@ -41,11 +41,11 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import cn.taketoday.blog.backup.DatabaseBackupFactory;
+import cn.taketoday.blog.backup.DatabaseBackupResult;
 import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.DataPolicy;
-import cn.taketoday.blog.updater.DatabaseBackupFactory;
-import cn.taketoday.blog.updater.DatabaseBackupResult;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 /**

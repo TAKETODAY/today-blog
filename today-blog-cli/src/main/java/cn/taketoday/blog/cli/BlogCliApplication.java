@@ -19,8 +19,8 @@ package cn.taketoday.blog.cli;
 
 import java.util.List;
 
+import cn.taketoday.blog.backup.DatabaseBackupFactory;
 import cn.taketoday.blog.config.BlogEnvironment;
-import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;

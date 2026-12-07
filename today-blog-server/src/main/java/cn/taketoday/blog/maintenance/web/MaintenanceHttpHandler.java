@@ -51,7 +51,7 @@ import cn.taketoday.blog.maintenance.upgrade.UpgradeSettingService;
 import cn.taketoday.blog.maintenance.upgrade.UpgradeStatus;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.updater.DatabaseBackupFactory;
+import cn.taketoday.blog.updater.DatabaseBackupArchive;
 import cn.taketoday.blog.updater.ReleaseMapping;
 import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
@@ -114,13 +114,10 @@ class MaintenanceHttpHandler {
 
   private final UpgradePackage upgradePackage;
 
-  private final DatabaseBackupFactory backupFactory;
-
   MaintenanceHttpHandler(ServerStatus serverStatus, UpgradePackageService packages,
           UpgradeRecordService records, UpgradePathMappingService pathMappings,
           UpgradeSettingService settings, ReleaseMappingService releaseMappings,
-          ReleaseMappings mappingOperations, UpgradeFiles files, UpgradePackage upgradePackage,
-          DatabaseBackupFactory backupFactory) {
+          ReleaseMappings mappingOperations, UpgradeFiles files, UpgradePackage upgradePackage) {
     this.serverStatus = serverStatus;
     this.packages = packages;
     this.records = records;
@@ -130,7 +127,6 @@ class MaintenanceHttpHandler {
     this.mappingOperations = mappingOperations;
     this.files = files;
     this.upgradePackage = upgradePackage;
-    this.backupFactory = backupFactory;
     this.state = RuntimeDirectory.upgrade.getPath();
     this.packageDirectory = RuntimeDirectory.upgrade.subdirectory("packages");
   }
@@ -382,10 +378,11 @@ class MaintenanceHttpHandler {
     boolean backupReady;
     long backupFreeBytes = 0;
     try {
-      backupFreeBytes = backupFactory.configured().usableSpace();
+      // 网站只检查归档目录，数据库工具和凭据由升级器在备份前校验。
+      backupFreeBytes = Files.getFileStore(DatabaseBackupArchive.directory(files)).getUsableSpace();
       backupReady = true;
     }
-    catch (Exception unavailable) {
+    catch (IOException | UnsupportedOperationException unavailable) {
       backupReady = false;
     }
     boolean updaterReady = BlogEnvironment.system().releaseDir() != null

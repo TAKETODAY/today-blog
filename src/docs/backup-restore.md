@@ -28,6 +28,8 @@
 
 API 客户端可先通过 `GET /api/console/backups/capabilities` 查询允许的 `types` 和默认推荐的 `recommendedTypes`，再向 `POST /api/console/backups` 提交本次选择，例如 `{"types":["DATABASE","LOGS"],"offsite":false}`。
 
+若后台提示执行入口未就绪，可用 `sudo today-blog backup-site --status` 查询共用的就绪检查，定位服务模式、后台授权、提交入口或运行时目录问题。网站还要求当前进程来自受管理的发行版本。此检查只验证提交条件；归档工具、私有备份配置和数据库凭据由执行进程在备份时检查。
+
 ### 执行、告警与保留
 
 ```bash

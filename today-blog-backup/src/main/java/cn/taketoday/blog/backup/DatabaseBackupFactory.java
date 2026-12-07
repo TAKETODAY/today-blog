@@ -15,7 +15,7 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.updater;
+package cn.taketoday.blog.backup;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -25,8 +25,8 @@ import java.nio.file.attribute.GroupPrincipal;
 import java.util.Properties;
 
 import cn.taketoday.blog.config.BlogEnvironment;
-import cn.taketoday.blog.file.RuntimeDirectory;
-import cn.taketoday.blog.file.StoredPath;
+import cn.taketoday.blog.updater.DatabaseBackupArchive;
+import cn.taketoday.blog.updater.UpgradeFiles;
 
 /**
  * 根据受保护的服务器配置创建数据库备份器。
@@ -51,7 +51,7 @@ public final class DatabaseBackupFactory {
 
   public DatabaseBackup configured() throws IOException {
     Properties values = configuration();
-    Path root = backupRoot();
+    Path root = DatabaseBackupArchive.directory(files);
     String readGroup = values.getProperty("backupReadGroup", "").strip();
     GroupPrincipal group = readGroup.isEmpty() ? null
             : root.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByGroupName(readGroup);
@@ -61,7 +61,7 @@ public final class DatabaseBackupFactory {
   /**
    * 整站备份使用独立的私有暂存目录，不向 API 授予读取权限。
    */
-  public DatabaseBackup privateBackup(Path stagingRoot) throws IOException {
+  DatabaseBackup privateBackup(Path stagingRoot) throws IOException {
     files.verifyTrusted(stagingRoot, true);
     if (!Files.isDirectory(stagingRoot, LinkOption.NOFOLLOW_LINKS)) {
       throw new IOException("数据库备份暂存目录未就绪");
@@ -83,33 +83,9 @@ public final class DatabaseBackupFactory {
     return backup;
   }
 
-  public Path archive(String location) throws IOException {
-    Path relative = StoredPath.parse(location);
-    if (relative.getNameCount() != 2 || !relative.getFileName().toString().equals(DatabaseBackup.ARCHIVE_NAME)) {
-      throw new IOException("不是受管理的数据库备份文件");
-    }
-    files.checkId(relative.getName(0).toString());
-    files.verifyTrusted(config, false);
-    Path archive = backupRoot().resolve(relative);
-    files.verifyTrusted(archive, false);
-    if (!Files.isRegularFile(archive, LinkOption.NOFOLLOW_LINKS) || !Files.isReadable(archive)) {
-      throw new IOException("数据库备份文件不可读取");
-    }
-    return archive;
-  }
-
   private Properties configuration() throws IOException {
     files.verifyTrusted(config, false);
     return files.read(config);
-  }
-
-  private Path backupRoot() throws IOException {
-    Path root = RuntimeDirectory.backups.getPath("db");
-    files.verifyTrusted(root, false);
-    if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
-      throw new IOException("数据库备份目录未就绪");
-    }
-    return root;
   }
 
 }

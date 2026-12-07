@@ -22,15 +22,16 @@ import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.time.Instant;
 import java.util.Properties;
 import java.util.Set;
 
+import cn.taketoday.blog.backup.BackupOperations;
+import cn.taketoday.blog.backup.DatabaseBackupFactory;
+import cn.taketoday.blog.backup.SiteBackup;
 import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.BackupJob;
 import cn.taketoday.blog.updater.BackupType;
-import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradeOptions;
@@ -58,6 +59,7 @@ final class BlogCommands implements ApplicationRunner {
             backup-site                 停写并生成加密的整站恢复点（systemd）
             backup-site --types <模块>   选择逗号分隔的模块，或 all
                                         DATABASE,ATTACHMENTS,WEBSITE,CONFIGURATION,RELEASE,OSS,LOGS
+            backup-site --status        查看后台备份执行入口的就绪状态
             restore-site --help         从加密备份按模块恢复到新目录
             --help                      显示帮助
           """;
@@ -102,6 +104,16 @@ final class BlogCommands implements ApplicationRunner {
     else if (args[0].equals("restore-site")) {
       new SiteRestore(files, packages).run(args);
     }
+    else if (args.length == 2 && args[0].equals("backup-site") && args[1].equals("--status")) {
+      var readiness = new BackupOperations(files).readiness();
+      if (readiness.ready()) {
+        System.out.println("后台备份提交入口已就绪: " + BackupType.encode(readiness.types()));
+        System.out.println("允许异地上传: " + readiness.offsite());
+      }
+      else {
+        System.out.println("后台备份提交入口未就绪: " + readiness.reason());
+      }
+    }
     else if (args.length == 1) {
       switch (args[0]) {
         case "start", "stop", "restart" -> controlApi(args[0]);
@@ -113,7 +125,7 @@ final class BlogCommands implements ApplicationRunner {
       backupSite(BackupType.parse(args[2]), null);
     }
     else if (args.length == 3 && args[0].equals("backup-site") && args[1].equals("--job")) {
-      backupJob(BackupJob.parse(args[2]));
+      new BackupOperations(files).execute(BackupJob.parse(args[2]), job -> backupSite(job.types(), job.offsite()));
     }
     else if (args.length == 3 && args[0].equals("upgrade") && args[1].equals("--task-id")) {
       upgrade(args[2]);
@@ -133,60 +145,9 @@ final class BlogCommands implements ApplicationRunner {
     if (!(service instanceof SystemdServiceControl systemd)) {
       throw new IOException("整站备份目前仅支持 systemd 部署");
     }
-    SiteBackup backup = new SiteBackup(files, packages, root, systemd,
-            staging -> {
-              var dump = backups.privateBackup(staging);
-              return destination -> {
-                var result = dump.create("1", 600);
-                Files.move(result.location(), destination);
-              };
-            });
+    SiteBackup backup = new SiteBackup(files, packages, root, systemd, backups);
     Path config = BlogEnvironment.system().siteBackupConfigFile();
     return backup.create(config, types, uploadOffsite);
-  }
-
-  private void backupJob(BackupJob job) throws Exception {
-    Path jobs = RuntimeDirectory.backups.getPath("jobs");
-    files.verifyTrusted(jobs, false);
-    Path status = jobs.resolve(job.id() + ".properties");
-    files.verifyTrusted(status, false);
-    Properties record = files.read(status);
-    if (!"STARTING".equals(record.getProperty("status")) || !job.id().equals(record.getProperty("id"))
-            || !BackupType.encode(job.types()).equals(record.getProperty("types"))
-            || !Boolean.toString(job.offsite()).equals(record.getProperty("offsite"))) {
-      throw new IOException("备份任务与提交记录不匹配");
-    }
-    record.setProperty("status", "CREATING");
-    files.write(status, record);
-    try {
-      files.verifyTrusted(BackupJob.POLICY, false);
-      Properties allowed = files.read(BackupJob.POLICY);
-      if (!BackupType.parse(allowed.getProperty("types", "")).containsAll(job.types())
-              || (job.offsite() && !"true".equals(allowed.getProperty("offsite")))) {
-        throw new IOException("备份范围未获得运维授权");
-      }
-      Path archive = backupSite(job.types(), job.offsite());
-      recordLocalArchive(record, archive);
-      record.setProperty("status", "AVAILABLE");
-    }
-    catch (SiteBackup.OffsiteUploadFailed failure) {
-      record.setProperty("status", "OFFSITE_FAILED");
-      recordLocalArchive(record, failure.archive());
-      throw failure;
-    }
-    catch (Exception failure) {
-      record.setProperty("status", "FAILED");
-      throw failure;
-    }
-    finally {
-      record.setProperty("completedAt", Instant.now().toString());
-      files.write(status, record);
-    }
-  }
-
-  private static void recordLocalArchive(Properties record, Path archive) throws IOException {
-    record.setProperty("archive", archive.getFileName().toString());
-    record.setProperty("bytes", Long.toString(Files.size(archive)));
   }
 
   private void controlApi(String command) throws Exception {

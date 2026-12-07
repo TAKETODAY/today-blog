@@ -25,6 +25,7 @@ today-blog-opensource
 ├── today-blog-server/               # 服务器实现（公开 API /console/* 管理 API）
 ├── today-blog-cli/                  # 独立运维 CLI
 ├── today-blog-upgrade-protocol/     # API 与 CLI 共用的升级协议
+├── today-blog-backup/               # API 与 CLI 共用的备份执行和任务管理
 ├── today-blog-frontend/             # 前端 Gradle 子项目（通过 pnpm 构建）
 │   ├── console/               # 后台管理（React 18 + Umi 4 + Ant Design 4）
 │   ├── desktop/               # PC 端公开博客（React 18 + Vite）
@@ -127,7 +128,7 @@ JAVA_OPTS="-Dinfra.profiles.active=prod" ./today-blog-server/build/install/blog-
 ## 🧪 测试
 
 ```bash
-./gradlew :today-blog-core:test :today-blog-upgrade-protocol:test :today-blog-cli:test :today-blog-server:test
+./gradlew :today-blog-core:test :today-blog-upgrade-protocol:test :today-blog-backup:test :today-blog-cli:test :today-blog-server:test
 # 单个服务器测试类
 ./gradlew :today-blog-server:test --tests "cn.taketoday.blog.web.http.ArticleHttpHandlerTests"
 ```

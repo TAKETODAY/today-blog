@@ -4,12 +4,13 @@
 API 默认由 CLI 直接管理进程，不依赖 systemd；也可在部署时选择 systemd，CLI 的启停和升级命令不变。
 升级包校验、发行文件映射和磁盘协议位于 `today-blog-upgrade-protocol`，文件操作和运行时目录布局共用 `today-blog-core`，
 由 `today-blog-server` 和 `today-blog-cli` 共同依赖；`today-blog-server` 不依赖 CLI 实现。
+`today-blog-backup` 提供两端共用的备份执行、就绪检查和任务状态；后台提交由独立运维进程执行。
 通用密码编码和基础工具位于 `today-blog-core`，由服务器和 CLI 复用，不引入 Web 或数据库依赖。
 服务器模块名为 `today-blog-server`，应用标识仍为 `today-blog-api`，启动器仍为 `blog-api`，发行包内仍使用 `api/` 目录。
 CLI 实现位于 `cn.taketoday.blog.cli`。升级命令使用 infra 的 `EntityManager` 读写任务，
 不依赖 API 或 Web 模块；帮助和启停命令不会读取数据库配置。CLI 实体的 Native Image 反射元数据由
 infra AOT 从 `@ReflectiveScan` 和 `@Table` 生成。
-可单独运行 `./gradlew :today-blog-upgrade-protocol:test :today-blog-cli:test releaseCli` 构建并测试，产物为
+可单独运行 `./gradlew :today-blog-upgrade-protocol:test :today-blog-backup:test :today-blog-cli:test releaseCli` 构建并测试，产物为
 `build/dist/today-blog-cli.jar`。API 以任务 ID 调用独立升级进程；停止旧 API 不会终止升级器。
 
 ## 构建
@@ -41,7 +42,7 @@ Gradle 在 `common`、`console`、`desktop` 下分别按各自的 `pnpm-lock.yam
 `build/dist/today-blog-cli.jar`。`frontendMode=nginx` 的包包含独立的 `console/`、`desktop/`
 目录；`frontendMode=embedded` 的包将前端资源和 `FrontendAutoConfiguration` 放入
 `api/lib/today-blog-frontend-*.jar`，由 API 直接提供资源。
-`release` 不自动执行测试，发布前可运行 `./gradlew :today-blog-core:test :today-blog-upgrade-protocol:test :today-blog-cli:test :today-blog-server:test`。
+`release` 不自动执行测试，发布前可运行 `./gradlew :today-blog-core:test :today-blog-upgrade-protocol:test :today-blog-backup:test :today-blog-cli:test :today-blog-server:test`。
 
 在目标平台上安装 GraalVM JDK 25（含 `native-image`）和 C 工具链，将 `JAVA_HOME` 指向该 JDK 后运行
 `./gradlew -PnativeCli :today-blog-cli:nativeSmokeTest`，构建
@@ -304,8 +305,7 @@ GRANT DELETE ON today.t_upgrade_package TO 'blog_backup'@'localhost';
 SQL 临时文件仍为 0600。未设置该项时，新任务目录和归档继续使用 0700 和 0600。
 博主可在「系统备份」下载已登记的数据库备份；不要将备份目录映射为 NGINX 静态目录。
 已有归档如需下载，由 root 对确认过的任务目录和归档分别设置上述属组和权限，无需重新备份。
-API 无需读取数据库密码，只检查凭据文件的元信息。
-若配置文件设为 0600，API 无法检查环境，会显示未就绪；密码必须单独保存在 0600 的 defaultsFile 中。
+网站只检查备份目录和剩余空间，下载已有归档也不需要备份配置。独立运维 CLI 在执行备份前校验导出工具和凭据；密码保存在 0600 的 defaultsFile 中。
 
 即使关闭升级前备份，仍需配置升级器的任务数据库连接；关闭备份只跳过导出，不跳过数据库状态读写。
 

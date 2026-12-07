@@ -15,7 +15,7 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.updater;
+package cn.taketoday.blog.backup;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,17 +29,17 @@ import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
 
-import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.StoredPath;
+import cn.taketoday.blog.updater.DatabaseBackupArchive;
+import cn.taketoday.blog.updater.UpgradeFiles;
 
 /**
  * 仅从服务器受保护配置构造命令。导出错误输出不进入日志或 Web 响应。
+ *
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 4.0 2026/11/20
  */
 public final class DatabaseBackup {
-
-  public static final Path CONFIG = BlogEnvironment.DEFAULT_UPGRADE_CONFIG_FILE;
-
-  static final String ARCHIVE_NAME = "database.sql.gz";
 
   private final Path executable;
 
@@ -53,13 +53,8 @@ public final class DatabaseBackup {
 
   private final GroupPrincipal readGroup;
 
-  public DatabaseBackup(Path executable, Path credentials, Path root, String database) {
-    this(executable, credentials, root, database, new UpgradeFiles());
-  }
-
-  public DatabaseBackup(Path executable, Path credentials, Path root, String database,
-          UpgradeFiles files) {
-    this(executable, credentials, root, database, files, null);
+  DatabaseBackup(Path executable, Path credentials, Path root, String database) {
+    this(executable, credentials, root, database, new UpgradeFiles(), null);
   }
 
   DatabaseBackup(Path executable, Path credentials, Path root, String database,
@@ -74,10 +69,6 @@ public final class DatabaseBackup {
     this.database = database;
     this.files = files;
     this.readGroup = readGroup;
-  }
-
-  public long usableSpace() throws IOException {
-    return Files.getFileStore(root).getUsableSpace();
   }
 
   Path executablePath() {
@@ -105,7 +96,7 @@ public final class DatabaseBackup {
     Path raw = Files.createFile(task.resolve("database.sql.tmp"), PosixFilePermissions.asFileAttribute(
             PosixFilePermissions.fromString("rw-------")));
     Path compressed = task.resolve("database.sql.gz.tmp");
-    Path archive = task.resolve(ARCHIVE_NAME);
+    Path archive = task.resolve(DatabaseBackupArchive.FILE_NAME);
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeoutSeconds);
     Process process = null;
     boolean complete = false;

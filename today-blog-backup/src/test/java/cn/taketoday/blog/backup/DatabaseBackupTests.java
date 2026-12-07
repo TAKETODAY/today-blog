@@ -15,7 +15,7 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.cli;
+package cn.taketoday.blog.backup;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -24,14 +24,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.zip.GZIPInputStream;
 
-import cn.taketoday.blog.updater.DatabaseBackup;
-import cn.taketoday.blog.updater.DatabaseBackupResult;
 import cn.taketoday.blog.updater.UpgradeOptions;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class UpgradeSettingsTests {
+/**
+ * 验证数据库导出与归档的生命周期。
+ *
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 4.0 2026/12/07
+ */
+class DatabaseBackupTests {
 
   @TempDir
   Path temp;

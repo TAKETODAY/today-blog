@@ -26,14 +26,15 @@ configure(project) {
 dependencies {
   implementation project(':today-blog-core')
   implementation project(':today-blog-upgrade-protocol')
+  implementation project(':today-blog-backup')
 
   implementation 'cn.infra-tech:infra-starter-application'
   implementation 'cn.infra-tech:infra-starter-netty-server'
   implementation 'cn.infra-tech:infra-starter-webmvc'
   implementation 'cn.infra-tech:infra-starter-persistence'
   implementation 'cn.infra-tech:infra-starter-json'
-  implementation 'cn.infra-tech:infra-starter-restclient'
-  implementation 'cn.infra-tech:infra-starter-http-service'
+//  implementation 'cn.infra-tech:infra-starter-restclient'
+//  implementation 'cn.infra-tech:infra-starter-http-service'
   implementation 'cn.infra-tech:infra-starter-validation'
   implementation 'cn.infra-tech:infra-starter-jdbc'
   implementation 'cn.infra-tech:infra-starter-mail'

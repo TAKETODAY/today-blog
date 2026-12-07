@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
+import cn.taketoday.blog.backup.SiteBackup;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 /**
@@ -32,8 +33,6 @@ import cn.taketoday.blog.updater.UpgradeFiles;
  * @since 4.0 2026/11/20
  */
 final class SystemdServiceControl extends ApiServiceControl implements SiteBackup.Service {
-
-  static final String UNIT = "today-blog.service";
 
   private ProcessHandle started;
 
@@ -81,7 +80,7 @@ final class SystemdServiceControl extends ApiServiceControl implements SiteBacku
   }
 
   private String systemctl(String action, String property) throws IOException, InterruptedException {
-    ProcessBuilder command = new ProcessBuilder("/usr/bin/systemctl", "--system", "--no-pager", action, UNIT);
+    ProcessBuilder command = new ProcessBuilder("/usr/bin/systemctl", "--system", "--no-pager", action, SiteBackup.SYSTEMD_API_UNIT);
     if (property != null) {
       command.command().add("--property=" + property);
       command.command().add("--value");
@@ -92,10 +91,10 @@ final class SystemdServiceControl extends ApiServiceControl implements SiteBacku
             .start();
     try (var output = process.getInputStream()) {
       if (!process.waitFor(75, TimeUnit.SECONDS)) {
-        throw new IOException("systemctl " + action + " " + UNIT + " 超时");
+        throw new IOException("systemctl " + action + " " + SiteBackup.SYSTEMD_API_UNIT + " 超时");
       }
       if (process.exitValue() != 0) {
-        throw new IOException("systemctl " + action + " " + UNIT + " 失败，退出码: " + process.exitValue());
+        throw new IOException("systemctl " + action + " " + SiteBackup.SYSTEMD_API_UNIT + " 失败，退出码: " + process.exitValue());
       }
       return property != null ? new String(output.readAllBytes(), StandardCharsets.UTF_8).trim() : "";
     }

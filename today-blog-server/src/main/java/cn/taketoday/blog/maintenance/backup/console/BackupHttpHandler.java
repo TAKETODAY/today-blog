@@ -21,9 +21,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import cn.taketoday.blog.backup.BackupOperations;
 import cn.taketoday.blog.maintenance.backup.BackupService;
-import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.updater.BackupJob;
+import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.core.io.FileSystemResource;
 import infra.http.ContentDisposition;
@@ -93,7 +94,7 @@ class BackupHttpHandler {
   }
 
   @GET("/jobs")
-  public List<BackupService.JobView> jobs() {
+  public List<BackupOperations.JobView> jobs() {
     return backups.jobs();
   }
 

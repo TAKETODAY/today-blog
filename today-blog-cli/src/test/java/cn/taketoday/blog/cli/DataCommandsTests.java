@@ -24,8 +24,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.zip.ZipFile;
 
+import cn.taketoday.blog.backup.DatabaseBackupFactory;
 import cn.taketoday.blog.file.RuntimeDirectory;
-import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
 import static org.assertj.core.api.Assertions.assertThat;

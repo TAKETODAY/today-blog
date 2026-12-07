@@ -14,6 +14,7 @@ tasks.withType(JavaCompile).configureEach {
 dependencies {
   implementation project(':today-blog-core')
   implementation project(':today-blog-upgrade-protocol')
+  implementation project(':today-blog-backup')
   implementation 'cn.infra-tech:infra-starter-application'
   implementation 'cn.infra-tech:infra-starter-logback'
   implementation 'cn.infra-tech:infra-persistence'

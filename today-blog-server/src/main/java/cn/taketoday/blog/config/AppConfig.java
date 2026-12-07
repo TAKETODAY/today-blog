@@ -25,12 +25,13 @@ import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import cn.taketoday.blog.backup.BackupOperations;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.service.OptionService;
-import cn.taketoday.blog.updater.DatabaseBackupFactory;
+import cn.taketoday.blog.updater.DatabaseBackupArchive;
 import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -128,8 +129,13 @@ class AppConfig implements WebMvcConfigurer {
   }
 
   @Component
-  static DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files) {
-    return new DatabaseBackupFactory(files);
+  static DatabaseBackupArchive databaseBackupArchive(UpgradeFiles files) {
+    return new DatabaseBackupArchive(files);
+  }
+
+  @Component
+  static BackupOperations backupOperations(UpgradeFiles files) {
+    return new BackupOperations(files);
   }
 
   @Override

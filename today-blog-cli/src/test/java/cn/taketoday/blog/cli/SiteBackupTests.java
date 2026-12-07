@@ -41,6 +41,7 @@ import java.util.zip.GZIPOutputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import cn.taketoday.blog.backup.SiteBackup;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.BackupType;
 import cn.taketoday.blog.updater.UpgradeFiles;
@@ -405,7 +406,7 @@ class SiteBackupTests {
 
   private Path create(SiteBackup.Database.Dump dump) throws Exception {
     files.write(config, settings);
-    return executor(dump).create(config);
+    return executor(dump).create(config, BackupType.recommended(), null);
   }
 
   private String[] restoreArguments(Path archive, Path result, String... extra) throws Exception {

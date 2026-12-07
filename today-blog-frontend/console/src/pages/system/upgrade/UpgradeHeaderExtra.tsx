@@ -26,7 +26,7 @@ export default function UpgradeHeaderExtra({
 
   return <Space direction="vertical" align="end" size={4}>
     <span className="upgrade-secondary">
-      {t('upgrade.databaseBackupPrefix')}{environment?.backupReady ? t('upgrade.configured') : t('upgrade.notReady')}
+      {t('upgrade.backupDirectoryPrefix')}{environment ? t(environment.backupReady ? 'upgrade.backupDirectoryReady' : 'upgrade.notReady') : '—'}
       {' · '}{t('upgrade.installDisk')}{environment ? bytes(environment.installFreeBytes) : '—'}
       {' · '}{t('upgrade.backupDisk')}{environment ? bytes(environment.backupFreeBytes) : '—'}
     </span>

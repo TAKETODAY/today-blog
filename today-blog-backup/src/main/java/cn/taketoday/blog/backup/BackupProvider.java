@@ -15,19 +15,22 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.updater;
+package cn.taketoday.blog.backup;
 
-import java.nio.file.Path;
-import java.time.Instant;
+import cn.taketoday.blog.updater.BackupType;
 
 /**
- * 数据库备份产物。{@code relativeLocation} 相对于配置的备份根目录，用于持久化；
- * {@code location} 是实际文件位置，用于本地文件操作。
+ * 采集模块：预检后返回仅在统一采集窗口内执行的操作。
  *
- * @author <a href="https://github.com/TAKETODAY">海子 Yang</a>
- * @since 4.0
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 4.0 2026/11/25
  */
-public record DatabaseBackupResult(String id, Path location, String relativeLocation,
-        long bytes, String sha256, Instant completedAt) {
+interface BackupProvider {
+  BackupType type();
 
+  Capture prepare(SiteBackup.Context context) throws Exception;
+
+  interface Capture {
+    void backup() throws Exception;
+  }
 }

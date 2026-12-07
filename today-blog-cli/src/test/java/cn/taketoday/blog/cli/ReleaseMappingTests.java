@@ -28,7 +28,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 
-import cn.taketoday.blog.updater.DatabaseBackupResult;
+import cn.taketoday.blog.backup.DatabaseBackupResult;
 import cn.taketoday.blog.updater.ReleaseMapping;
 import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
