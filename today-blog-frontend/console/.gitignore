@@ -30,6 +30,7 @@ functions/*
 
 # umi
 .umi
+.umi-dev
 .umi-production
 .umi-e2e
 

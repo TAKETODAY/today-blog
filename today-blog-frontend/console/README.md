@@ -21,9 +21,8 @@ pnpm tsc                 # TypeScript 检查
 `/blog-admin/`，路由仍使用 Hash 模式。服务端部署时需要保留完整的 dist 目录，包括异步分包。
 新工具链不再需要 `--openssl-legacy-provider`，不再支持 IE 11。
 
-开发服务运行期间避免同时执行 `max setup`、安装依赖或生产构建，这些操作可能重建 `.umi`，
-导致正在编译的服务短暂无法解析框架别名或生成模块。测试命令仅在生成文件缺失时执行 setup；
-修改框架配置后，先停止开发服务，再重新启动以生成最新配置。
+开发服务使用独立的 `src/.umi-dev/`，`max setup` 重建 `src/.umi/` 时不会清理开发服务的生成文件。
+测试命令仅在所需生成文件缺失时执行 setup；修改框架配置后可重启开发服务以重新生成文件。
 
 ## Umi 4 迁移说明
 
@@ -40,7 +39,7 @@ pnpm tsc                 # TypeScript 检查
 ### 浏览器回归测试
 
 运行 `pnpm test:e2e`，默认在随机端口启动开发服务并在结束后清理自己的服务进程。
-E2E 服务使用独立的 `src/.umi-e2e/` 生成目录，不再与日常开发服务共用 `.umi`。
+E2E 服务使用独立的 `src/.umi-e2e/` 生成目录，不与日常开发服务共用 `.umi-dev`。
 不要同时启动多个 E2E 服务；修改框架配置后仍需重启日常开发服务。
 支持查找 macOS、Windows、Linux 上的 Chrome、Chromium 或 Edge（安装目录及 PATH），
 可用 `CHROME_PATH` 指定浏览器可执行文件；找不到时会给出明确错误。

@@ -60,7 +60,7 @@ def frontendBuilds = [console: 'dist', desktop: 'build'].collect { module, outpu
   def sources = fileTree(moduleDir) {
     include 'src/**', 'public/**', 'config/**', 'mock/**', '*.html', '*.json', '*.js', '*.mjs',
         '*.cjs', '*.ts', '.env*', '.npmrc', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'
-    exclude '**/.umi/**', '**/.umi-production/**', '**/.umi-e2e/**', '**/.DS_Store'
+    exclude '**/.umi/**', '**/.umi-dev/**', '**/.umi-production/**', '**/.umi-e2e/**', '**/.DS_Store'
   }
   def pnpmVersion = providers.exec {
     workingDir moduleDir
