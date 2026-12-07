@@ -104,7 +104,7 @@ public final class DatabaseBackupFactory {
   }
 
   private Path backupRoot() throws IOException {
-    Path root = RuntimeDirectory.databaseBackups.getPath();
+    Path root = RuntimeDirectory.backups.getPath("db");
     files.verifyTrusted(root, false);
     if (!Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
       throw new IOException("数据库备份目录未就绪");

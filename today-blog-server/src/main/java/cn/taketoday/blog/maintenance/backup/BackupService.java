@@ -60,6 +60,8 @@ public class BackupService {
 
   private final DatabaseBackupFactory archives;
 
+  private final Path jobDirectory = RuntimeDirectory.backups.getPath("jobs");
+
   public BackupService(EntityManager entityManager, DatabaseBackupFactory archives) {
     this.entityManager = entityManager;
     this.archives = archives;
@@ -92,7 +94,7 @@ public class BackupService {
       var files = new UpgradeFiles();
       files.verifyTrusted(BackupJob.POLICY, false);
       files.verifyTrusted(SUBMIT, false);
-      files.verifyTrusted(RuntimeDirectory.backupJobs.getPath(), false);
+      files.verifyTrusted(jobDirectory, false);
       if (!Files.isExecutable(SUBMIT)) {
         return null;
       }
@@ -142,17 +144,16 @@ public class BackupService {
 
   public List<JobView> jobs() {
     var files = new UpgradeFiles();
-    Path jobs = RuntimeDirectory.backupJobs.getPath();
     try {
-      files.verifyTrusted(jobs, false);
-      try (var paths = Files.list(jobs)) {
+      files.verifyTrusted(jobDirectory, false);
+      try (var paths = Files.list(jobDirectory)) {
         return paths.filter(path -> path.getFileName().toString().matches("[0-9a-f]{32}\\.properties"))
                 .map(this::readJob).filter(Objects::nonNull)
                 .sorted(Comparator.comparing(JobView::createdAt).reversed()).limit(LIST_LIMIT).toList();
       }
     }
     catch (IOException | UnsupportedOperationException failure) {
-      if (Files.notExists(jobs)) {
+      if (Files.notExists(jobDirectory)) {
         return List.of();
       }
       throw new ProblemException(BackupProblems.EXECUTOR_UNAVAILABLE);

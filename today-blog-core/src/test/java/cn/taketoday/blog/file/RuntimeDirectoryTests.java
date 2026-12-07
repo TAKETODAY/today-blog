@@ -81,7 +81,7 @@ class RuntimeDirectoryTests {
   void rejectsPathsOutsideTheBaseDirectory() {
     assertThatThrownBy(() -> RuntimeDirectory.forDirectory("../outside"))
             .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> RuntimeDirectory.upgradePackages.subdirectory("../outside"))
+    assertThatThrownBy(() -> RuntimeDirectory.upgrade.subdirectory("../outside"))
             .isInstanceOf(IllegalArgumentException.class);
   }
 

@@ -65,10 +65,8 @@ class RuntimeStorageTests {
       Path root = Path.of(System.getenv("TODAY_BLOG_RUNTIME_DIR"));
       assertThat(RuntimeDirectory.attachments.getPath()).isEqualTo(root.resolve("data/upload")).isDirectory();
       assertThat(RuntimeDirectory.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files")).isDirectory();
-      assertThat(RuntimeDirectory.siteBackups.getPath()).isEqualTo(root.resolve("backups/site"));
-      assertThat(RuntimeDirectory.upgradePackages.getPath()).isEqualTo(root.resolve("upgrade/packages"));
-      assertThat(RuntimeDirectory.databaseBackups.getPath()).isEqualTo(root.resolve("backups/db"));
-      assertThat(RuntimeDirectory.backupJobs.getPath()).isEqualTo(root.resolve("backups/jobs"));
+      assertThat(RuntimeDirectory.backups.getPath()).isEqualTo(root.resolve("backups"));
+      assertThat(RuntimeDirectory.upgrade.getPath()).isEqualTo(root.resolve("upgrade"));
       assertThat(parser.getTempRepository()).isEqualTo(root.resolve("tmp/multipart")).isDirectory();
       assertThat(parser.getThreshold()).isEqualTo(32 * 1024);
     }

@@ -131,8 +131,8 @@ class MaintenanceHttpHandler {
     this.files = files;
     this.upgradePackage = upgradePackage;
     this.backupFactory = backupFactory;
-    this.state = RuntimeDirectory.upgradeState.getPath();
-    this.packageDirectory = RuntimeDirectory.upgradePackages;
+    this.state = RuntimeDirectory.upgrade.getPath();
+    this.packageDirectory = RuntimeDirectory.upgrade.subdirectory("packages");
   }
 
   @GET

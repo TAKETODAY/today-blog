@@ -99,15 +99,15 @@ final class DataCommands {
   DataCommands(UpgradeFiles files, DatabaseBackupFactory backups, Path policyPath) {
     this.root = RuntimeDirectory.dataRootPath();
     this.dataDirectory = RuntimeDirectory.data.getPath();
-    this.backupDirectory = RuntimeDirectory.databaseBackups.getPath();
-    this.packageDirectory = RuntimeDirectory.upgradePackages.getPath();
+    this.backupDirectory = RuntimeDirectory.backups.getPath("db");
+    this.packageDirectory = RuntimeDirectory.upgrade.getPath("packages");
     this.logDirectory = RuntimeDirectory.logs.getPath();
     this.tempDirectory = RuntimeDirectory.temp.getPath();
     directories.put(dataDirectory, "业务数据");
     directories.put(backupDirectory, "数据库备份");
-    directories.put(RuntimeDirectory.backupJobs.getPath(), "备份任务");
-    directories.put(RuntimeDirectory.siteBackups.getPath(), "加密整站备份");
-    directories.put(RuntimeDirectory.upgradeState.getPath(), "升级状态");
+    directories.put(RuntimeDirectory.backups.getPath("jobs"), "备份任务");
+    directories.put(RuntimeDirectory.backups.getPath("site"), "加密整站备份");
+    directories.put(RuntimeDirectory.upgrade.getPath(), "升级状态");
     directories.put(packageDirectory, "升级包");
     directories.put(logDirectory, "API 日志");
     directories.put(tempDirectory, "临时文件");

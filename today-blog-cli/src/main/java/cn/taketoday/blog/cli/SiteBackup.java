@@ -77,7 +77,7 @@ final class SiteBackup {
   private final Trust trust;
 
   SiteBackup(UpgradeFiles files, UpgradePackage packages, Path installRoot, Service service, Database database) {
-    this(files, packages, installRoot, RuntimeDirectory.siteBackups, RuntimeDirectory.attachments,
+    this(files, packages, installRoot, RuntimeDirectory.backups.subdirectory("site"), RuntimeDirectory.attachments,
             RuntimeDirectory.logs, service, database, files::verifyTrusted);
   }
 

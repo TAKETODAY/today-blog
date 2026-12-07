@@ -146,8 +146,9 @@ final class BlogCommands implements ApplicationRunner {
   }
 
   private void backupJob(BackupJob job) throws Exception {
-    files.verifyTrusted(RuntimeDirectory.backupJobs.getPath(), false);
-    Path status = RuntimeDirectory.backupJobs.getPath(job.id() + ".properties");
+    Path jobs = RuntimeDirectory.backups.getPath("jobs");
+    files.verifyTrusted(jobs, false);
+    Path status = jobs.resolve(job.id() + ".properties");
     files.verifyTrusted(status, false);
     Properties record = files.read(status);
     if (!"STARTING".equals(record.getProperty("status")) || !job.id().equals(record.getProperty("id"))
@@ -206,8 +207,8 @@ final class BlogCommands implements ApplicationRunner {
     files.checkId(taskId);
     long id = Long.parseLong(taskId);
     UpgradeTaskStore store = stores.get();
-    UpgradeExecutor executor = new UpgradeExecutor(root, RuntimeDirectory.upgradeState.getPath(),
-            RuntimeDirectory.upgradePackages.getPath(), policy, files, packages, mappings,
+    UpgradeExecutor executor = new UpgradeExecutor(root, RuntimeDirectory.upgrade.getPath(),
+            RuntimeDirectory.upgrade.getPath("packages"), policy, files, packages, mappings,
             service, store, (backupId, timeout) -> backups.configured().create(backupId, timeout));
     if (!executor.execute(store.load(id))) {
       throw new IOException("升级未成功，已回滚到旧版本；请查看任务 " + id + " 的记录");

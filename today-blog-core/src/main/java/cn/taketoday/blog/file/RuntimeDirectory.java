@@ -49,22 +49,16 @@ public class RuntimeDirectory {
 
   private static final Logger log = LoggerFactory.getLogger(RuntimeDirectory.class);
 
-  private static final Path DATA_ROOT = BlogEnvironment.system().runtimeDir();
+  private static final Path RUNTIME_ROOT = BlogEnvironment.system().runtimeDir();
 
   // 只绑定目录，供 CLI 查询目录状态。安装脚本负责设置部署环境下的所有者和权限。
   public static final RuntimeDirectory data = forDirectory("data", DirectoryAction.BIND);
 
   public static final RuntimeDirectory attachments = forDirectory("data/upload", DirectoryAction.BIND);
 
-  public static final RuntimeDirectory databaseBackups = forDirectory("backups/db", DirectoryAction.BIND);
+  public static final RuntimeDirectory backups = forDirectory("backups", DirectoryAction.BIND);
 
-  public static final RuntimeDirectory backupJobs = forDirectory("backups/jobs", DirectoryAction.BIND);
-
-  public static final RuntimeDirectory siteBackups = forDirectory("backups/site", DirectoryAction.BIND);
-
-  public static final RuntimeDirectory upgradeState = forDirectory("upgrade", DirectoryAction.BIND);
-
-  public static final RuntimeDirectory upgradePackages = forDirectory("upgrade/packages", DirectoryAction.BIND);
+  public static final RuntimeDirectory upgrade = forDirectory("upgrade", DirectoryAction.BIND);
 
   public static final RuntimeDirectory logs = forDirectory("logs", DirectoryAction.BIND);
 
@@ -210,7 +204,7 @@ public class RuntimeDirectory {
    * 返回数据根目录，供整目录运维和进程工作目录使用。
    */
   public static Path dataRootPath() {
-    return DATA_ROOT;
+    return RUNTIME_ROOT;
   }
 
   /**
@@ -229,7 +223,7 @@ public class RuntimeDirectory {
 
   private static RuntimeDirectory forDirectory(String sub, DirectoryAction action) {
     Assert.notNull(sub, "sub dir is required");
-    File directory = DATA_ROOT.resolve(StoredPath.parse(sub)).toFile();
+    File directory = RUNTIME_ROOT.resolve(StoredPath.parse(sub)).toFile();
     RuntimeDirectory operations = new RuntimeDirectory(directory, sub);
     if (action == DirectoryAction.BIND) {
       return operations;
