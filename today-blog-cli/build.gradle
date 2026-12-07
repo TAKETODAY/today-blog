@@ -68,7 +68,7 @@ if (providers.gradleProperty('nativeCli').isPresent()) {
 
 test {
   useJUnitPlatform()
-  environment 'TODAY_BLOG_DATA', layout.buildDirectory.dir('test-blog-data').get().asFile.absolutePath
+  environment 'TODAY_BLOG_RUNTIME_DIR', layout.buildDirectory.dir('test-blog-data').get().asFile.absolutePath
 }
 
 // CLI 测试是普通单元测试，不需要 infra 测试 AOT 处理器

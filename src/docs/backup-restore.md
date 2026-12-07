@@ -82,7 +82,7 @@ sudo systemctl list-timers today-blog-site-backup.timer
    gzip -dc database.sql.gz | mysql --defaults-file=/secure/drill-import.cnf
    ```
 
-3. 安装匹配的发布包和 CLI。先在可信渠道核对安装工件，再在**新主机**运行：`sudo bash artifacts/install-server.sh --systemd artifacts/release.zip artifacts/cli.jar`。非默认数据根目录应在安装前通过 `TODAY_BLOG_DATA` 指定。先不启动；按 `files/`、`manifest.properties` 和安全运行手册恢复附件和自定义文件，将附件放到根目录下的 `data/upload/`，为 `today` 配置正确的读写权限。逐项审核部署配置、恢复 NGINX 路径/必要映射链接，检查 `nginx -t`；凭据指向演练环境或替换。不要恢复旧 PID、进程状态或直接执行旧升级任务。数据库内旧升级记录可作为历史参考，但归档不含旧 ZIP 和数据库备份文件，旧下载/包记录可能无法使用。
+3. 安装匹配的发布包和 CLI。先在可信渠道核对安装工件，再在**新主机**运行：`sudo bash artifacts/install-server.sh --systemd artifacts/release.zip artifacts/cli.jar`。非默认运行时根目录应在安装前通过 `TODAY_BLOG_RUNTIME_DIR` 指定。先不启动；按 `files/`、`manifest.properties` 和安全运行手册恢复附件和自定义文件，将附件放到根目录下的 `data/upload/`，为 `today` 配置正确的读写权限。逐项审核部署配置、恢复 NGINX 路径/必要映射链接，检查 `nginx -t`；凭据指向演练环境或替换。不要恢复旧 PID、进程状态或直接执行旧升级任务。数据库内旧升级记录可作为历史参考，但归档不含旧 ZIP 和数据库备份文件，旧下载/包记录可能无法使用。
 4. 如果有 OSS 引用，按 `oss=export` 的对象清单用配套导入工具恢复到隔离测试桶，并抽样读回验证对象内容和元数据；`oss=none` 时使用独立准备的对象副本。配置演练账号和测试访问域名。没有可用对象副本时，将对应文件访问标记为未验证或不可恢复，不连接或修改生产桶。
 5. 启动前保存 `flyway_schema_history` 的有序查询结果及行数；执行 `sudo today-blog start`，核对 `/api/internal/health` 返回 `UP:<备份构建号>`。当前启动会执行 `repair → baseline → migrate`，使用匹配版本时不应出现意外历史变化。启动后重新查询并比较；异常时保留演练日志并停止，不继续切流量。
 6. 验证公开站点、文章、评论、后台登录与页面加载，实际请求本地附件、头像、背景；对照附件记录抽样校验路径和内容。单独记录 OSS 对象来源及访问结果，不把独立副本计为本站归档的恢复成果。记录恢复点 UTC 时间、版本/构建、异地副本标识、导入和迁移结果、检查项、实际 RPO/RTO 与限制。仅解压成功、SHA-256 一致或健康接口返回 200 都不代表恢复通过。定期重演，尤其在配置、数据库版本或存储方式变化后；演练结束安全清除明文与临时实例。

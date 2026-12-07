@@ -62,7 +62,7 @@ class RuntimeStorageTests {
       context.refresh();
 
       var parser = context.getBean(DefaultMultipartParser.class);
-      Path root = Path.of(System.getenv("TODAY_BLOG_DATA"));
+      Path root = Path.of(System.getenv("TODAY_BLOG_RUNTIME_DIR"));
       assertThat(RuntimeDirectory.attachments.getPath()).isEqualTo(root.resolve("data/upload")).isDirectory();
       assertThat(RuntimeDirectory.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files")).isDirectory();
       assertThat(RuntimeDirectory.siteBackups.getPath()).isEqualTo(root.resolve("backups/site"));

@@ -71,7 +71,7 @@ final class DataCommands {
             policy [--backups-keep N] [--packages-keep N]
                    [--logs-days N] [--warn-used-percent N]
                    [--warn-free-bytes N]                查看或保存保留策略
-          数据根目录由 TODAY_BLOG_DATA 指定，默认 /var/lib/today-blog。
+          运行时根目录由 TODAY_BLOG_RUNTIME_DIR 指定，默认 /var/lib/today-blog。
           """;
 
   private final Path root;

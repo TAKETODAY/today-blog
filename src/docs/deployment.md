@@ -75,7 +75,7 @@ Linux 服务器需要 JDK、sudo >= 1.9.10、Bash 和 rsync。直接进程模式
 systemd 模式要求服务器运行 systemd（支持 `Type=exec` 和 `ExecCondition`）。
 部署用户需要 SSH 和首次安装 sudo 权限。数据库需自行创建并备份。安装向导只连接已经创建的空库，
 自动导入发行包内的初始化脚本；已有博客不要导入初始化脚本。
-`TODAY_BLOG_DATA` 统一指定运行时数据根目录（绝对路径，默认 `/var/lib/today-blog`），可用 `today-blog data` 管理。
+`TODAY_BLOG_RUNTIME_DIR` 统一指定运行时根目录（绝对路径，默认 `/var/lib/today-blog`），可用 `today-blog data` 管理。
 
 ```bash
 bash scripts/deploy.sh deploy@server build/today-blog-<version>-<build>-<frontendMode>.zip
@@ -96,8 +96,8 @@ API 可通过 `JAVA_HOME` 选择 Java；默认部署的 CLI JAR 使用 `/usr/bin
 配置文件不得存储在版本目录；需要时通过 `JAVA_OPTS` 的
 `-Dapp.config.additional-location=file:<path>` 追加外部覆盖文件，向导生成的 `today-blog.env` 即采用这种方式。
 附件、头像和背景图统一保存在运行时数据根目录下的 `data/upload/`。部署时在运行 `install-server.sh` 前设置
-`TODAY_BLOG_DATA`，安装脚本会将根目录记录到 `/etc/today-blog/data-root`，供 API 和 CLI 共用。直接运行 API 或
-CLI JAR 时，可用 `TODAY_BLOG_DATA` 指定同一个根目录，未设置时使用 `/var/lib/today-blog`。
+`TODAY_BLOG_RUNTIME_DIR`，安装脚本会将根目录记录到 `/etc/today-blog/data-root`，供 API 和 CLI 共用。直接运行 API 或
+CLI JAR 时，可用 `TODAY_BLOG_RUNTIME_DIR` 指定同一个根目录，未设置时使用 `/var/lib/today-blog`。
 本地开发可将它设为当前用户可写的绝对路径。已部署的站点通过安装脚本修改根目录，无需在 `today-blog.env` 中重复配置。
 附件 CDN 地址使用后台「系统选项」中的 `site.cdn`，修改后立即应用于新的上传响应，留空时返回原 URI。
 
@@ -355,7 +355,7 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 /etc/today-blog/data.properties          保留策略与空间告警阈值，root 所有
 /etc/today-blog/upgrade.properties       升级器数据库和备份配置，root 所有
 /etc/today-blog/release-mapping-roots    root 所有，前端映射目标白名单
-/var/lib/today-blog/                     运行时数据根目录（TODAY_BLOG_DATA）
+/var/lib/today-blog/                     运行时根目录（TODAY_BLOG_RUNTIME_DIR）
   data/                                  today 写，业务数据、上传和附件
   backups/db/                            root 写，数据库备份
   backups/jobs/                          root 写，加密备份任务记录
@@ -374,7 +374,7 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 
 ## 运行时数据统一管理
 
-博客管理的本地数据集中在 `TODAY_BLOG_DATA` 指定的目录下（默认 `/var/lib/today-blog`）。
+博客管理的本地数据集中在 `TODAY_BLOG_RUNTIME_DIR` 指定的目录下（默认 `/var/lib/today-blog`）。
 直接进程模式的 API 控制台日志由 CLI 写入该根目录的 `logs/blog-api.log`，systemd 模式由 journal 收集。
 上传请求超出内存阈值时，临时文件写入根目录下的 `tmp/multipart`，不会纳入数据导出。
 配置、发行版本和受信任的运维入口仍保留在 `/etc/today-blog`、
@@ -382,13 +382,15 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 
 升级目录和直接进程模式的工作目录分别使用根目录下的 `upgrade` 和根目录本身，
 不再读取 `BLOG_UPGRADE_STATE`、`BLOG_API_WORK_PATH`。更换数据根目录不会迁移文件，
-请先停止服务，备份并搬迁数据，再以 `TODAY_BLOG_DATA` 指定新目录运行 `install-server.sh --runtime-only`，
+请先停止服务，备份并搬迁数据，再以 `TODAY_BLOG_RUNTIME_DIR` 指定新目录运行 `install-server.sh --runtime-only`，
 并更新反向代理的附件路径。未显式指定新目录时，`--runtime-only` 会保留 `/etc/today-blog/data-root` 中已有的根目录。
 数据库只保存相对文件路径：附件相对于附件目录，升级包相对于根目录下的 `upgrade/packages`，
 数据库备份相对于 `backups/db`，发行目录相对于安装根目录。映射目标在库中相对于服务器文件系统根，
 API 仍用绝对路径显示和编辑，并在发布前校验白名单。附件的公开 `/upload/...` URL 不变。
 Flyway v3.8 会转换旧记录中的路径，不会移动文件。只要按原目录结构搬迁升级包，修改数据根目录后无需重新上传。
-升级前请用新版 `install-server.sh --runtime-only` 更新 CLI 和启动脚本。本版本不再读取旧附件目录覆盖（包括 `today-blog.data.path`）、
+升级前请用新版 `install-server.sh --runtime-only` 更新 CLI 和启动脚本。直接启动新版 API 或 CLI 时，
+请将旧的 `TODAY_BLOG_DATA` 改为 `TODAY_BLOG_RUNTIME_DIR`；如果原值已指向统一根目录，路径无需变更。
+本版本不再读取旧附件目录覆盖（包括 `today-blog.data.path`）、
 `backupRoot` 或整站备份的 `output` 配置。原目录不在数据根下时，停服并将已有附件、数据库备份和整站密文归档分别迁入
 `data/upload/`、`backups/db/` 和 `backups/site/`；需要保留的旧备份任务记录可迁入 `backups/jobs/`。
 仅在 `today-blog.env` 中配置过旧附件目录的部署，也需迁移到 `data/upload/`。直接运行 API 且原 `TODAY_BLOG_DATA`

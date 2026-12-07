@@ -41,7 +41,7 @@ class RuntimeDirectoryTests {
     String name = "file-operations-test-" + UUID.randomUUID();
     RuntimeDirectory directory = RuntimeDirectory.forDirectory(name);
     try {
-      Path expected = Path.of(System.getenv("TODAY_BLOG_DATA"), name);
+      Path expected = Path.of(System.getenv("TODAY_BLOG_RUNTIME_DIR"), name);
       assertThat(directory.getPath()).isEqualTo(expected).isDirectory();
       assertThat(directory.getPath("image/photo.png")).isEqualTo(expected.resolve("image/photo.png"));
     }
@@ -54,7 +54,7 @@ class RuntimeDirectoryTests {
   void preparesApplicationDirectoriesTogether() {
     RuntimeDirectory.initializeApplicationDirectories();
 
-    Path root = Path.of(System.getenv("TODAY_BLOG_DATA"));
+    Path root = Path.of(System.getenv("TODAY_BLOG_RUNTIME_DIR"));
     assertThat(RuntimeDirectory.attachments.getPath()).isEqualTo(root.resolve("data/upload")).isDirectory();
     assertThat(RuntimeDirectory.multipart.getPath()).isEqualTo(root.resolve("tmp/multipart")).isDirectory();
     assertThat(RuntimeDirectory.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files")).isDirectory();

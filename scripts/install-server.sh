@@ -21,13 +21,13 @@ if [[ "$MODE" != direct && "$MODE" != systemd ]]; then
 fi
 ROOT=/opt/today-blog
 DATA_ROOT_FILE=/etc/today-blog/data-root
-DATA_ROOT=${TODAY_BLOG_DATA:-}
+DATA_ROOT=${TODAY_BLOG_RUNTIME_DIR:-}
 if [[ -z "$DATA_ROOT" && $1 == --runtime-only && -f "$DATA_ROOT_FILE" ]]; then
   DATA_ROOT=$(cat "$DATA_ROOT_FILE")
 fi
 DATA_ROOT=${DATA_ROOT:-/var/lib/today-blog}
 if [[ "$DATA_ROOT" != /* ]]; then
-  echo 'TODAY_BLOG_DATA 必须是绝对路径' >&2
+  echo 'TODAY_BLOG_RUNTIME_DIR 必须是绝对路径' >&2
   exit 2
 fi
 DATA_ROOT=$(realpath -ms -- "$DATA_ROOT")
@@ -86,7 +86,7 @@ trap '[[ -z "$WORK" ]] || rm -rf -- "$WORK"; [[ -z "$SUDOERS" ]] || rm -f -- "$S
 if [[ $1 != --runtime-only ]]; then
   WORK="$(mktemp -d "$ROOT/releases/.initial-XXXXXX")"
   cp "$1" "$WORK/package.zip"
-  TODAY_BLOG_DATA="$DATA_ROOT" /usr/bin/java -jar /usr/local/lib/today-blog/cli.jar \
+  TODAY_BLOG_RUNTIME_DIR="$DATA_ROOT" /usr/bin/java -jar /usr/local/lib/today-blog/cli.jar \
     prepare-release "$WORK/package.zip" "$WORK/release"
   [[ -f "$WORK/release/release.properties" ]] || exit 1
   chmod -R a+rX "$WORK/release"
@@ -121,7 +121,11 @@ else
   export BLOG_RELEASE_PATH
   executable="$BLOG_RELEASE_PATH/api/bin/blog-api"
 fi
-if [[ -f "${executable%/*}/data-root-layout" ]]; then
+layout_file="${executable%/*}/data-root-layout"
+if [[ -f "$layout_file" ]] && grep -q '^TODAY_BLOG_RUNTIME_DIR ' "$layout_file"; then
+  unset BLOG_DATA_ROOT TODAY_BLOG_DATA
+  export TODAY_BLOG_RUNTIME_DIR="$DATA_ROOT"
+elif [[ -f "$layout_file" ]]; then
   unset BLOG_DATA_ROOT
   export TODAY_BLOG_DATA="$DATA_ROOT"
 else
@@ -140,7 +144,7 @@ if [[ $# != 0 && $1 != --help && $EUID != 0 ]]; then
 fi
 umask 022
 DATA_ROOT=$(/usr/bin/cat /etc/today-blog/data-root 2>/dev/null || echo /var/lib/today-blog)
-export TODAY_BLOG_DATA="$DATA_ROOT"
+export TODAY_BLOG_RUNTIME_DIR="$DATA_ROOT"
 export BLOG_SERVICE_MANAGER=direct
 if [[ -f /etc/today-blog/service-manager ]]; then
   BLOG_SERVICE_MANAGER=$(/usr/bin/cat /etc/today-blog/service-manager)
@@ -290,5 +294,5 @@ if [[ "$MODE" == systemd ]]; then
   echo 'systemd 模式：API 日志使用 journalctl -u today-blog.service；如需开机自启，配置完成后执行 systemctl enable today-blog.service'
 fi
 echo '安装完成。配置 /etc/today-blog/today-blog.env、数据库和反向代理后，执行 sudo today-blog install --wizard'
-echo "运行时数据根目录: $DATA_ROOT（可通过 TODAY_BLOG_DATA 指定，使用 today-blog data --help 管理）"
+echo "运行时数据根目录: $DATA_ROOT（可通过 TODAY_BLOG_RUNTIME_DIR 指定，使用 today-blog data --help 管理）"
 echo '向导完成后执行 sudo today-blog start；也可以直接编辑配置文件后跳过向导。'

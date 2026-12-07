@@ -77,7 +77,7 @@ mysql -uroot -ppassword today < today-blog-server/src/main/resources/db/data.sql
 ### 2. 启动后端
 
 ```bash
-./gradlew :today-blog-server:run
+TODAY_BLOG_RUNTIME_DIR="$HOME/today-blog" ./gradlew :today-blog-server:run
 ```
 
 服务默认监听 `http://localhost:8080`，默认激活 `dev` profile。

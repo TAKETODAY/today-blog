@@ -4,6 +4,9 @@
     <option name="MAIN_CLASS_NAME" value="cn.taketoday.blog.BlogApplication" />
     <module name="today-blog.today-blog-server.main" />
     <option name="VM_PARAMETERS" value="-Djdk.tracePinnedThreads=full" />
+    <envs>
+      <env name="TODAY_BLOG_RUNTIME_DIR" value="$USER_HOME$/today-blog" />
+    </envs>
     <method v="2">
       <option name="Make" enabled="true" />
     </method>

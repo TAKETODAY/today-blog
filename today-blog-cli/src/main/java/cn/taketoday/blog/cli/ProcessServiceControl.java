@@ -124,7 +124,7 @@ public final class ProcessServiceControl extends ApiServiceControl {
     ProcessBuilder builder = new ProcessBuilder(command);
     builder.environment().put("BLOG_RELEASE_PATH", release.toString());
     builder.environment().put("BLOG_INSTALL_PATH", root.toString());
-    builder.environment().put("TODAY_BLOG_DATA", runtimeRoot.toString());
+    builder.environment().put(RuntimeDirectory.ROOT_ENVIRONMENT, runtimeRoot.toString());
     Process process = builder
             .directory(runtimeRoot.toFile())
             .redirectInput(Path.of("/dev/null").toFile())

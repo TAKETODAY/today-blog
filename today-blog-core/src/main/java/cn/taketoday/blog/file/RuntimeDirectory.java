@@ -47,6 +47,8 @@ import infra.util.function.IOConsumer;
  */
 public class RuntimeDirectory {
 
+  public static final String ROOT_ENVIRONMENT = "TODAY_BLOG_RUNTIME_DIR";
+
   private static final Logger log = LoggerFactory.getLogger(RuntimeDirectory.class);
 
   private static final Path DATA_ROOT = resolveDataRoot();
@@ -214,14 +216,14 @@ public class RuntimeDirectory {
   }
 
   private static Path resolveDataRoot() {
-    String configured = System.getenv("TODAY_BLOG_DATA");
+    String configured = System.getenv(ROOT_ENVIRONMENT);
     Path root = StringUtils.hasText(configured) ? Path.of(configured) : Path.of("/var/lib/today-blog");
-    Assert.isTrue(root.isAbsolute(), "TODAY_BLOG_DATA 必须是绝对路径");
+    Assert.isTrue(root.isAbsolute(), ROOT_ENVIRONMENT + " 必须是绝对路径");
     return root.normalize();
   }
 
   /**
-   * 在 {@code TODAY_BLOG_DATA} 指定的数据根目录下创建子目录并返回对应的文件操作。
+   * 在 {@code TODAY_BLOG_RUNTIME_DIR} 指定的运行时根目录下创建子目录并返回对应的文件操作。
    *
    * @param sub 规范化的相对目录路径
    * @return 指定目录的文件操作
