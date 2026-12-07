@@ -65,27 +65,26 @@ sudo systemctl list-timers today-blog-site-backup.timer
 
 以下步骤针对完整本地站点范围。部分备份同样要先解密、校验并检查清单，再仅在隔离环境恢复归档中确实存在的内容；不要把不同时间采集的数据库和文件拼成一致性恢复点。
 
-1. 从异地取回密文，核对可信渠道记录的密文摘要并在空目录解密。只有在解密和完整性校验均通过后才继续；`age` 公钥加密不提供发送方签名，必须信任归档来源。作为普通用户解包，不授予归档内文件权限或所有者。
+1. 从异地取回密文，使用新版 CLI 在普通用户下还原到一个尚不存在的目录。`--sha256` 必须来自可信渠道；`age` 公钥加密本身不验证发送方身份。命令校验密文和归档内文件摘要，不恢复归档中的所有者或权限。恢复目录含明文，不要放到网站静态目录。
 
    ```bash
-   set -euo pipefail
-   umask 077
-   work=$(mktemp -d)
-   age -d -i /secure/offline-recovery.agekey -o "$work/site.tar.gz" /path/to/site.tar.gz.age
-   tar --no-same-owner --no-same-permissions -xzf "$work/site.tar.gz" -C "$work"
-   cd "$work/site"
-   sha256sum --strict -c SHA256SUMS
+   java -jar /path/to/today-blog-cli.jar restore-site /path/to/site.tar.gz.age \
+     --identity /secure/offline-recovery.agekey --sha256 "$BACKUP_SHA256" \
+     --output "$HOME/site-recovered"
+   cd "$HOME/site-recovered"
    cat manifest.properties
-   if [[ -f database.sql.gz ]]; then
-     gzip -t database.sql.gz
-   fi
    ```
+
+   默认恢复归档实际包含的所有模块；可加 `--types ATTACHMENTS,CONFIGURATION` 仅恢复附件和配置。若请求的模块不在归档中，命令会失败。日志恢复到 `logs/`，供查阅；不会写回 systemd journal。
 
 2. 阅读 `manifest.properties` 和环境记录。用与源版本兼容的数据库和客户端；确认原库名、字符集、排序规则、例程 `DEFINER` 所需账号，隔离实例关闭事件调度。在隔离实例导入整个库（SQL 含 `CREATE DATABASE`/`USE` 原名，客户端另选默认库不会隔离）。不得用 `--force` 跳过错误，不执行安装向导初始化已有业务数据。恢复账号与应用账号分开，使用指向隔离实例的 0600 defaults 文件。
 
    ```bash
-   gzip -dc database.sql.gz | mysql --defaults-file=/secure/drill-import.cnf
+   set -o pipefail
+   gzip -dc database.sql.gz | mysql --defaults-file=/secure/drill-import.cnf --binary-mode --local-infile=0
    ```
+
+   也可在第 1 步命令上加 `--mysql-defaults /secure/drill-import.cnf --yes`，在校验通过后直接导入指定实例。不要重复执行手动导入。导入失败可能留下部分数据，重试前重建隔离实例。
 
 3. 安装匹配的发布包和 CLI。先在可信渠道核对安装工件，再在**新主机**运行：`sudo bash artifacts/install-server.sh --systemd artifacts/release.zip artifacts/cli.jar`。非默认运行时根目录应在安装前通过 `TODAY_BLOG_RUNTIME_DIR` 指定。先不启动；按 `files/`、`manifest.properties` 和安全运行手册恢复附件和自定义文件，将附件放到根目录下的 `data/upload/`，为 `today` 配置正确的读写权限。逐项审核部署配置、恢复 NGINX 路径/必要映射链接，检查 `nginx -t`；凭据指向演练环境或替换。不要恢复旧 PID、进程状态或直接执行旧升级任务。数据库内旧升级记录可作为历史参考，但归档不含旧 ZIP 和数据库备份文件，旧下载/包记录可能无法使用。
 4. 如果有 OSS 引用，按 `oss=export` 的对象清单用配套导入工具恢复到隔离测试桶，并抽样读回验证对象内容和元数据；`oss=none` 时使用独立准备的对象副本。配置演练账号和测试访问域名。没有可用对象副本时，将对应文件访问标记为未验证或不可恢复，不连接或修改生产桶。

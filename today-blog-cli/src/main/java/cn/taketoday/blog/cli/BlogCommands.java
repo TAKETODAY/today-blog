@@ -58,6 +58,7 @@ final class BlogCommands implements ApplicationRunner {
             backup-site                 停写并生成加密的整站恢复点（systemd）
             backup-site --types <模块>   选择逗号分隔的模块，或 all
                                         DATABASE,ATTACHMENTS,WEBSITE,CONFIGURATION,RELEASE,OSS,LOGS
+            restore-site --help         从加密备份按模块恢复到新目录
             --help                      显示帮助
           """;
 
@@ -97,6 +98,9 @@ final class BlogCommands implements ApplicationRunner {
     }
     else if (args[0].equals("data")) {
       data.run(java.util.Arrays.copyOfRange(args, 1, args.length));
+    }
+    else if (args[0].equals("restore-site")) {
+      new SiteRestore(files, packages).run(args);
     }
     else if (args.length == 1) {
       switch (args[0]) {

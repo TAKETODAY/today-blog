@@ -225,7 +225,7 @@ final class SiteBackup {
     try (var output = Files.newOutputStream(payload.resolve("manifest.properties"))) {
       metadata.store(output, null);
     }
-    writeChecksums(payload);
+    writeChecksums(payload, payload.resolve("SHA256SUMS"));
     Path encrypted = Files.createFile(stage.resolve("backup.age"), PosixFilePermissions.asFileAttribute(
             PosixFilePermissions.fromString("rw-------")));
     List<Process> pipeline = ProcessBuilder.startPipeline(List.of(
@@ -269,6 +269,16 @@ final class SiteBackup {
   }
 
   record Context(Properties settings, Path stage, Path payload, Properties metadata) {
+  }
+
+  static BackupType fileSourceType(String key) {
+    if (key.equals("source.upload")) {
+      return BackupType.ATTACHMENTS;
+    }
+    if (key.equals("source.custom-static") || key.startsWith("source.website-")) {
+      return BackupType.WEBSITE;
+    }
+    return BackupType.CONFIGURATION;
   }
 
   private final class DatabaseBackupProvider implements BackupProvider {
@@ -343,8 +353,8 @@ final class SiteBackup {
 
     @Override
     List<String> sources(Properties settings) {
-      return settings.stringPropertyNames().stream().filter(key -> key.equals("source.custom-static")
-              || key.startsWith("source.website-")).sorted().toList();
+      return settings.stringPropertyNames().stream().filter(key -> key.startsWith("source.")
+              && fileSourceType(key) == type()).sorted().toList();
     }
   }
 
@@ -360,8 +370,7 @@ final class SiteBackup {
         throw new IOException("必须配置 source.app-config 和 source.proxy-config");
       }
       return settings.stringPropertyNames().stream().filter(key -> key.startsWith("source.")
-              && !key.equals("source.upload") && !key.equals("source.custom-static")
-              && !key.startsWith("source.website-")).sorted().toList();
+              && fileSourceType(key) == type()).sorted().toList();
     }
   }
 
@@ -557,9 +566,9 @@ final class SiteBackup {
     }
   }
 
-  private static void writeChecksums(Path payload) throws IOException {
+  static void writeChecksums(Path payload, Path checksums) throws IOException {
     try (var paths = Files.walk(payload);
-            var list = Files.newBufferedWriter(payload.resolve("SHA256SUMS"))) {
+            var list = Files.newBufferedWriter(checksums)) {
       for (Path file : paths.sorted().toList()) {
         if (file.equals(payload.resolve("SHA256SUMS")) || Files.isDirectory(file, LinkOption.NOFOLLOW_LINKS)) {
           continue;

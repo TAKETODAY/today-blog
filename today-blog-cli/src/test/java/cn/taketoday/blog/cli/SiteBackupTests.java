@@ -172,6 +172,85 @@ class SiteBackupTests {
   }
 
   @Test
+  void restoresSelectedModulesFromAnExistingArchive() throws Exception {
+    settings.setProperty("source.website-theme", Files.writeString(temporary.resolve("theme"), "theme").toString());
+    Path archive = create(this::dump);
+    Path result = temporary.resolve("recovered");
+    new SiteRestore(files, packages).run(restoreArguments(archive, result, "--types", "ATTACHMENTS,CONFIGURATION"));
+
+    assertThat(result.resolve("files/upload/头像.png")).hasContent("site file");
+    assertThat(result.resolve("files/app-config")).hasContent("app config");
+    assertThat(result.resolve("files/website-theme")).doesNotExist();
+    assertThat(result.resolve("artifacts")).doesNotExist();
+    assertThat(result.resolve("database.sql.gz")).doesNotExist();
+    assertThat(files.read(result.resolve("manifest.properties"))).containsEntry("types", "ATTACHMENTS,CONFIGURATION")
+            .containsEntry("siteScope", "partial").doesNotContainKey("source.website-theme");
+    assertThatThrownBy(() -> new SiteRestore(files, packages).run(restoreArguments(archive, result)))
+            .hasMessageContaining("必须尚不存在");
+    assertThat(result.resolve("files/app-config")).hasContent("app config");
+
+    Path full = temporary.resolve("recovered-full");
+    new SiteRestore(files, packages).run(restoreArguments(archive, full));
+    assertThat(full.resolve("files/website-theme")).hasContent("theme");
+    assertThat(full.resolve("database.sql.gz")).exists();
+    assertThat(packages.verify(full.resolve("artifacts/release.zip")).build()).isEqualTo(123);
+    assertThat(files.read(full.resolve("manifest.properties"))).containsEntry("siteScope", "full-local-site");
+  }
+
+  @Test
+  void importsVerifiedDatabaseOnlyWithExplicitTargetAndConfirmation() throws Exception {
+    files.write(config, settings);
+    Path archive = executor(SiteBackupTests::writeDump).create(config, Set.of(BackupType.DATABASE), false);
+    Path result = temporary.resolve("recovered");
+    Path credentials = Files.createFile(temporary.resolve("target.cnf"));
+    Path imported = temporary.resolve("imported.sql");
+    Path client = executable("test-mysql", """
+            [ "$1" = "--defaults-file=%s" ]
+            [ "$2 $3 $4" = '--binary-mode --local-infile=0 --skip-force' ]
+            /bin/cat > '%s'
+            """.formatted(credentials, imported));
+    assertThatThrownBy(() -> new SiteRestore(files, packages).run(restoreArguments(archive, result,
+            "--mysql-defaults", credentials.toString(), "--mysql", client.toString())))
+            .hasMessageContaining("--yes");
+    assertThat(result).doesNotExist();
+    assertThat(imported).doesNotExist();
+
+    new SiteRestore(files, packages).run(restoreArguments(archive, result,
+            "--mysql-defaults", credentials.toString(), "--mysql", client.toString(), "--yes"));
+    assertThat(Files.readString(imported)).contains("USE today;");
+    assertThat(result.resolve("database.sql.gz")).exists();
+  }
+
+  @Test
+  void rejectsWrongDigestMissingModuleAndChangedContents() throws Exception {
+    Path archive = create(this::dump);
+    Path result = temporary.resolve("recovered");
+    String[] args = restoreArguments(archive, result);
+    args[5] = "0".repeat(64);
+    assertThatThrownBy(() -> new SiteRestore(files, packages).run(args)).hasMessageContaining("SHA-256");
+    assertThatThrownBy(() -> new SiteRestore(files, packages).run(restoreArguments(archive, result, "--types", "LOGS")))
+            .hasMessageContaining("不包含请求的全部模块");
+
+    Path site = extract(archive);
+    Files.writeString(site.resolve("files/app-config"), "changed");
+    Path changed = repack(site);
+    assertThatThrownBy(() -> new SiteRestore(files, packages).run(restoreArguments(changed, result)))
+            .hasMessageContaining("SHA256SUMS");
+    assertThat(result).doesNotExist();
+  }
+
+  @Test
+  void rejectsArchiveContainingLinks() throws Exception {
+    Path site = extract(create(this::dump));
+    Files.createSymbolicLink(site.resolve("files/link"), site.resolve("files/app-config"));
+    Path archive = repack(site);
+    Path result = temporary.resolve("recovered");
+    assertThatThrownBy(() -> new SiteRestore(files, packages).run(restoreArguments(archive, result)))
+            .hasMessageContaining("不允许链接或特殊文件");
+    assertThat(result).doesNotExist();
+  }
+
+  @Test
   void capturesOnlySelectedFileProviders() throws Exception {
     settings.setProperty("source.website-theme", Files.writeString(temporary.resolve("theme"), "theme").toString());
     files.write(config, settings);
@@ -329,6 +408,21 @@ class SiteBackupTests {
     return executor(dump).create(config);
   }
 
+  private String[] restoreArguments(Path archive, Path result, String... extra) throws Exception {
+    Path identity = temporary.resolve("test-identity");
+    Files.writeString(identity, "test identity");
+    Path age = executable("test-restore-age", """
+            [ "$1" = '--decrypt' ] && [ "$2" = '--identity' ] && [ "$4" = '--output' ] && [ "$6" = '--' ]
+            /bin/cp "$7" "$5"
+            """);
+    var digest = MessageDigest.getInstance("SHA-256");
+    String checksum = HexFormat.of().formatHex(digest.digest(Files.readAllBytes(archive)));
+    var args = new java.util.ArrayList<>(java.util.List.of("restore-site", archive.toString(), "--identity",
+            identity.toString(), "--sha256", checksum, "--output", result.toString(), "--age", age.toString()));
+    args.addAll(java.util.List.of(extra));
+    return args.toArray(String[]::new);
+  }
+
   private SiteBackup executor(SiteBackup.Database.Dump dump) {
     return new SiteBackup(files, packages, root, siteBackups, attachments, logs,
             service, staging -> dump, (path, privatePath) -> {
@@ -353,6 +447,14 @@ class SiteBackupTests {
             .inheritIO().start();
     assertThat(tar.waitFor()).isZero();
     return restored.resolve("site");
+  }
+
+  private Path repack(Path site) throws Exception {
+    Path archive = temporary.resolve("repacked.tar.gz");
+    Process tar = new ProcessBuilder(settings.getProperty("tar"), "-czf", archive.toString(), "-C",
+            site.getParent().toString(), "site").inheritIO().start();
+    assertThat(tar.waitFor()).isZero();
+    return archive;
   }
 
   private Path executable(String name, String content) throws IOException {
