@@ -36,7 +36,7 @@ describe('Backups', () => {
       if (url.endsWith('/capabilities')) {
         return { data: { create: false, reason: '执行器尚未接通' } };
       }
-      if (url.endsWith('/operations')) {
+      if (url.endsWith('/jobs')) {
         return { data: [] };
       }
       return { data: url.endsWith('/backups') ? [backup] : { backup, scope: '程序、数据库', restoreVerifiedAt: null } };
@@ -76,6 +76,43 @@ describe('Backups', () => {
     await flushTableRequest();
     expect(container.textContent).toContain('更新前恢复点');
     expect(container.textContent).not.toContain('备份数据加载失败');
+  });
+
+  it('polls only while a backup job is running', async () => {
+    jest.useFakeTimers();
+    try {
+      const jobsUrl = '/api/console/backups/jobs';
+      const job = {
+        id: '0123456789abcdef0123456789abcdef', types: 'DATABASE', status: 'CREATING',
+        createdAt: '2026-11-12T00:00:00Z', offsite: false, bytes: 0,
+      };
+      const get = http.get as jest.Mock;
+      const fallback = get.getMockImplementation()!;
+      const getJobs = jest.fn().mockResolvedValueOnce({data: []})
+        .mockResolvedValueOnce({data: [job]})
+        .mockRejectedValueOnce(new Error('API restarting'))
+        .mockResolvedValue({data: [{...job, status: 'AVAILABLE'}]});
+      get.mockImplementation((url: string) => url === jobsUrl ? getJobs() : fallback(url));
+
+      await act(async () => root.render(<Backups />));
+      await act(async () => jest.advanceTimersByTimeAsync(10000));
+      expect(getJobs).toHaveBeenCalledTimes(1);
+
+      const refresh = Array.from(container.querySelectorAll('button')).find(item => item.textContent === '刷新');
+      expect(refresh).toBeDefined();
+      await act(async () => refresh?.click());
+      expect(getJobs).toHaveBeenCalledTimes(2);
+
+      await act(async () => jest.advanceTimersByTimeAsync(5000));
+      expect(getJobs).toHaveBeenCalledTimes(3);
+      await act(async () => jest.advanceTimersByTimeAsync(5000));
+      expect(getJobs).toHaveBeenCalledTimes(4);
+      await act(async () => jest.advanceTimersByTimeAsync(10000));
+      expect(getJobs).toHaveBeenCalledTimes(4);
+    }
+    finally {
+      jest.useRealTimers();
+    }
   });
 
   it('checks availability before starting a native download', async () => {

@@ -78,6 +78,8 @@ export default function Backups() {
   const actionRef = useRef<ActionType>();
   const [capabilities, setCapabilities] = useState<BackupCapabilities>();
   const [jobs, setJobs] = useState<BackupJob[]>([]);
+  const jobsRequest = useRef(0);
+  const hasActiveJob = jobs.some(job => job.status === 'STARTING' || job.status === 'CREATING');
   const [jobsError, setJobsError] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -115,29 +117,56 @@ export default function Backups() {
   }, [loadCapabilities]);
 
   const loadJobs = useCallback(async () => {
+    const request = ++jobsRequest.current;
     try {
       const response = await http.get('/api/console/backups/jobs');
-      setJobs(response.data);
-      setJobsError(false);
+      if (request === jobsRequest.current) {
+        setJobs(response.data);
+        setJobsError(false);
+      }
     } catch {
-      setJobsError(true);
+      if (request === jobsRequest.current) {
+        setJobsError(true);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (!capabilities) {
+    void loadJobs();
+  }, [loadJobs]);
+
+  useEffect(() => {
+    if (!hasActiveJob) {
       return undefined;
     }
-    loadJobs();
-    const timer = window.setInterval(loadJobs, 5000);
-    return () => window.clearInterval(timer);
-  }, [capabilities, loadJobs]);
+    let cancelled = false;
+    const poll = async () => {
+      await loadJobs();
+      if (!cancelled) {
+        timer = window.setTimeout(poll, 5000);
+      }
+    };
+    let timer = window.setTimeout(poll, 5000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [hasActiveJob, loadJobs]);
 
   const submit = async () => {
     setSubmitting(true);
     setSubmitError(false);
     try {
-      await http.post('/api/console/backups', {types: selected, offsite});
+      const {data} = await http.post('/api/console/backups', {types: selected, offsite});
+      const job: BackupJob = {
+        id: data.id,
+        types: selected.join(','),
+        status: 'STARTING',
+        createdAt: new Date().toISOString(),
+        offsite,
+        bytes: 0,
+      };
+      setJobs(previous => [job, ...previous.filter(item => item.id !== job.id)]);
       setCreateOpen(false);
       void loadJobs();
     } catch {
@@ -175,7 +204,8 @@ export default function Backups() {
 
   const refresh = () => {
     actionRef.current?.reload();
-    loadCapabilities();
+    void loadCapabilities();
+    void loadJobs();
   };
 
   const download = async (id: number) => {
@@ -355,8 +385,7 @@ export default function Backups() {
         toolBarRender={() => [
           <Button key="refresh" icon={<ReloadOutlined/>} onClick={refresh}>{t('backups.refresh')}</Button>,
           <Tooltip key="create" title={capabilities?.create ? undefined : reason}>
-            <span><Button type="primary" icon={<PlusOutlined/>} disabled={!capabilities?.create || error
-              || jobs.some(job => ['STARTING', 'CREATING'].includes(job.status))} onClick={() => {
+            <span><Button type="primary" icon={<PlusOutlined/>} disabled={!capabilities?.create || error || hasActiveJob} onClick={() => {
               setSelected(recommended);
               setOffsite(!!capabilities?.offsite);
               setSubmitError(false);
