@@ -17,6 +17,7 @@ INSERT INTO t_option (name, value) VALUES ('site.list.size', '8');
 INSERT INTO t_option (name, value) VALUES ('site.max.list.size', '100');
 INSERT INTO t_option (name, value) VALUES ('site.name', 'TODAY BLOG');
 INSERT INTO t_option (name, value) VALUES ('site.otherFooter', '');
+INSERT INTO t_option (name, value, description) VALUES ('site.policeFiling', '', '公安备案号（填写完整备案文案，留空则不显示）');
 INSERT INTO t_option (name, value) VALUES ('site.subTitle', '代码是我心中的一首诗');
 INSERT INTO t_option (name, value) VALUES ('site.version', 'v3.1');
 

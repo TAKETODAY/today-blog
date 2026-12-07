@@ -41,6 +41,7 @@ const OptionEditModal: React.FC<OptionEditModalProps> = ({ visible, option, onSu
   const [saving, setSaving] = React.useState(false);
   const t = useSiteTranslation();
   const isSiteSetting = option?.name === SITE_LOCALE || option?.name === SITE_TIME_ZONE;
+  const isPoliceFiling = option?.name === 'site.policeFiling';
 
   useEffect(() => {
     if (option && visible) {
@@ -60,7 +61,7 @@ const OptionEditModal: React.FC<OptionEditModalProps> = ({ visible, option, onSu
       const { value: rawValue, description, open } = values;
       const { valueType, name } = option;
 
-      const { valid, converted } = convertAndValidate(rawValue, valueType);
+      const { valid, converted } = convertAndValidate(isPoliceFiling ? (rawValue ?? '').trim() : rawValue, valueType);
       if (!valid) {
         message.error(t('options.enterAValidNumber'));
         return;
@@ -117,7 +118,7 @@ const OptionEditModal: React.FC<OptionEditModalProps> = ({ visible, option, onSu
             <Input value={option.name} disabled/>
           </Form.Item>
           <Form.Item label={t('options.value')} name="value" rules={[
-            { required: true, message: t('options.enterAValue') },
+            { required: !isPoliceFiling, message: t('options.enterAValue') },
             ...(option.name === SITE_TIME_ZONE ? [{
               validator: (_, value) => !value || isTimeZone(value) ? Promise.resolve()
                 : Promise.reject(new Error(t('options.enterAValidIANATime'))),

@@ -1,6 +1,7 @@
 import { BackTop } from 'antd';
 import 'antd/es/back-top/style';
 import React from 'react';
+import policeFilingIcon from '../assets/images/policeFiling.png';
 import qq from '../assets/images/share/qq.png';
 import weibo from '../assets/images/share/weibo.png';
 import zone from '../assets/images/share/zone.png';
@@ -18,6 +19,9 @@ function buildOptions(options) {
 
 function Footer() {
   const options = useSelector(state => state.options)
+  const policeFiling = options['site.policeFiling']?.trim();
+  const policeFilingCode = policeFiling?.match(/([0-9]+)\s*号?$/)?.[1];
+  const policeFilingUrl = 'https://beian.mps.gov.cn/#/query/webSearch';
   const qqLabel = translate('sharing.shareWithQQFriends');
   const qzoneLabel = translate('sharing.shareOnQzone');
   const weiboLabel = translate('sharing.shareOnWeibo');
@@ -35,6 +39,15 @@ function Footer() {
             {options['site.icp']}
           </a>
         </p>
+        {policeFiling && (
+          <p className="footer-p">
+            <a href={policeFilingCode ? `${policeFilingUrl}?code=${policeFilingCode}` : policeFilingUrl}
+               rel="noreferrer" target="_blank" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <img src={policeFilingIcon} width="18" height="20" alt=""/>
+              {policeFiling}
+            </a>
+          </p>
+        )}
         <p className="footer-p">{options['site.copyright']}</p>
         <p className="footer-p">{options['site.otherFooter']}</p>
       </div>
