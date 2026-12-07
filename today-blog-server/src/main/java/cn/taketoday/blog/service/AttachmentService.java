@@ -52,19 +52,18 @@ import infra.web.server.InternalServerException;
 @Service
 public class AttachmentService {
 
+  private static final RuntimeDirectory attachments = RuntimeDirectory.attachments;
+
   private final EntityManager entityManager;
 
   private final OssOperations ossOperations;
 
   private final TransactionOperations txOperations;
 
-  private final RuntimeDirectory attachments;
-
   public AttachmentService(EntityManager entityManager, OssOperations ossOperations, TransactionOperations txOperations) {
     this.entityManager = entityManager;
     this.ossOperations = ossOperations;
     this.txOperations = txOperations;
-    this.attachments = RuntimeDirectory.attachments;
   }
 
   /**
