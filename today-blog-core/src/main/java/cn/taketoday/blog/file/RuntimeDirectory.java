@@ -28,6 +28,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.util.ReturnValue;
 import cn.taketoday.blog.util.Status;
 import infra.core.io.FileSystemResource;
@@ -36,7 +37,6 @@ import infra.logging.Logger;
 import infra.logging.LoggerFactory;
 import infra.util.Assert;
 import infra.util.FileSystemUtils;
-import infra.util.StringUtils;
 import infra.util.function.IOConsumer;
 
 /**
@@ -47,11 +47,9 @@ import infra.util.function.IOConsumer;
  */
 public class RuntimeDirectory {
 
-  public static final String ROOT_ENVIRONMENT = "TODAY_BLOG_RUNTIME_DIR";
-
   private static final Logger log = LoggerFactory.getLogger(RuntimeDirectory.class);
 
-  private static final Path DATA_ROOT = resolveDataRoot();
+  private static final Path DATA_ROOT = BlogEnvironment.system().runtimeDir();
 
   // 只绑定目录，供 CLI 查询目录状态。安装脚本负责设置部署环境下的所有者和权限。
   public static final RuntimeDirectory data = forDirectory("data", DirectoryAction.BIND);
@@ -213,13 +211,6 @@ public class RuntimeDirectory {
    */
   public static Path dataRootPath() {
     return DATA_ROOT;
-  }
-
-  private static Path resolveDataRoot() {
-    String configured = System.getenv(ROOT_ENVIRONMENT);
-    Path root = StringUtils.hasText(configured) ? Path.of(configured) : Path.of("/var/lib/today-blog");
-    Assert.isTrue(root.isAbsolute(), ROOT_ENVIRONMENT + " 必须是绝对路径");
-    return root.normalize();
   }
 
   /**

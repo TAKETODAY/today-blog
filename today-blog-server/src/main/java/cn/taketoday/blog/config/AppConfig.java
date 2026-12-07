@@ -22,7 +22,6 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import org.aopalliance.aop.Advice;
 import org.jspecify.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -31,7 +30,6 @@ import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.service.OptionService;
-import cn.taketoday.blog.updater.DatabaseBackup;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
@@ -131,8 +129,7 @@ class AppConfig implements WebMvcConfigurer {
 
   @Component
   static DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files) {
-    Path config = Path.of(System.getenv().getOrDefault("BLOG_UPGRADE_CONFIG", DatabaseBackup.CONFIG.toString()));
-    return new DatabaseBackupFactory(files, config);
+    return new DatabaseBackupFactory(files);
   }
 
   @Override

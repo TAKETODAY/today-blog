@@ -48,7 +48,7 @@ Gradle 在 `common`、`console`、`desktop` 下分别按各自的 `pnpm-lock.yam
 `today-blog-cli/build/native/nativeCompile/today-blog` 并运行 `--help`，验证原生应用能启动。
 默认安装仍使用 JAR。原生 CLI 无需 JVM，但须按目标系统和 CPU 架构构建；`today-blog-server` 仍需要 Java。
 绕过安装脚本的 `/usr/local/bin/today-blog` 包装入口直接运行原生二进制时，systemd 部署需显式设置
-`BLOG_SERVICE_MANAGER=systemd`；包装入口会自动读取安装时记录的模式。
+`TODAY_BLOG_SERVICE_MANAGER=systemd`；包装入口会自动读取安装时记录的模式。
 
 可指定构建编号：
 
@@ -100,6 +100,27 @@ API 可通过 `JAVA_HOME` 选择 Java；默认部署的 CLI JAR 使用 `/usr/bin
 CLI JAR 时，可用 `TODAY_BLOG_RUNTIME_DIR` 指定同一个根目录，未设置时使用 `/var/lib/today-blog`。
 本地开发可将它设为当前用户可写的绝对路径。已部署的站点通过安装脚本修改根目录，无需在 `today-blog.env` 中重复配置。
 附件 CDN 地址使用后台「系统选项」中的 `site.cdn`，修改后立即应用于新的上传响应，留空时返回原 URI。
+
+#### 运行时环境变量
+
+API 和 CLI 使用 `TODAY_BLOG_*`。下表中语义相同的旧名暂作兼容：新名的非空值优先，其次是旧名，最后使用默认值。文件路径覆盖仍须通过原有的权限校验。
+
+| 新名称 | 旧名称 | 默认值或来源 |
+| --- | --- | --- |
+| `TODAY_BLOG_RUNTIME_DIR` | 无等价别名 | `/var/lib/today-blog`；标准部署从 `/etc/today-blog/data-root` 读取 |
+| `TODAY_BLOG_INSTALL_DIR` | `BLOG_INSTALL_PATH` | `/opt/today-blog` |
+| `TODAY_BLOG_RELEASE_DIR` | `BLOG_RELEASE_PATH` | 由启动器根据实际启动的发行目录设置；开发环境不设置 |
+| `TODAY_BLOG_INSTALLER_CONFIG_DIR` | `BLOG_CONFIG_DIRECTORY` | `/etc/today-blog`；仅用于安装向导 |
+| `TODAY_BLOG_UPGRADE_CONFIG_FILE` | `BLOG_UPGRADE_CONFIG` | `/etc/today-blog/upgrade.properties` |
+| `TODAY_BLOG_SITE_BACKUP_CONFIG_FILE` | `BLOG_SITE_BACKUP_CONFIG` | `/etc/today-blog/site-backup.properties` |
+| `TODAY_BLOG_DATA_POLICY_FILE` | `BLOG_DATA_POLICY` | `/etc/today-blog/data.properties` |
+| `TODAY_BLOG_RELEASE_MAPPING_ROOTS_FILE` | `BLOG_MAPPING_ROOTS` | `/etc/today-blog/release-mapping-roots` |
+| `TODAY_BLOG_SERVICE_MANAGER` | `BLOG_SERVICE_MANAGER` | `direct`；标准 CLI 包装入口从 `/etc/today-blog/service-manager` 读取 |
+| `TODAY_BLOG_HEALTH_URL` | `BLOG_HEALTH_URL` | `http://127.0.0.1:8080/api/internal/health` |
+| `TODAY_BLOG_API_LAUNCHER_EXECUTABLE` | `BLOG_API_LAUNCHER` | `/usr/local/lib/today-blog/launch-api` |
+| `TODAY_BLOG_UPDATER_EXECUTABLE` | `BLOG_UPDATER_COMMAND` | `/usr/local/lib/today-blog/today-updater` |
+
+安装记录决定标准部署的运行时根目录和服务模式；`today-blog.env` 由 API 启动器载入，CLI 的自定义配置项应设置在 CLI 进程的环境中。更新启动脚本后，回滚到旧版 API 仍会传入该版本使用的变量名和目录布局。
 
 反向代理静态目录（仅 `frontendMode=nginx`）：
 

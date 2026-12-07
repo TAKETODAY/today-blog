@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.util.Properties;
 import java.util.Set;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.BackupJob;
 import cn.taketoday.blog.updater.BackupType;
@@ -135,7 +136,7 @@ final class BlogCommands implements ApplicationRunner {
                 Files.move(result.location(), destination);
               };
             });
-    Path config = Path.of(System.getenv().getOrDefault("BLOG_SITE_BACKUP_CONFIG", "/etc/today-blog/site-backup.properties"));
+    Path config = BlogEnvironment.system().siteBackupConfigFile();
     return backup.create(config, types, uploadOffsite);
   }
 

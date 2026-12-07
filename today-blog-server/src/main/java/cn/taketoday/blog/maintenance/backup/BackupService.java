@@ -29,6 +29,7 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
@@ -82,7 +83,7 @@ public class BackupService {
 
   private Properties consolePolicy() {
     try {
-      if (System.getenv("BLOG_RELEASE_PATH") == null || !"systemd".equals(
+      if (BlogEnvironment.system().releaseDir() == null || !"systemd".equals(
               Files.readString(Path.of("/etc/today-blog/service-manager")).strip())) {
         return null;
       }

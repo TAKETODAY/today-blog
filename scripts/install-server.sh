@@ -105,6 +105,8 @@ cat > /usr/local/lib/today-blog/start-api <<'EOF'
 set -euo pipefail
 DATA_ROOT=$(/usr/bin/cat /etc/today-blog/data-root 2>/dev/null || echo /var/lib/today-blog)
 readonly DATA_ROOT
+# direct 模式的安装目录由 CLI 传入，避免被应用环境文件覆盖。
+install_dir=${TODAY_BLOG_INSTALL_DIR:-${BLOG_INSTALL_PATH:-/opt/today-blog}}
 export HOME="$DATA_ROOT/data" USER=today LOGNAME=today
 export JAVA_OPTS=-Dinfra.profiles.active=prod
 if [[ -r /etc/today-blog/today-blog.env ]]; then
@@ -114,13 +116,15 @@ if [[ -r /etc/today-blog/today-blog.env ]]; then
 fi
 if [[ $# == 1 ]]; then
   executable=$1
+  release_dir=${executable%/api/bin/blog-api}
 else
-  export BLOG_INSTALL_PATH=/opt/today-blog
-  BLOG_RELEASE_PATH=$(/usr/bin/readlink -e "$BLOG_INSTALL_PATH/current")
-  [[ ${BLOG_RELEASE_PATH%/*} == "$BLOG_INSTALL_PATH/releases" ]]
-  export BLOG_RELEASE_PATH
-  executable="$BLOG_RELEASE_PATH/api/bin/blog-api"
+  install_dir=/opt/today-blog
+  release_dir=$(/usr/bin/readlink -e "$install_dir/current")
+  [[ ${release_dir%/*} == "$install_dir/releases" ]]
+  executable="$release_dir/api/bin/blog-api"
 fi
+export TODAY_BLOG_INSTALL_DIR="$install_dir"
+export TODAY_BLOG_RELEASE_DIR="$release_dir"
 layout_file="${executable%/*}/data-root-layout"
 if [[ -f "$layout_file" ]] && grep -q '^TODAY_BLOG_RUNTIME_DIR ' "$layout_file"; then
   unset BLOG_DATA_ROOT TODAY_BLOG_DATA
@@ -132,6 +136,19 @@ else
   # 旧发行版仅在启动边界转换变量；两个值仍来自同一个已安装的数据根目录。
   export BLOG_DATA_ROOT="$DATA_ROOT"
   export TODAY_BLOG_DATA="$DATA_ROOT/data"
+fi
+# 旧发行包的健康检查、升级和备份仍读取 BLOG_*。
+if [[ ! -f "$layout_file" ]] || ! grep -qx 'environment=TODAY_BLOG' "$layout_file"; then
+  export_legacy_override() {
+    if [[ $2 =~ [^[:space:]] ]]; then
+      export "$1=$2"
+    fi
+  }
+  export BLOG_INSTALL_PATH="$TODAY_BLOG_INSTALL_DIR"
+  export BLOG_RELEASE_PATH="$TODAY_BLOG_RELEASE_DIR"
+  export_legacy_override BLOG_UPGRADE_CONFIG "${TODAY_BLOG_UPGRADE_CONFIG_FILE:-}"
+  export_legacy_override BLOG_MAPPING_ROOTS "${TODAY_BLOG_RELEASE_MAPPING_ROOTS_FILE:-}"
+  export_legacy_override BLOG_UPDATER_COMMAND "${TODAY_BLOG_UPDATER_EXECUTABLE:-}"
 fi
 exec "$executable"
 EOF
@@ -145,9 +162,9 @@ fi
 umask 022
 DATA_ROOT=$(/usr/bin/cat /etc/today-blog/data-root 2>/dev/null || echo /var/lib/today-blog)
 export TODAY_BLOG_RUNTIME_DIR="$DATA_ROOT"
-export BLOG_SERVICE_MANAGER=direct
+export TODAY_BLOG_SERVICE_MANAGER=direct
 if [[ -f /etc/today-blog/service-manager ]]; then
-  BLOG_SERVICE_MANAGER=$(/usr/bin/cat /etc/today-blog/service-manager)
+  TODAY_BLOG_SERVICE_MANAGER=$(/usr/bin/cat /etc/today-blog/service-manager)
 fi
 exec /usr/bin/java -jar /usr/local/lib/today-blog/cli.jar "$@"
 EOF

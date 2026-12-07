@@ -26,6 +26,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Properties;
 
+import cn.taketoday.blog.config.BlogEnvironment;
+
 /**
  * 运行数据的保留策略和空间告警阈值。配置文件由 root 管理，默认位于
  * {@code /etc/today-blog/data.properties}。
@@ -36,7 +38,7 @@ import java.util.Properties;
 public record DataPolicy(int backupsKeep, int packagesKeep, int logsDays,
         int warningUsedPercent, long warningFreeBytes) {
 
-  public static final Path DEFAULT_CONFIG = Path.of("/etc/today-blog/data.properties");
+  public static final Path DEFAULT_CONFIG = BlogEnvironment.DEFAULT_DATA_POLICY_FILE;
 
   public static final String BACKUPS_KEEP = "backups.keep";
   public static final String PACKAGES_KEEP = "packages.keep";

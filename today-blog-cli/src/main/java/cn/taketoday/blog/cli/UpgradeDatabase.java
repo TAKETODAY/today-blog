@@ -35,9 +35,6 @@ import cn.taketoday.blog.updater.UpgradeFiles;
  */
 public record UpgradeDatabase(String url, String user, String password) {
 
-  public static final Path DEFAULT_CONFIG = Path.of(
-          System.getenv().getOrDefault("BLOG_UPGRADE_CONFIG", "/etc/today-blog/upgrade.properties"));
-
   static UpgradeDatabase read(Path configPath, UpgradeFiles files) throws IOException {
     files.verifyTrusted(configPath, false);
     Properties config = files.read(configPath);

@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.GroupPrincipal;
 import java.util.Properties;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.file.StoredPath;
 
@@ -40,7 +41,7 @@ public final class DatabaseBackupFactory {
   private final Path config;
 
   public DatabaseBackupFactory(UpgradeFiles files) {
-    this(files, DatabaseBackup.CONFIG);
+    this(files, BlogEnvironment.system().upgradeConfigFile());
   }
 
   public DatabaseBackupFactory(UpgradeFiles files, Path config) {

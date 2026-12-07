@@ -2,6 +2,7 @@ plugins {
   id 'java'
   id 'application'
   id 'infra.application'
+  id 'cn.taketoday.blog.conventions'
 }
 
 description = 'TODAY BLOG operations CLI'
@@ -64,11 +65,6 @@ if (providers.gradleProperty('nativeCli').isPresent()) {
     args '--help'
     dependsOn tasks.named('nativeCompile')
   }
-}
-
-test {
-  useJUnitPlatform()
-  environment 'TODAY_BLOG_RUNTIME_DIR', layout.buildDirectory.dir('test-blog-data').get().asFile.absolutePath
 }
 
 // CLI 测试是普通单元测试，不需要 infra 测试 AOT 处理器

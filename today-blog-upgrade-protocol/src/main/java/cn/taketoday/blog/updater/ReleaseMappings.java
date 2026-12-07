@@ -32,6 +32,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+import cn.taketoday.blog.config.BlogEnvironment;
+
 /**
  * 发行文件映射的类型化读写、白名单校验和符号链接发布。
  * <p>
@@ -50,7 +52,7 @@ public final class ReleaseMappings {
   /**
    * root 管理的映射目标白名单，每行一个绝对目录。
    */
-  public static final Path POLICY = Path.of("/etc/today-blog/release-mapping-roots");
+  public static final Path POLICY = BlogEnvironment.DEFAULT_RELEASE_MAPPING_ROOTS_FILE;
 
   public static final int MAX_MAPPINGS = 32;
 

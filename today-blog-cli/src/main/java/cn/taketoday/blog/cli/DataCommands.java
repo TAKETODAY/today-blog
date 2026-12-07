@@ -41,9 +41,9 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.DataPolicy;
-import cn.taketoday.blog.updater.DatabaseBackup;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.DatabaseBackupResult;
 import cn.taketoday.blog.updater.UpgradeFiles;
@@ -334,8 +334,7 @@ final class DataCommands {
     if (!Files.isRegularFile(archive, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(archive)) {
       throw new IOException("备份文件不存在或不是普通文件: " + archive);
     }
-    Path config = Path.of(System.getenv().getOrDefault("BLOG_UPGRADE_CONFIG",
-            DatabaseBackup.CONFIG.toString()));
+    Path config = BlogEnvironment.system().upgradeConfigFile();
     files.verifyTrusted(config, false);
     Properties values = files.read(config);
     String database = require(values, "database");

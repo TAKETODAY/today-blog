@@ -1,6 +1,7 @@
 plugins {
   id 'java-library'
   id 'infra.application'
+  id 'cn.taketoday.blog.conventions'
 }
 
 description = 'TODAY BLOG shared core utilities'
@@ -18,9 +19,4 @@ dependencies {
   // 仅在测试中验证安装向导原有 BCrypt 实现的兼容性。
   testImplementation 'org.mindrot:jbcrypt:0.4'
   testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-test {
-  useJUnitPlatform()
-  environment 'TODAY_BLOG_RUNTIME_DIR', layout.buildDirectory.dir('test-blog-data').get().asFile.absolutePath
 }

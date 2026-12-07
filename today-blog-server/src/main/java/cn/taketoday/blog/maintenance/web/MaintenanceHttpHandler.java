@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.file.StoredPath;
 import cn.taketoday.blog.log.Logging;
@@ -87,13 +88,11 @@ class MaintenanceHttpHandler {
 
   private final Path state;
 
-  private final Path installRoot = Path.of(System.getenv().getOrDefault("BLOG_INSTALL_PATH", "/opt/today-blog"));
+  private final Path installRoot = BlogEnvironment.system().installDir();
 
-  private final Path mappingPolicy = Path.of(System.getenv().getOrDefault(
-          "BLOG_MAPPING_ROOTS", ReleaseMappings.POLICY.toString()));
+  private final Path mappingPolicy = BlogEnvironment.system().releaseMappingRootsFile();
 
-  private final Path updater = Path.of(System.getenv().getOrDefault(
-          "BLOG_UPDATER_COMMAND", "/usr/local/lib/today-blog/today-updater"));
+  private final Path updater = BlogEnvironment.system().updaterExecutable();
 
   private final RuntimeDirectory packageDirectory;
 
@@ -389,7 +388,7 @@ class MaintenanceHttpHandler {
     catch (Exception unavailable) {
       backupReady = false;
     }
-    boolean updaterReady = System.getenv("BLOG_RELEASE_PATH") != null
+    boolean updaterReady = BlogEnvironment.system().releaseDir() != null
             && updater.isAbsolute()
             && Files.isRegularFile(updater)
             && Files.isExecutable(updater)
@@ -406,11 +405,11 @@ class MaintenanceHttpHandler {
   }
 
   private CurrentRelease currentRelease() throws Exception {
-    String release = System.getenv("BLOG_RELEASE_PATH");
+    Path release = BlogEnvironment.system().releaseDir();
     if (release == null) {
       return new CurrentRelease("开发环境（未启用在线升级）", null);
     }
-    Properties properties = files.read(Path.of(release).resolve("release.properties"));
+    Properties properties = files.read(release.resolve("release.properties"));
     return new CurrentRelease(properties.getProperty("version", ""), properties.getProperty("build"));
   }
 
@@ -447,7 +446,7 @@ class MaintenanceHttpHandler {
   }
 
   private void enabled() {
-    if (System.getenv("BLOG_RELEASE_PATH") == null) {
+    if (BlogEnvironment.system().releaseDir() == null) {
       throw new ProblemException(MaintenanceProblems.DEPLOYMENT_REQUIRED);
     }
   }

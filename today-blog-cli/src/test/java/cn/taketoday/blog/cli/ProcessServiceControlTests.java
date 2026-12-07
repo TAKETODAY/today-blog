@@ -60,7 +60,7 @@ class ProcessServiceControlTests {
     Path bin = Files.createDirectories(release.resolve("api/bin"));
     Path launcher = Files.writeString(bin.resolve("blog-api"), """
             #!/bin/sh
-            printf '%s\\n' "$BLOG_RELEASE_PATH" "$TODAY_BLOG_RUNTIME_DIR" "$PWD"
+            printf '%s\\n' "$TODAY_BLOG_RELEASE_DIR" "$TODAY_BLOG_INSTALL_DIR" "$TODAY_BLOG_RUNTIME_DIR" "$PWD"
             exec /bin/sleep 60
             """);
     assertThat(launcher.toFile().setExecutable(true)).isTrue();
@@ -72,7 +72,7 @@ class ProcessServiceControlTests {
     service.start();
     try {
       Path dataRoot = Path.of(System.getenv("TODAY_BLOG_RUNTIME_DIR"));
-      String expected = String.join("\n", release.toString(), dataRoot.toString(), dataRoot.toString()) + "\n";
+      String expected = String.join("\n", release.toString(), root.toString(), dataRoot.toString(), dataRoot.toString()) + "\n";
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
       while (!Files.readString(log).contains(expected) && System.nanoTime() < deadline) {
         Thread.sleep(20);

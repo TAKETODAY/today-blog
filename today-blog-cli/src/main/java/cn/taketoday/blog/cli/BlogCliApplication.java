@@ -17,12 +17,9 @@
 
 package cn.taketoday.blog.cli;
 
-import java.net.URI;
-import java.nio.file.Path;
 import java.util.List;
 
-import cn.taketoday.blog.updater.DataPolicy;
-import cn.taketoday.blog.updater.DatabaseBackup;
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.updater.DatabaseBackupFactory;
 import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
@@ -73,45 +70,36 @@ public class BlogCliApplication {
 
   @Bean
   InstallWizard installWizard(UpgradeFiles files) {
-    return new InstallWizard(installRoot(), files);
+    return new InstallWizard(BlogEnvironment.system().installDir(), files);
   }
 
   @Bean
   DatabaseBackupFactory databaseBackupFactory(UpgradeFiles files) {
-    Path config = Path.of(System.getenv().getOrDefault("BLOG_UPGRADE_CONFIG", DatabaseBackup.CONFIG.toString()));
-    return new DatabaseBackupFactory(files, config);
+    return new DatabaseBackupFactory(files);
   }
 
   @Bean
   ApiServiceControl serviceControl(UpgradeFiles files) {
-    URI health = URI.create(System.getenv().getOrDefault("BLOG_HEALTH_URL",
-            "http://127.0.0.1:8080/api/internal/health"));
-    return switch (System.getenv().getOrDefault("BLOG_SERVICE_MANAGER", "direct")) {
-      case "direct" -> {
-        String launcher = System.getenv().getOrDefault("BLOG_API_LAUNCHER", "/usr/local/lib/today-blog/launch-api");
-        yield new ProcessServiceControl(installRoot(), health, List.of(launcher), files);
-      }
-      case "systemd" -> new SystemdServiceControl(installRoot(), health, files);
-      default -> throw new IllegalArgumentException("BLOG_SERVICE_MANAGER 必须为 direct 或 systemd");
+    var environment = BlogEnvironment.system();
+    return switch (environment.serviceManager()) {
+      case DIRECT -> new ProcessServiceControl(environment.installDir(), environment.healthUrl(),
+              List.of(environment.apiLauncherExecutable().toString()), files);
+      case SYSTEMD -> new SystemdServiceControl(environment.installDir(), environment.healthUrl(), files);
     };
   }
 
   @Bean
   DataCommands dataCommands(UpgradeFiles files, DatabaseBackupFactory backups) {
-    Path policy = Path.of(System.getenv().getOrDefault("BLOG_DATA_POLICY", DataPolicy.DEFAULT_CONFIG.toString()));
-    return new DataCommands(files, backups, policy);
+    return new DataCommands(files, backups, BlogEnvironment.system().dataPolicyFile());
   }
 
   @Bean
   ApplicationRunner commandRunner(UpgradeFiles files, UpgradePackage packages, ReleaseMappings mappings,
           ObjectProvider<UpgradeTaskStore> stores, DatabaseBackupFactory backups, ApiServiceControl service,
           InstallWizard wizard, DataCommands data) {
-    Path policy = Path.of(System.getenv().getOrDefault("BLOG_MAPPING_ROOTS", ReleaseMappings.POLICY.toString()));
-    return new BlogCommands(installRoot(), policy, files, packages, mappings, stores, backups, service, wizard, data);
-  }
-
-  private Path installRoot() {
-    return Path.of(System.getenv().getOrDefault("BLOG_INSTALL_PATH", "/opt/today-blog"));
+    var environment = BlogEnvironment.system();
+    return new BlogCommands(environment.installDir(), environment.releaseMappingRootsFile(),
+            files, packages, mappings, stores, backups, service, wizard, data);
   }
 
 }

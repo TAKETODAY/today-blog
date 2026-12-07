@@ -29,6 +29,7 @@ import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.StoredPath;
 
 /**
@@ -36,7 +37,7 @@ import cn.taketoday.blog.file.StoredPath;
  */
 public final class DatabaseBackup {
 
-  public static final Path CONFIG = Path.of("/etc/today-blog/upgrade.properties");
+  public static final Path CONFIG = BlogEnvironment.DEFAULT_UPGRADE_CONFIG_FILE;
 
   static final String ARCHIVE_NAME = "database.sql.gz";
 

@@ -21,6 +21,7 @@ import java.nio.file.Path;
 
 import javax.sql.DataSource;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import infra.web.annotation.GET;
 import infra.web.annotation.RestController;
@@ -39,7 +40,7 @@ class HealthHttpHandler {
     try (var connection = dataSource.getConnection()) {
       if (!connection.isValid(2)) throw new IllegalStateException("数据库不可用");
     }
-    String release = System.getenv("BLOG_RELEASE_PATH");
-    return "UP:" + (release == null ? "0" : files.read(Path.of(release).resolve("release.properties")).getProperty("build"));
+    Path release = BlogEnvironment.system().releaseDir();
+    return "UP:" + (release == null ? "0" : files.read(release.resolve("release.properties")).getProperty("build"));
   }
 }

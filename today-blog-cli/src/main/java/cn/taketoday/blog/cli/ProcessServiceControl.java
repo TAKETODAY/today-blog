@@ -28,6 +28,7 @@ import java.util.Properties;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.UpgradeFiles;
 
@@ -122,9 +123,9 @@ public final class ProcessServiceControl extends ApiServiceControl {
     var command = new ArrayList<>(launcherPrefix);
     command.add(executable.toString());
     ProcessBuilder builder = new ProcessBuilder(command);
-    builder.environment().put("BLOG_RELEASE_PATH", release.toString());
-    builder.environment().put("BLOG_INSTALL_PATH", root.toString());
-    builder.environment().put(RuntimeDirectory.ROOT_ENVIRONMENT, runtimeRoot.toString());
+    builder.environment().put(BlogEnvironment.RELEASE_DIR, release.toString());
+    builder.environment().put(BlogEnvironment.INSTALL_DIR, root.toString());
+    builder.environment().put(BlogEnvironment.RUNTIME_DIR, runtimeRoot.toString());
     Process process = builder
             .directory(runtimeRoot.toFile())
             .redirectInput(Path.of("/dev/null").toFile())

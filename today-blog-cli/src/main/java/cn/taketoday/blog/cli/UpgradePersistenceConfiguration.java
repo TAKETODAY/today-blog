@@ -19,6 +19,7 @@ package cn.taketoday.blog.cli;
 
 import java.io.IOException;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import infra.context.annotation.Bean;
 import infra.context.annotation.Configuration;
@@ -40,7 +41,7 @@ class UpgradePersistenceConfiguration {
   @Bean
   @Lazy
   UpgradeTaskStore upgradeTaskStore(UpgradeFiles files) throws IOException {
-    var database = UpgradeDatabase.read(UpgradeDatabase.DEFAULT_CONFIG, files);
+    var database = UpgradeDatabase.read(BlogEnvironment.system().upgradeConfigFile(), files);
     var repositoryManager = new RepositoryManager(database.url(), database.user(), database.password());
     var entityManager = new DefaultEntityManager(repositoryManager, Platform.mysql());
     return new EntityUpgradeTaskStore(entityManager, new TransactionTemplate(repositoryManager.getTransactionManager()));

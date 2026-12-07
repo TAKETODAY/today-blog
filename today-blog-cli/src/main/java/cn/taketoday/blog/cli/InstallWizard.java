@@ -47,6 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 
+import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.util.BCrypt;
@@ -71,8 +72,6 @@ final class InstallWizard {
 
   private static final int MAX_FORM_BYTES = 32 * 1024;
 
-  private static final String CONFIG_DIRECTORY = "/etc/today-blog";
-
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final Path root;
@@ -83,8 +82,7 @@ final class InstallWizard {
 
   InstallWizard(Path root, UpgradeFiles files) {
     this.root = root.toAbsolutePath().normalize();
-    this.configDirectory = Path.of(System.getenv().getOrDefault("BLOG_CONFIG_DIRECTORY", CONFIG_DIRECTORY))
-            .toAbsolutePath().normalize();
+    this.configDirectory = BlogEnvironment.system().installerConfigDir();
     this.files = files;
   }
 

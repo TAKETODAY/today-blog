@@ -129,12 +129,6 @@ infraApplication {
 }
 
 
-test {
-  useJUnitPlatform()
-  def testRoot = layout.buildDirectory.dir('test-blog-data').get().asFile
-  environment 'TODAY_BLOG_RUNTIME_DIR', testRoot.absolutePath
-}
-
 distributions {
   main {
     contents {
