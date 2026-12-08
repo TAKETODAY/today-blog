@@ -8,12 +8,16 @@ jest.mock('@/utils/http', () => ({ http: { get: jest.fn() } }));
 jest.mock('@umijs/max', () => ({ useIntl: require('../../site-intl').getTestIntl }));
 jest.mock('echarts-for-react', () => ({
   __esModule: true,
-  default: ({ option }) => <pre>{JSON.stringify(option.series)}</pre>,
+  default: ({ option, onEvents }) => <>
+    <pre>{JSON.stringify(option.series)}</pre>
+    <button type="button" onClick={onEvents?.restore}>还原</button>
+  </>,
 }));
 jest.mock('antd', () => ({
   ...jest.requireActual('antd'),
   DatePicker: {
-    RangePicker: ({ ranges, onChange, renderExtraFooter }) => <>
+    RangePicker: ({ value, ranges, onChange, renderExtraFooter }) => <>
+      <output>{value?.map(date => date.format('YYYY-MM-DD')).join(' / ')}</output>
       {Object.entries(ranges).map(([label, range]: [string, any]) => (
         <button key={label} onClick={() => onChange(range())}>{label}</button>
       ))}
@@ -96,6 +100,33 @@ describe('Statistics', () => {
     });
     expect(container.querySelector('pre')).toBe(charts[0]);
     expect(charts[0].textContent).toContain('"data":[12]');
+  });
+
+  it.each([0, 1, 2])('restores the shared date range from chart %i', async chartIndex => {
+    const today = moment().startOf('day');
+    const to = today.format('YYYY-MM-DD');
+    const from = today.clone().subtract(1, 'month').add(1, 'day').format('YYYY-MM-DD');
+    get.mockImplementation(path => Promise.resolve({
+      data: path === '/api/statistics/pv' ? { [to]: { pv: 8, ip: 4 } } : {},
+    }));
+    await act(async () => {
+      root.render(<Statistics/>);
+    });
+    const allTime = Array.from(container.querySelectorAll('button')).find(button => button.textContent === '全部');
+    await act(async () => {
+      allTime?.click();
+    });
+    expect(container.querySelector('output')?.textContent).toBe('');
+    get.mockClear();
+
+    const restoreButtons = Array.from(container.querySelectorAll('button')).filter(button => button.textContent === '还原');
+    await act(async () => {
+      restoreButtons[chartIndex].click();
+    });
+
+    expect(container.querySelector('output')?.textContent).toBe(`${from} / ${to}`);
+    expect(get.mock.calls).toEqual(['/api/statistics/pv', '/api/statistics/os', '/api/statistics/browser']
+      .map(path => [path, { params: { from, to } }]));
   });
 
   it('loads the same date range for all three charts and ignores the old response', async () => {

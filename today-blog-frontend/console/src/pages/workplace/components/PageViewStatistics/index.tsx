@@ -24,7 +24,7 @@ import { useSiteTranslation } from '@/utils/use-site-translation';
 
 export type DailyPageViews = Record<string, { pv: number; ip: number }>;
 
-export default function PageViewStatistics({ data }: { data: DailyPageViews }) {
+export default function PageViewStatistics({ data, onRestore }: { data: DailyPageViews; onRestore: () => void }) {
   const t = useSiteTranslation();
   const dates = Object.keys(data).sort();
   const option = {
@@ -53,5 +53,6 @@ export default function PageViewStatistics({ data }: { data: DailyPageViews }) {
     ],
   };
 
-  return <ReactEcharts option={option} style={{ height: 400 }}/>;
+  // Keep the built-in restore action based on the currently displayed data during a reload.
+  return <ReactEcharts option={option} notMerge onEvents={{ restore: onRestore }} style={{ height: 400 }}/>;
 }

@@ -13,6 +13,7 @@ type FieldStatisticsProps = {
   option?: {
     [key: string]: any
   }
+  onRestore?: () => void;
 }
 
 const FieldStatistics: React.FC<FieldStatisticsProps> = (props) => {
@@ -78,7 +79,7 @@ const FieldStatistics: React.FC<FieldStatisticsProps> = (props) => {
   };
 
   return <>
-    <ReactEcharts option={option} style={{ height: 400 }}/>
+    <ReactEcharts option={option} notMerge onEvents={{ restore: props.onRestore }} style={{ height: 400 }}/>
   </>
 }
 

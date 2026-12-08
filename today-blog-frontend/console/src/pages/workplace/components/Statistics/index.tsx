@@ -18,7 +18,7 @@
  * along with this program.  If not, see [http://www.gnu.org/licenses/]
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, DatePicker, Empty, Spin } from 'antd';
 import moment from 'moment';
 import FieldStatistics from '../FieldStatistics';
@@ -38,7 +38,7 @@ function recentRange(amount: number, unit: 'weeks' | 'months' | 'years'): DateRa
   return [end.clone().subtract(amount, unit).add(1, 'day'), end];
 }
 
-function StatisticsCharts({ from, to }: { from?: string; to?: string }) {
+function StatisticsCharts({ from, to, onRestore }: { from?: string; to?: string; onRestore: () => void }) {
   const t = useSiteTranslation();
   const [statistics, setStatistics] = useState<StatisticsData | null>(null);
   const [failed, setFailed] = useState(false);
@@ -71,9 +71,11 @@ function StatisticsCharts({ from, to }: { from?: string; to?: string }) {
     {error}
     {!statistics && !failed && <Spin/>}
     {statistics && (Object.keys(statistics.pv).length ? <>
-      <PageViewStatistics data={statistics.pv}/>
-      <FieldStatistics name={{ x: t('workplace.operatingSystem'), y: count, series: count }} data={statistics.os}/>
-      <FieldStatistics name={{ x: t('workplace.browser'), y: count, series: count }} data={statistics.browser}/>
+      <PageViewStatistics data={statistics.pv} onRestore={onRestore}/>
+      <FieldStatistics name={{ x: t('workplace.operatingSystem'), y: count, series: count }} data={statistics.os}
+                       onRestore={onRestore}/>
+      <FieldStatistics name={{ x: t('workplace.browser'), y: count, series: count }} data={statistics.browser}
+                       onRestore={onRestore}/>
     </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('workplace.statisticsEmpty')}/>)}
   </>;
 }
@@ -83,6 +85,10 @@ export default function Statistics({ loading }: { loading?: boolean }) {
   const [range, setRange] = useState<DateRange | null>(() => recentRange(1, 'months'));
   const [pickerOpen, setPickerOpen] = useState(false);
   const [from, to] = range?.map(date => date.format(DATE_FORMAT)) ?? [];
+  const restoreRange = useCallback(() => {
+    setRange(recentRange(1, 'months'));
+    setPickerOpen(false);
+  }, []);
 
   return <Card
     style={{ marginBottom: 24 }}
@@ -123,6 +129,6 @@ export default function Statistics({ loading }: { loading?: boolean }) {
       />
     }
   >
-    <StatisticsCharts from={from} to={to}/>
+    <StatisticsCharts from={from} to={to} onRestore={restoreRange}/>
   </Card>;
 }
