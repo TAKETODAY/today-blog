@@ -38,8 +38,8 @@ import infra.stereotype.Component;
 import infra.util.Assert;
 import infra.util.MapCache;
 import infra.web.HandlerInterceptor;
-import infra.web.ServerHttpExchange;
 import infra.web.InterceptorChain;
+import infra.web.ServerHttpExchange;
 import infra.web.handler.method.HandlerMethod;
 
 /**
@@ -86,15 +86,12 @@ final class RequestLimitInterceptor implements HandlerInterceptor {
 
   @Override
   public @Nullable Object intercept(ServerHttpExchange request, InterceptorChain chain) throws Exception {
-    if (identities.getLoggedInBlogger(request) == null) {
-      // 非博主，进行限流
-      HandlerMethod handlerMethod = HandlerMethod.resolve(chain.getHandler());
-      if (handlerMethod != null) {
-        RequestLimit requestLimit = requestLimitConfigCache.get(handlerMethod);
-        if (requestLimit != null && hasTooManyRequests(request, handlerMethod, requestLimit)) {
-          throw tooManyRequests(requestLimit);
-        }
-        //不需要限流
+    HandlerMethod handlerMethod = HandlerMethod.resolve(chain.getHandler());
+    if (handlerMethod != null) {
+      RequestLimit requestLimit = requestLimitConfigCache.get(handlerMethod);
+      if (requestLimit != null && (requestLimit.authentication() || identities.getLoggedInBlogger(request) == null)
+              && hasTooManyRequests(request, handlerMethod, requestLimit)) {
+        throw tooManyRequests(requestLimit);
       }
     }
 
@@ -133,7 +130,7 @@ final class RequestLimitInterceptor implements HandlerInterceptor {
     expiredChecker.checkIfNecessary(now);
 
     Method method = handler.getMethod();
-    String ip = BlogUtils.remoteAddress(request);
+    String ip = requestLimit.authentication() ? request.getRemoteAddress() : BlogUtils.remoteAddress(request);
     RequestKey key = new RequestKey(ip, method);
 
     return requestLimitCache.computeIfAbsent(key, requestKey -> new RequestLimitEntry(requestLimit))
@@ -186,20 +183,20 @@ final class RequestLimitInterceptor implements HandlerInterceptor {
       if (checkExpired(now)) {
         // 在规定时间之外直接返回不限流
         requestCount = 0;
-        lastAccessTime = Instant.now(clock);
-        return false;
+        lastAccessTime = now;
       }
-      int requestCount = this.requestCount;
-      this.requestCount++;
-      // 在超时时间范围内，请求次数大于最大次数就需要限制
-      return requestCount >= maxCount;
+      if (requestCount >= maxCount) {
+        return true;
+      }
+      requestCount++;
+      return false;
     }
 
     public boolean isExpired() {
       return isExpired(clock.instant());
     }
 
-    private boolean isExpired(Instant now) {
+    private synchronized boolean isExpired(Instant now) {
       return checkExpired(now);
     }
 
@@ -235,13 +232,15 @@ final class RequestLimitInterceptor implements HandlerInterceptor {
             Iterator<RequestLimitEntry> iterator = requestLimitCache.values().iterator();
             while (iterator.hasNext()) {
               RequestLimitEntry limitEntry = iterator.next();
-              if (limitEntry.isExpired(now) && limitEntry.isNew()) {
-                iterator.remove();
+              synchronized(limitEntry) {
+                if (limitEntry.isExpired(now)) {
+                  iterator.remove();
+                }
               }
             }
           }
           finally {
-            this.checkTime = now.plus(CHECK_PERIOD, ChronoUnit.MILLIS);
+            this.checkTime = now.plus(CHECK_PERIOD, ChronoUnit.SECONDS);
             lock.unlock();
           }
         }

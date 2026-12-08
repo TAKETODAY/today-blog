@@ -59,4 +59,9 @@ public @interface RequestLimit {
   TimeUnit unit() default TimeUnit.SECONDS;
 
   String errorMessage() default Constant.DEFAULT_NONE;
+
+  /**
+   * Always apply the limit and use only the connection address for authentication endpoints.
+   */
+  boolean authentication() default false;
 }
