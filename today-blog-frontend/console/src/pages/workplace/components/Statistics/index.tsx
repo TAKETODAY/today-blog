@@ -19,54 +19,99 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import FieldStatistics from "../FieldStatistics";
-import PageViewStatistics from "../PageViewStatistics";
-import { getCacheable } from "@/utils";
+import { Alert, Card, DatePicker, Empty, Spin } from 'antd';
+import moment from 'moment';
+import FieldStatistics from '../FieldStatistics';
+import PageViewStatistics from '../PageViewStatistics';
+import { http } from '@/utils/http';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
-type StatisticsProps = {}
+const DATE_FORMAT = 'YYYY-MM-DD';
 
-const statisticsMap = [
-  {
-    api: '/api/statistics/os',
-    label: 'workplace.operatingSystem',
-    data: {}
-  },
-  {
-    api: '/api/statistics/user',
-    label: 'workplace.user',
-    data: {}
-  },
-  {
-    api: '/api/statistics/browser',
-    label: 'workplace.browser',
-    data: {}
-  },
-]
+type DateRange = [moment.Moment, moment.Moment];
+type Counts = Record<string, number>;
+type DailyPageViews = import('../PageViewStatistics').DailyPageViews;
+type LoadState = { pv: DailyPageViews; os: Counts; browser: Counts } | 'error' | null;
 
-const Statistics: React.FC<StatisticsProps> = (props) => {
-  const t = useSiteTranslation();
-  const count = t('workplace.count');
-  const [statistics, setStatistics] = useState<typeof statisticsMap>([])
-  useEffect(() => {
-    statisticsMap.forEach((stat) => {
-      getCacheable(stat.api).then(res => {
-        // @ts-ignore
-        stat.data = res.data
-      })
-    })
-    setStatistics(statisticsMap)
-  }, [])
-
-  return <>
-    {
-      statistics.map((stat) => {
-        return <FieldStatistics key={stat.api} name={{ x: t(stat.label), y: count, series: count }} data={stat.data}/>
-      })
-    }
-
-    <PageViewStatistics/>
-  </>
+function recentRange(amount: number, unit: 'weeks' | 'months' | 'years'): DateRange {
+  const end = moment().startOf('day');
+  return [end.clone().subtract(amount, unit).add(1, 'day'), end];
 }
 
-export default Statistics;
+function StatisticsCharts({ from, to }: { from: string; to: string }) {
+  const t = useSiteTranslation();
+  const [statistics, setStatistics] = useState<LoadState>(null);
+  useEffect(() => {
+    let active = true;
+    const params = { from, to };
+    Promise.all([
+      http.get<DailyPageViews>('/api/statistics/pv', { params }),
+      http.get<Counts>('/api/statistics/os', { params }),
+      http.get<Counts>('/api/statistics/browser', { params }),
+    ]).then(([pv, os, browser]) => {
+      if (active) {
+        setStatistics({ pv: pv.data, os: os.data, browser: browser.data });
+      }
+    }).catch(() => {
+      if (active) {
+        setStatistics('error');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [from, to]);
+
+  if (statistics === null) {
+    return <Spin/>;
+  }
+  if (statistics === 'error') {
+    return <Alert showIcon type="error" message={t('workplace.statisticsLoadError')}/>;
+  }
+  if (!Object.keys(statistics.pv).length) {
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('workplace.statisticsEmpty')}/>;
+  }
+
+  const count = t('workplace.count');
+  return <>
+    <PageViewStatistics data={statistics.pv}/>
+    <FieldStatistics name={{ x: t('workplace.operatingSystem'), y: count, series: count }} data={statistics.os}/>
+    <FieldStatistics name={{ x: t('workplace.browser'), y: count, series: count }} data={statistics.browser}/>
+  </>;
+}
+
+export default function Statistics({ loading }: { loading?: boolean }) {
+  const t = useSiteTranslation();
+  const [range, setRange] = useState<DateRange>(() => recentRange(1, 'months'));
+  const [from, to] = range.map(date => date.format(DATE_FORMAT));
+
+  return <Card
+    style={{ marginBottom: 24 }}
+    title={t('workplace.analytics')}
+    bordered={false}
+    loading={loading}
+    bodyStyle={{ padding: 0 }}
+    extra={
+      <DatePicker.RangePicker
+        style={{ maxWidth: '52vw' }}
+        value={range}
+        format={DATE_FORMAT}
+        allowClear={false}
+        placeholder={[t('workplace.startDate'), t('workplace.endDate')]}
+        ranges={{
+          [t('workplace.lastWeek')]: () => recentRange(1, 'weeks'),
+          [t('workplace.lastTwoWeeks')]: () => recentRange(2, 'weeks'),
+          [t('workplace.lastMonth')]: () => recentRange(1, 'months'),
+          [t('workplace.lastYear')]: () => recentRange(1, 'years'),
+        }}
+        onChange={dates => {
+          if (dates?.[0] && dates[1]) {
+            setRange([dates[0], dates[1]]);
+          }
+        }}
+      />
+    }
+  >
+    <StatisticsCharts key={`${from}/${to}`} from={from} to={to}/>
+  </Card>;
+}

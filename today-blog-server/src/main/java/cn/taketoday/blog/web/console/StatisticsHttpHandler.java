@@ -40,6 +40,7 @@ import infra.format.annotation.DateTimeFormat;
 import infra.web.annotation.GET;
 import infra.web.annotation.PathVariable;
 import infra.web.annotation.RequestMapping;
+import infra.web.annotation.RequestParam;
 import infra.web.annotation.RestController;
 import lombok.RequiredArgsConstructor;
 
@@ -92,16 +93,17 @@ class StatisticsHttpHandler {
     public List<Comment> comments;
   }
 
-  //LocalDate from, LocalDate to
-
   @GET("/{type}")
-  public Map<String, Integer> statistics(@PathVariable StatisticsField type) {
-    return statisticsService.analyze(type);
+  public Map<String, Integer> statistics(@PathVariable StatisticsField type,
+          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate from,
+          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate to) {
+    return statisticsService.analyze(type, from, to);
   }
 
   @GET("/pv")
-  @DateTimeFormat(pattern = "yyyy-MM-dd")
-  public Map<String, PageViewStatistics> statistics(@Nullable LocalDate from, @Nullable LocalDate to) {
+  public Map<String, PageViewStatistics> statistics(
+          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate from,
+          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate to) {
     return statisticsService.analyzePageView(from, to);
   }
 

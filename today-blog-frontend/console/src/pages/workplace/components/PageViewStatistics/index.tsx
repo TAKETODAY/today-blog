@@ -18,135 +18,40 @@
  * along with this program.  If not, see [http://www.gnu.org/licenses/]
  */
 
-import React, { useEffect, useState } from 'react';
-import { getCacheable } from "@/utils";
-import ReactEcharts from "echarts-for-react";
+import React from 'react';
+import ReactEcharts from 'echarts-for-react';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
-export default () => {
+export type DailyPageViews = Record<string, { pv: number; ip: number }>;
+
+export default function PageViewStatistics({ data }: { data: DailyPageViews }) {
   const t = useSiteTranslation();
-  const date = t('workplace.date');
-  const count = t('workplace.count');
-  return <>
-    <Statistics date={date} count={count}/>
-  </>;
-};
+  const dates = Object.keys(data).sort();
+  const option = {
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: {
+        type: 'cross',
+        label: { backgroundColor: '#283b56' },
+      },
+    },
+    legend: { data: ['PV', 'IP'] },
+    toolbox: {
+      show: true,
+      feature: { dataView: { readOnly: false }, restore: {}, saveAsImage: {} },
+    },
+    dataZoom: [{}, { type: 'inside' }],
+    xAxis: {
+      type: 'category',
+      data: dates,
+      name: t('workplace.date'),
+    },
+    yAxis: { type: 'value', name: t('workplace.count') },
+    series: [
+      { name: 'PV', type: 'line', data: dates.map(date => data[date].pv) },
+      { name: 'IP', type: 'line', data: dates.map(date => data[date].ip) },
+    ],
+  };
 
-
-type StatisticsProps = {
-  date: string;
-  count: string;
-}
-
-// function applyData(map: any, data: any, dataKey: string) {
-//   Object.entries(data).forEach((entry) => {
-//     const [key, value] = entry
-//     if (map[key]) {
-//       const old = map[key]
-//       old[dataKey] = value
-//     }
-//     else {
-//       const newValue = { uv: 0, ip: 0, pv: 0 }
-//       newValue[dataKey] = value
-//       map[key] = newValue
-//     }
-//   })
-// }
-
-const Statistics: React.FC<StatisticsProps> = ({ date, count }) => {
-  const [options, setOptions] = useState({});
-
-  useEffect(() => {
-    const ip: any[] = []
-    const uv: any[] = []
-    const pv: any[] = []
-
-    getCacheable("/api/statistics/pv").then(res => {
-      // @ts-ignore
-      const { data } = res
-
-      for (const value of Object.values(data)) {
-        // @ts-ignore
-        ip.push(value.ip)      // @ts-ignore
-        uv.push(value.uv)      // @ts-ignore
-        pv.push(value.pv)
-      }
-
-      const pvData = { ip, uv, pv }
-
-      const xAxisData = Array.from(Object.keys(data))
-
-      // ip, pv, uv
-
-      const option = {
-        tooltip: {
-          trigger: 'axis',
-          axisPointer: {
-            type: 'cross',
-            label: {
-              backgroundColor: '#283b56'
-            }
-          }
-        },
-        legend: {
-          data: ['PV', 'UV', 'IP']
-        },
-        toolbox: {
-          show: true,
-          feature: {
-            dataView: { readOnly: false },
-            restore: {},
-            saveAsImage: {}
-          }
-        },
-        dataZoom: [{}, {
-          type: 'inside'
-        }],
-        xAxis: [ // x轴刻度
-          {
-            type: 'category',
-            boundaryGap: true,
-            data: xAxisData,
-            name: date
-          },
-        ],
-        yAxis: [
-          {
-            type: 'value',
-            scale: true,
-            name: count,
-            // max: 30,
-            // min: 0,
-            // boundaryGap: [0.2, 0.2]
-          },
-        ],
-        series: [
-          {
-            name: 'PV',
-            type: 'line',
-            data: pvData.pv,
-          },
-          {
-            name: 'UV',
-            type: 'line',
-            data: pvData.uv
-          },
-          {
-            name: 'IP',
-            type: 'line',
-            data: pvData.ip
-          }
-        ],
-      };
-      setOptions(option)
-      return () => {
-
-      }
-    })
-
-  }, [date, count])
-
-  return <>
-    <ReactEcharts option={options} style={{ height: 400 }}/>
-  </>
+  return <ReactEcharts option={option} style={{ height: 400 }}/>;
 }

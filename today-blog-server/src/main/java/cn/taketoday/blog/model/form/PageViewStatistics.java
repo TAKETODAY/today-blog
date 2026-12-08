@@ -9,7 +9,6 @@ import java.util.Objects;
 public class PageViewStatistics {
 
   public int ip;
-  public int uv;
   public int pv;
 
   @Override
@@ -19,14 +18,14 @@ public class PageViewStatistics {
     }
 
     if (o instanceof PageViewStatistics that) {
-      return ip == that.ip && uv == that.uv && pv == that.pv;
+      return ip == that.ip && pv == that.pv;
     }
     return false;
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(ip, uv, pv);
+    return Objects.hash(ip, pv);
   }
 
 }

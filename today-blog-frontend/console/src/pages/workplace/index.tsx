@@ -258,14 +258,7 @@ const Workplace = (props: WorkplaceProps) => {
 
         <Row gutter={24} style={{ marginTop: 24 }}>
           <Col xl={16} lg={24} md={24} sm={24} xs={24}>
-            <Card style={{ marginBottom: 24 }}
-                  title={t('workplace.analytics')}
-                  bordered={false}
-                  loading={loading}
-                  bodyStyle={{ padding: 0 }}
-            >
-              <Statistics/>
-            </Card>
+            <Statistics loading={loading}/>
           </Col>
         </Row>
       </PageHeaderWrapper>

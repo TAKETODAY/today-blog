@@ -1630,6 +1630,7 @@ paths:
       description: |
         按指定维度分析页面访问记录，返回维度值 -> 计数的映射。
         例如 `GET /api/statistics/os` 返回 `{ "Windows": 123, "macOS": 45 }`。
+        `from` 和 `to` 必须同时提供，省略两者时统计全部记录。
 
         注意 `/api/statistics/pv` 为更具体的日期区间统计接口（见下一路径），
         `{type}` 实际可取 `os`、`url`、`user`、`device`、`referer`、`browser`、`user_agent`。
@@ -1640,6 +1641,8 @@ paths:
           description: 统计维度
           schema:
             $ref: '#/components/schemas/StatisticsField'
+        - $ref: '#/components/parameters/StatisticsFrom'
+        - $ref: '#/components/parameters/StatisticsTo'
       security:
         - BloggerAuth: []
       responses:
@@ -1651,6 +1654,8 @@ paths:
                 type: object
                 additionalProperties:
                   type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1661,22 +1666,12 @@ paths:
       tags:
         - 统计
       summary: 按日期区间统计页面访问
-      description: 按天统计指定日期区间内的 IP、UV、PV，返回日期 -> 统计的映射。
+      description: |
+        按天统计独立 IP 和 PV，返回日期 -> 统计的映射。
+        `from` 和 `to` 必须同时提供，省略两者时统计全部记录。
       parameters:
-        - name: from
-          in: query
-          required: false
-          description: 起始日期，格式 `yyyy-MM-dd`
-          schema:
-            type: string
-            format: date
-        - name: to
-          in: query
-          required: false
-          description: 结束日期，格式 `yyyy-MM-dd`
-          schema:
-            type: string
-            format: date
+        - $ref: '#/components/parameters/StatisticsFrom'
+        - $ref: '#/components/parameters/StatisticsTo'
       security:
         - BloggerAuth: []
       responses:
@@ -1688,12 +1683,29 @@ paths:
                 type: object
                 additionalProperties:
                   $ref: '#/components/schemas/PageViewStatistics'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
 
 components:
+  parameters:
+    StatisticsFrom:
+      name: from
+      in: query
+      description: 起始日期（含当天），格式 `yyyy-MM-dd`
+      schema:
+        type: string
+        format: date
+    StatisticsTo:
+      name: to
+      in: query
+      description: 结束日期（含当天），格式 `yyyy-MM-dd`，不得早于起始日期
+      schema:
+        type: string
+        format: date
   securitySchemes:
     AuthenticationInfo:
       type: apiKey
@@ -2468,15 +2480,11 @@ components:
       description: 单日页面访问统计
       required:
         - ip
-        - uv
         - pv
       properties:
         ip:
           type: integer
           description: 独立 IP 数
-        uv:
-          type: integer
-          description: 独立访客数
         pv:
           type: integer
           description: 浏览量

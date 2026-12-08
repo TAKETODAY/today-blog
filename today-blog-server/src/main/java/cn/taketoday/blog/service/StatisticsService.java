@@ -19,11 +19,13 @@ package cn.taketoday.blog.service;
 
 import org.jspecify.annotations.Nullable;
 
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 import cn.taketoday.blog.model.enums.StatisticsField;
 import cn.taketoday.blog.model.form.PageViewStatistics;
@@ -42,20 +44,20 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class StatisticsService {
 
-  //  private final Cache cache = Caffeine.newBuilder()
-//          .maximumSize(3)
-//          .expireAfterWrite(10, TimeUnit.SECONDS) // 10s
-//          .build();
-
   private final JdbcOperations template;
 
-  public Map<String, Integer> analyze(StatisticsField type) {
-    String name = type.name();
-    String sql = "SELECT `" + name + "`, COUNT(`" + name + "`) " +
-            "from t_page_view where `" + name + "` is not null GROUP BY `" + name + "`";
+  public Map<String, Integer> analyze(StatisticsField type, @Nullable LocalDate from, @Nullable LocalDate to) {
+    boolean hasPeriod = hasPeriod(from, to);
+    String column = "`" + type.name() + "`";
+    String sql = "SELECT " + column + ", COUNT(*) AS total FROM t_page_view WHERE " + column + " IS NOT NULL"
+            + (hasPeriod ? " AND create_at >= ? AND create_at < ?" : "")
+            + " GROUP BY " + column + " ORDER BY total DESC, " + column;
     try {
       return template.execute(sql, (PreparedStatementCallback<Map<String, Integer>>) ps -> {
-        Map<String, Integer> ret = new HashMap<>();
+        if (hasPeriod) {
+          bindPeriod(ps, from, to);
+        }
+        Map<String, Integer> ret = new LinkedHashMap<>();
         try (final ResultSet result = ps.executeQuery()) {
           while (result.next()) {
             String key = result.getString(1);
@@ -73,21 +75,13 @@ public class StatisticsService {
 
   public Map<String, PageViewStatistics> analyzePageView(@Nullable LocalDate from, @Nullable LocalDate to) {
     boolean hasPeriod = hasPeriod(from, to);
-    String sql;
-    if (hasPeriod) {
-      sql = "SELECT DATE_FORMAT(create_at, '%Y-%m-%d') days, COUNT(DISTINCT `ip`), COUNT(user != 0), COUNT(*) " +
-              "from t_page_view where create_at between ? and ? GROUP BY `days`";
-    }
-    else {
-      sql = "SELECT DATE_FORMAT(create_at, '%Y-%m-%d') days, COUNT(DISTINCT `ip`), COUNT(user != 0), COUNT(*) " +
-              "from t_page_view GROUP BY `days`";
-    }
+    String sql = "SELECT DATE(create_at) AS day, COUNT(DISTINCT ip), COUNT(*) FROM t_page_view"
+            + (hasPeriod ? " WHERE create_at >= ? AND create_at < ?" : "") + " GROUP BY day ORDER BY day";
 
     try {
       return template.execute(sql, (PreparedStatementCallback<Map<String, PageViewStatistics>>) ps -> {
         if (hasPeriod) {
-          ps.setObject(1, from);
-          ps.setObject(2, to);
+          bindPeriod(ps, from, to);
         }
 
         LinkedHashMap<String, PageViewStatistics> statistics = new LinkedHashMap<>();
@@ -96,8 +90,7 @@ public class StatisticsService {
           while (result.next()) {
             PageViewStatistics viewStatistics = new PageViewStatistics();
             viewStatistics.ip = result.getInt(2);
-            viewStatistics.uv = result.getInt(3);
-            viewStatistics.pv = result.getInt(4);
+            viewStatistics.pv = result.getInt(3);
             String key = result.getString(1);
 
             statistics.put(key, viewStatistics);
@@ -112,19 +105,20 @@ public class StatisticsService {
     }
   }
 
-  public static boolean hasPeriod(@Nullable LocalDate from, @Nullable LocalDate to) {
-    if (from != null && to != null) {
-      //检查时间是否合法
-      if (to.isBefore(from)) {
-        throw new ProblemException(CommonProblems.DATE_RANGE_INVALID);
-      }
-      else {
-        return true;
-      }
-    }
-    else {
+  private static boolean hasPeriod(@Nullable LocalDate from, @Nullable LocalDate to) {
+    if (from == null && to == null) {
       return false;
     }
+    if (from == null || to == null || to.isBefore(from) || from.getYear() < 1000
+            || !to.isBefore(LocalDate.of(9999, 12, 31))) {
+      throw new ProblemException(CommonProblems.DATE_RANGE_INVALID);
+    }
+    return true;
+  }
+
+  private static void bindPeriod(PreparedStatement ps, @Nullable LocalDate from, @Nullable LocalDate to) throws SQLException {
+    ps.setObject(1, from);
+    ps.setObject(2, Objects.requireNonNull(to).plusDays(1));
   }
 
 }
