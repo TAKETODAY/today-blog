@@ -33,7 +33,6 @@ import AdminLink from './AdminLink';
 import ApiLink from './ApiLink';
 import Image from './Image';
 import Search from './Search';
-import DisplaySettings from './DisplaySettings';
 import { translate } from '../locales';
 import { useDisplayPreferences } from './hooks/useDisplayPreferences';
 
@@ -162,7 +161,6 @@ export default function NavHeader() {
         <Menu style={{ borderBottom: 'none', marginTop: 4 }}
               mode="horizontal" defaultSelectedKeys={['home']} items={items}/>
       </div>
-      <DisplaySettings/>
     </Header>
   </>)
 }

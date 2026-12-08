@@ -18,6 +18,7 @@
 import React, { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
+import DisplaySettings from './components/DisplaySettings';
 import Footer from './components/Footer';
 import Header from './components/Header';
 import RouteLoading from './components/RouteLoading';
@@ -105,6 +106,7 @@ export default () => {
           </Suspense>
         </Content>
         <Footer/>
+        <DisplaySettings/>
       </Layout>
     </ConfigProvider>
   );

@@ -23,9 +23,10 @@ import { RollbackOutlined } from '@ant-design/icons';
 import { formatDate, fromNow, getGravatarURL, isEmpty, scrollTo } from 'core';
 import { translate } from '../../locales';
 import { Image } from '../index';
+import { useDisplayPreferences } from '../hooks/useDisplayPreferences';
 
 
-export default class CommentList extends React.Component {
+class CommentList extends React.Component {
 
   onReply = (comment) => {
     scrollTo('#comment_area')
@@ -120,4 +121,9 @@ export default class CommentList extends React.Component {
       }
     </>)
   }
+}
+
+export default function LocalizedCommentList(props) {
+  useDisplayPreferences();
+  return <CommentList {...props}/>;
 }

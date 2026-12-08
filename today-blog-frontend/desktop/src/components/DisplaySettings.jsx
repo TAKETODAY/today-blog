@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ClockCircleOutlined, TranslationOutlined } from '@ant-design/icons';
 import { Dropdown, Modal, Select } from 'antd';
+import 'antd/es/dropdown/style';
+import 'antd/es/modal/style';
 import 'antd/es/select/style';
 import { localeOptions } from '../../../common/site-settings';
 import { getCurrentTimeZone, getVisitorLocale, getVisitorTimeZone, setVisitorPreference } from '../../../common/visitor-preferences';
@@ -70,7 +72,7 @@ export default function DisplaySettings() {
         menu={menu}
         open={menuOpen}
         onOpenChange={setMenuOpen}
-        placement="bottomRight"
+        placement="topLeft"
         trigger={['click']}
       >
         <button

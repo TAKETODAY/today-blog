@@ -17,6 +17,7 @@
 
 import { isEmpty, isNotEmpty, isZero } from "./object";
 import moment from 'moment';
+import 'moment/locale/zh-cn';
 import sha256 from 'js-sha256';
 import { getCurrentLocale } from './visitor-preferences';
 

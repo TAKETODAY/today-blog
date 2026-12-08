@@ -1,4 +1,3 @@
-import 'moment/locale/zh-cn';
 import 'nprogress/nprogress.css';
 import React from 'react';
 import { createRoot } from 'react-dom/client';

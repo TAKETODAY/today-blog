@@ -1,15 +1,17 @@
 .display-settings-trigger {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  z-index: 20;
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  align-self: center;
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  border: none;
+  border: 1px solid #d9e0e7;
   border-radius: 6px;
-  background: transparent;
+  background: #fff;
   color: #4b5563;
   font: inherit;
   font-size: 14px;
