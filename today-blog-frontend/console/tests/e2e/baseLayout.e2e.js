@@ -2,11 +2,13 @@ const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:8000';
 let authenticated;
 let pageErrors;
 let unexpectedApi;
+let dashboardArticles;
 
 beforeEach(async () => {
   authenticated = true;
   pageErrors = [];
   unexpectedApi = [];
+  dashboardArticles = [];
   await page.setViewport({ width: 1440, height: 1000 });
   await page.setRequestInterception(true);
   page.removeAllListeners('request');
@@ -18,8 +20,17 @@ beforeEach(async () => {
       let data;
       if (url.pathname === '/api/options') data = { 'site.copyright': 'E2E Copyright' };
       else if (url.pathname === '/api/auth/passkeys/status') data = { enabled: false };
+      else if (url.pathname === '/api/auth/passkeys/settings' && request.method() === 'GET') {
+        data = { enabled: false, rpId: '', origins: '' };
+      }
       else if (url.pathname === '/api/auth') data = authenticated
         ? { id: 1, name: 'E2E Blogger' } : null;
+      else if (url.pathname === '/api/statistics/dashboard') {
+        data = { articles: dashboardArticles, articleCount: dashboardArticles.length, logs: [], comments: [] };
+      }
+      else if (['/api/statistics/pv', '/api/statistics/os', '/api/statistics/browser'].includes(url.pathname)) {
+        data = {};
+      }
       else {
         unexpectedApi.push(`${request.method()} ${url.pathname}`);
         return request.respond({ status: 500, contentType: 'application/json', body: '{}' });
@@ -44,6 +55,39 @@ async function open(route) {
   await page.goto('about:blank');
   await page.goto(`${BASE_URL}/#${route}`);
 }
+
+test.each([1440, 390])('latest article cards contain long text and keep their footers aligned at %ipx', async width => {
+  const longText = 'LongUnbrokenArticleText'.repeat(20);
+  dashboardArticles = [longText, '简短摘要', null].map((summary, index) => ({
+    id: index + 1,
+    uri: `layout-check-${index}`,
+    title: index === 0 ? longText : `文章 ${index + 1}`,
+    summary,
+    updateAt: '2026-11-20T12:00:00Z',
+  }));
+  await page.setViewport({ width, height: 1000 });
+  await open('/workplace');
+  await page.waitForFunction(() => document.querySelectorAll('.ant-card-grid').length === 3);
+
+  const cards = await page.$$eval('.ant-card-grid', tiles => tiles.map(tile => {
+    const [title, view] = tile.querySelectorAll('a');
+    const bounds = tile.getBoundingClientRect();
+    const titleBounds = title.getBoundingClientRect();
+    const footer = view.parentElement.getBoundingClientRect();
+    return {
+      titleFits: titleBounds.right <= bounds.right,
+      hasNoHorizontalOverflow: tile.scrollWidth <= tile.clientWidth,
+      footerOffset: footer.top - bounds.top,
+      footerBelowTitle: footer.top >= titleBounds.bottom,
+    };
+  }));
+  for (const card of cards) {
+    expect(card.titleFits).toBe(true);
+    expect(card.hasNoHorizontalOverflow).toBe(true);
+    expect(card.footerBelowTitle).toBe(true);
+    expect(card.footerOffset).toBeCloseTo(cards[0].footerOffset, 0);
+  }
+});
 
 test('login stays outside the admin layout', async () => {
   await open('/user/login');

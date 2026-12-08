@@ -205,23 +205,17 @@ const Workplace = (props: WorkplaceProps) => {
             >
               {statistics?.articles?.map((article) => (
                   <Card.Grid className={styles.projectGrid} key={article.id}>
-                    <Card bodyStyle={{ padding: 0 }} bordered={false} key={article.id}>
-                      <Card.Meta
-                          title={
-                            <div className={styles.cardTitle}>
-                              <Avatar size="small" src={article.cover}/>
-                              <ArticleLink target='_blank' article={article}/>
-                            </div>
-                          }
-                          description={article.summary}
-                      />
-                      <div className={styles.projectItemContent}>
-                        <ArticleLink target='_blank' article={article}>{t('workplace.view')}</ArticleLink>
-                        <span className={styles.datetime} title={format(article.updateAt)}>
-                            {fromNow(article.updateAt)}
-                          </span>
-                      </div>
-                    </Card>
+                    <div className={styles.cardTitle}>
+                      <Avatar size="small" src={article.cover}/>
+                      <ArticleLink target='_blank' article={article} title={article.title}/>
+                    </div>
+                    <div className={styles.articleSummary}>{article.summary}</div>
+                    <div className={styles.projectItemContent}>
+                      <ArticleLink target='_blank' article={article}>{t('workplace.view')}</ArticleLink>
+                      <span className={styles.datetime} title={format(article.updateAt)}>
+                        {fromNow(article.updateAt)}
+                      </span>
+                    </div>
                   </Card.Grid>
               ))}
             </Card>
