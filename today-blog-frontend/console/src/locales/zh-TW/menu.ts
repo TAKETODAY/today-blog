@@ -12,7 +12,7 @@ export default {
   'menu.system': '系統管理',
   'menu.system.mails': '郵件記錄',
   'menu.system.logging': '日誌管理',
-  'menu.system.options': '變數管理',
+  'menu.system.options': '系統配置管理',
   'menu.system.api-keys': 'API 金鑰管理',
   'menu.system.account': '帳號管理',
   'menu.system.account.settings': '帳號設定',

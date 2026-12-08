@@ -11,7 +11,7 @@ export default {
   'menu.system': 'System',
   'menu.system.mails': 'Mail Records',
   'menu.system.logging': 'Logs',
-  'menu.system.options': 'Site Options',
+  'menu.system.options': 'System settings',
   'menu.system.frontend-cache': 'Cache Settings',
   'menu.system.api-keys': 'API Keys',
   'menu.system.account': 'Account',

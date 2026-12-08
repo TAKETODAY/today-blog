@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-layout';
-import { Alert, Button, Card, Col, Input, Menu, Row, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Input, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import { Link } from '@umijs/max';
 import { query, queryGroups } from "./service";
@@ -79,15 +79,13 @@ const ConfigManagement: React.FC = () => {
     ? t(`options.groupDescription.${group === ALL ? 'all' : group === UNGROUPED ? 'other' : group}`)
     : `${group}.*`;
 
-  const menuItems = [{ group: ALL, count: groups.reduce((total, item) => total + item.count, 0) }, ...groups]
+  const tabList = [{ group: ALL, count: groups.reduce((total, item) => total + item.count, 0) }, ...groups]
     .map(item => ({
       key: `group:${item.group}`,
-      label: <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-        <Typography.Text ellipsis={{ tooltip: groupTitle(item.group) }} style={{ minWidth: 0, color: 'inherit' }}>
-          {groupTitle(item.group)}
-        </Typography.Text>
+      tab: <Space size={6}>
+        {groupTitle(item.group)}
         {!groupsLoading && !groupsFailed && <Typography.Text type="secondary">{item.count}</Typography.Text>}
-      </div>,
+      </Space>,
     }));
 
   const reload = useCallback(async () => {
@@ -167,43 +165,35 @@ const ConfigManagement: React.FC = () => {
   ];
 
   return (
-      <PageContainer header={{ title: t('options.systemSettings') }}>
-        <Row gutter={[16, 16]} align="top">
-          <Col xs={24} md={7} lg={6} xl={5}>
-            <Card title={t('options.categories')} bodyStyle={{ padding: '8px 0' }}>
-              {groupsFailed && <Alert type="error" showIcon message={t('options.groupsLoadFailed')}
-                                      action={<Button size="small" onClick={loadGroups}>{t('options.retry')}</Button>}/>}
-              <Spin spinning={groupsLoading}>
-                <Menu mode="inline" style={{ borderRight: 0 }} items={menuItems}
-                      selectedKeys={[`group:${group}`]}
-                      onClick={({ key }) => setGroup(key.slice('group:'.length))}/>
-              </Spin>
-            </Card>
-          </Col>
-          <Col xs={24} md={17} lg={18} xl={19} style={{ minWidth: 0 }}>
-            <ProTable<OptionItem>
-                key={JSON.stringify([group, name])}
-                rowKey="name"
-                headerTitle={<div>
-                  <Typography.Title level={5} style={{ marginBottom: 4 }}>{groupTitle(group)}</Typography.Title>
-                  <Typography.Text type="secondary" style={{ fontSize: 13 }}>{groupDescription}</Typography.Text>
-                </div>}
-                actionRef={actionRef}
-                request={query}
-                params={{ group: group || undefined, name: name || undefined }}
-                search={false}
-                toolBarRender={() => [<Input.Search key="search" allowClear defaultValue={name}
-                    placeholder={t('options.search')} onSearch={value => setName(value.trim())}
-                    onChange={event => {
-                      if (!event.target.value) {
-                        setName('');
-                      }
-                    }} style={{ width: 220, maxWidth: '100%' }}/>]}
-                columns={columns}
-                scroll={{ x: 1090 }}
-            />
-          </Col>
-        </Row>
+      <PageContainer header={{ title: t('options.systemSettings') }}
+                     tabList={tabList}
+                     tabActiveKey={`group:${group}`}
+                     onTabChange={key => setGroup(key.slice('group:'.length))}
+                     tabBarExtraContent={groupsLoading ? <Spin size="small"/> : undefined}>
+        {groupsFailed && <Alert type="error" showIcon message={t('options.groupsLoadFailed')}
+                                style={{ marginBottom: 16 }}
+                                action={<Button size="small" onClick={loadGroups}>{t('options.retry')}</Button>}/>}
+        <ProTable<OptionItem>
+            key={JSON.stringify([group, name])}
+            rowKey="name"
+            headerTitle={<div>
+              <Typography.Title level={5} style={{ marginBottom: 4 }}>{groupTitle(group)}</Typography.Title>
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>{groupDescription}</Typography.Text>
+            </div>}
+            actionRef={actionRef}
+            request={query}
+            params={{ group: group || undefined, name: name || undefined }}
+            search={false}
+            toolBarRender={() => [<Input.Search key="search" allowClear defaultValue={name}
+                placeholder={t('options.search')} onSearch={value => setName(value.trim())}
+                onChange={event => {
+                  if (!event.target.value) {
+                    setName('');
+                  }
+                }} style={{ width: 220, maxWidth: '100%' }}/>]}
+            columns={columns}
+            scroll={{ x: 1090 }}
+        />
 
         <OptionEditModal option={currentOption} visible={editModalVisible} onSuccess={({ name, value }) => {
           if (name === SITE_LOCALE || name === SITE_TIME_ZONE) {
