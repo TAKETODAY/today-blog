@@ -19,7 +19,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Alert, Card, DatePicker, Empty, Spin } from 'antd';
+import { Alert, Button, Card, DatePicker, Empty, Spin } from 'antd';
 import moment from 'moment';
 import FieldStatistics from '../FieldStatistics';
 import PageViewStatistics from '../PageViewStatistics';
@@ -31,19 +31,21 @@ const DATE_FORMAT = 'YYYY-MM-DD';
 type DateRange = [moment.Moment, moment.Moment];
 type Counts = Record<string, number>;
 type DailyPageViews = import('../PageViewStatistics').DailyPageViews;
-type LoadState = { pv: DailyPageViews; os: Counts; browser: Counts } | 'error' | null;
+type StatisticsData = { pv: DailyPageViews; os: Counts; browser: Counts };
 
 function recentRange(amount: number, unit: 'weeks' | 'months' | 'years'): DateRange {
   const end = moment().startOf('day');
   return [end.clone().subtract(amount, unit).add(1, 'day'), end];
 }
 
-function StatisticsCharts({ from, to }: { from: string; to: string }) {
+function StatisticsCharts({ from, to }: { from?: string; to?: string }) {
   const t = useSiteTranslation();
-  const [statistics, setStatistics] = useState<LoadState>(null);
+  const [statistics, setStatistics] = useState<StatisticsData | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    const params = { from, to };
+    setFailed(false);
+    const params = from && to ? { from, to } : undefined;
     Promise.all([
       http.get<DailyPageViews>('/api/statistics/pv', { params }),
       http.get<Counts>('/api/statistics/os', { params }),
@@ -54,7 +56,7 @@ function StatisticsCharts({ from, to }: { from: string; to: string }) {
       }
     }).catch(() => {
       if (active) {
-        setStatistics('error');
+        setFailed(true);
       }
     });
     return () => {
@@ -62,28 +64,25 @@ function StatisticsCharts({ from, to }: { from: string; to: string }) {
     };
   }, [from, to]);
 
-  if (statistics === null) {
-    return <Spin/>;
-  }
-  if (statistics === 'error') {
-    return <Alert showIcon type="error" message={t('workplace.statisticsLoadError')}/>;
-  }
-  if (!Object.keys(statistics.pv).length) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('workplace.statisticsEmpty')}/>;
-  }
-
+  const error = failed && <Alert showIcon type="error" message={t('workplace.statisticsLoadError')}
+                                 description={statistics && t('workplace.statisticsShowingPrevious')}/>;
   const count = t('workplace.count');
   return <>
-    <PageViewStatistics data={statistics.pv}/>
-    <FieldStatistics name={{ x: t('workplace.operatingSystem'), y: count, series: count }} data={statistics.os}/>
-    <FieldStatistics name={{ x: t('workplace.browser'), y: count, series: count }} data={statistics.browser}/>
+    {error}
+    {!statistics && !failed && <Spin/>}
+    {statistics && (Object.keys(statistics.pv).length ? <>
+      <PageViewStatistics data={statistics.pv}/>
+      <FieldStatistics name={{ x: t('workplace.operatingSystem'), y: count, series: count }} data={statistics.os}/>
+      <FieldStatistics name={{ x: t('workplace.browser'), y: count, series: count }} data={statistics.browser}/>
+    </> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('workplace.statisticsEmpty')}/>)}
   </>;
 }
 
 export default function Statistics({ loading }: { loading?: boolean }) {
   const t = useSiteTranslation();
-  const [range, setRange] = useState<DateRange>(() => recentRange(1, 'months'));
-  const [from, to] = range.map(date => date.format(DATE_FORMAT));
+  const [range, setRange] = useState<DateRange | null>(() => recentRange(1, 'months'));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [from, to] = range?.map(date => date.format(DATE_FORMAT)) ?? [];
 
   return <Card
     style={{ marginBottom: 24 }}
@@ -95,15 +94,27 @@ export default function Statistics({ loading }: { loading?: boolean }) {
       <DatePicker.RangePicker
         style={{ maxWidth: '52vw' }}
         value={range}
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
         format={DATE_FORMAT}
         allowClear={false}
-        placeholder={[t('workplace.startDate'), t('workplace.endDate')]}
+        placeholder={range ? [t('workplace.startDate'), t('workplace.endDate')] : [t('workplace.allDates'), '']}
         ranges={{
           [t('workplace.lastWeek')]: () => recentRange(1, 'weeks'),
           [t('workplace.lastTwoWeeks')]: () => recentRange(2, 'weeks'),
           [t('workplace.lastMonth')]: () => recentRange(1, 'months'),
+          [t('workplace.lastTwoMonths')]: () => recentRange(2, 'months'),
           [t('workplace.lastYear')]: () => recentRange(1, 'years'),
+          [t('workplace.lastTwoYears')]: () => recentRange(2, 'years'),
         }}
+        renderExtraFooter={() => (
+          <Button type="link" size="small" onClick={() => {
+            setRange(null);
+            setPickerOpen(false);
+          }}>
+            {t('workplace.allDates')}
+          </Button>
+        )}
         onChange={dates => {
           if (dates?.[0] && dates[1]) {
             setRange([dates[0], dates[1]]);
@@ -112,6 +123,6 @@ export default function Statistics({ loading }: { loading?: boolean }) {
       />
     }
   >
-    <StatisticsCharts key={`${from}/${to}`} from={from} to={to}/>
+    <StatisticsCharts from={from} to={to}/>
   </Card>;
 }
