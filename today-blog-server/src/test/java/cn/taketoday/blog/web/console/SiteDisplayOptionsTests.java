@@ -17,6 +17,8 @@
 
 package cn.taketoday.blog.web.console;
 
+import java.util.List;
+
 import cn.taketoday.blog.config.BlogLocaleResolver;
 import cn.taketoday.blog.model.Option;
 import cn.taketoday.blog.web.WebAPITest;
@@ -43,6 +45,24 @@ class SiteDisplayOptionsTests {
 
   @Autowired
   EntityManager entityManager;
+
+  @Test
+  void groupsOptionsBeforePaginationAndCombinesNameSearch() {
+    int siteCount = (int) entityManager.find(Option.class).stream()
+            .filter(option -> option.getName().startsWith("site.")).count();
+    assertThat(siteCount).isGreaterThan(1);
+    mvc.get().uri("/api/console/options/groups").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$[?(@.group == 'site')].count").isEqualTo(List.of(siteCount));
+
+    mvc.get().uri("/api/console/options?group=site&size=1&page=1").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$.total").isEqualTo(siteCount);
+    mvc.get().uri("/api/console/options?group=site&name=timezone").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$.data[0].name").isEqualTo(SITE_TIME_ZONE);
+    mvc.get().uri("/api/console/options?group=comment&name=timezone").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$.total").isEqualTo(0);
+    mvc.get().uri("/api/console/options?group=missing").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$.total").isEqualTo(0);
+  }
 
   @Test
   void savesAndPublishesSiteDefaultsWithoutOverwritingThemOnInvalidInput() {

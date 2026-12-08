@@ -1,5 +1,10 @@
 export type OptionValueType = 'bool' | 'string' | 'number';
 
+export interface OptionGroup {
+  group: string;
+  count: number;
+}
+
 // 配置项数据结构
 export interface OptionItem {
   name: string;

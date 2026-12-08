@@ -21,6 +21,10 @@ export async function queryOptions() {
   return http.get('/api/console/options')
 }
 
+export async function queryGroups() {
+  return http.get('/api/console/options/groups').then(extractData)
+}
+
 export async function query(params, sort) {
   const { pageSize, current, ...rest } = params
   params = { ...rest, sort, size: pageSize, page: current }

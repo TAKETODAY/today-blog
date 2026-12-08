@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.ConfigBinding;
@@ -44,7 +45,9 @@ import infra.core.env.EnumerablePropertySource;
 import infra.lang.Unmodifiable;
 import infra.persistence.EntityManager;
 import infra.persistence.annotation.EntityRef;
+import infra.persistence.annotation.In;
 import infra.persistence.annotation.Like;
+import infra.persistence.annotation.OrderByClause;
 import infra.stereotype.Service;
 import infra.transaction.annotation.Transactional;
 import infra.util.CollectionUtils;
@@ -187,15 +190,50 @@ public class OptionService {
    * @return 包含选项列表的分页对象
    */
   public Pagination<Option> queryOptions(@Nullable String name, Pageable pageable) {
-    return Pagination.from(entityManager.page(Option.class, new OptionName(name), pageable));
+    return queryOptions(name, null, pageable);
+  }
+
+  /**
+   * 按命名空间和名称分页查询配置。空分组表示全部配置，点号表示无命名空间的配置。
+   */
+  public Pagination<Option> queryOptions(@Nullable String name, @Nullable String group, Pageable pageable) {
+    List<String> names = null;
+    if (group != null && !group.isEmpty()) {
+      // 按完整配置名匹配，避免前缀中的通配字符影响分组结果。
+      names = listOptions().stream().map(Option::getName)
+              .filter(key -> group.equals(optionGroup(key))).toList();
+      if (names.isEmpty()) {
+        return new Pagination<>(0, 0, pageable.pageSize(), pageable.pageNumber(), List.of());
+      }
+    }
+    return Pagination.from(entityManager.page(Option.class, new OptionName(name, names), pageable));
+  }
+
+  public List<OptionGroup> optionGroups() {
+    var counts = new TreeMap<String, Integer>();
+    for (Option option : listOptions()) {
+      counts.merge(optionGroup(option.getName()), 1, Integer::sum);
+    }
+    return counts.entrySet().stream().map(entry ->
+            new OptionGroup(entry.getKey(), entry.getValue())).toList();
+  }
+
+  private static String optionGroup(String name) {
+    int separator = name.indexOf('.');
+    // 点号表示没有命名空间的历史配置。
+    return separator > 0 ? name.substring(0, separator) : ".";
+  }
+
+  public record OptionGroup(String group, int count) {
   }
 
   /**
    * 用于构建选项名称查询条件的内部类。
    * 该类通过 {@link EntityRef} 注解关联到 {@link Option} 实体，
-   * 并使用 {@link Like} 注解实现名称字段的模糊匹配。
+   * 并使用 {@link Like} 注解实现名称字段的模糊匹配，使用 {@link In} 限定分组内的配置项。
    */
   @EntityRef(Option.class)
+  @OrderByClause("name ASC")
   static class OptionName {
 
     /**
@@ -204,8 +242,12 @@ public class OptionService {
     @Like
     public final @Nullable String name;
 
-    public OptionName(@Nullable String name) {
+    @In("name")
+    public final @Nullable List<String> names;
+
+    public OptionName(@Nullable String name, @Nullable List<String> names) {
       this.name = name;
+      this.names = names;
     }
 
   }

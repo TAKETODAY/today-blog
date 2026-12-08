@@ -19,6 +19,8 @@ package cn.taketoday.blog.web.console;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.model.Option;
 import cn.taketoday.blog.passkey.PasskeySettings;
@@ -59,8 +61,13 @@ class OptionConsoleHttpHandler {
    * @return 系统选项列表
    */
   @GET
-  public Pagination<Option> listOptions(@Nullable String name, Pageable pageable) {
-    return optionsService.queryOptions(name, pageable);
+  public Pagination<Option> listOptions(@Nullable String name, @Nullable String group, Pageable pageable) {
+    return optionsService.queryOptions(name, group, pageable);
+  }
+
+  @GET("/groups")
+  public List<OptionService.OptionGroup> groups() {
+    return optionsService.optionGroups();
   }
 
   @PUT
