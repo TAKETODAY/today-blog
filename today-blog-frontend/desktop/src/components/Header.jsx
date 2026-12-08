@@ -71,7 +71,7 @@ export default function NavHeader() {
   }
 
   function renderAdmin() {
-    return userSession.blogger ? [
+    return [
       {
         key: 'write',
         style: { width: '200px' },
@@ -81,7 +81,7 @@ export default function NavHeader() {
         key: 'admin',
         label: <AdminLink to="/" target="_blank">{translate('navigation.admin')}</AdminLink>,
       },
-    ] : []
+    ]
   }
 
   function renderUserMenu() {

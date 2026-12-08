@@ -95,7 +95,7 @@ const Login: React.FC = () => {
     try {
       const { remember, ...credentials } = values;
       const { data: user } = await login(credentials);
-      if (user?.blogger) {
+      if (user?.id != null) {
         if (remember) {
           saveStorage('lastLogin', values.email);
         }

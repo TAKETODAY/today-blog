@@ -106,7 +106,9 @@ class PasskeyHttpHandlerTests {
             .content("""
                     {"email":"passkey@example.test","password":"backup password"}
                     """).exchange();
-    assertThat(login).hasStatusOk().bodyJson().extractingPath("$.blogger").isEqualTo(true);
+    assertThat(login).hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(bloggerId);
+    assertThat(new String(login.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8))
+            .doesNotContain("\"blogger\"", "\"bloggerAccount\"");
     String token = login.getResponse().getHeader(HEADER_AUTHENTICATION_INFO);
     assertThat(token).isNotBlank().isNotEqualTo("password-old");
     var session = sessions.retrieveSession(token);
@@ -114,7 +116,7 @@ class PasskeyHttpHandlerTests {
     assertThat(session.getAttribute("userInfo")).isNull();
 
     mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
-            .assertThat().hasStatusOk().bodyJson().extractingPath("$.bloggerAccount").isEqualTo(true);
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(bloggerId);
     mvc.put().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Updated blogger\"}")
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.name").isEqualTo("Updated blogger");

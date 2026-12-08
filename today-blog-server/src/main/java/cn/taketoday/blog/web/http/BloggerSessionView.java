@@ -27,11 +27,11 @@ import cn.taketoday.blog.model.Blogger;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/08
  */
-public record BloggerSessionView(int id, boolean blogger, boolean bloggerAccount, @Nullable String name,
+public record BloggerSessionView(int id, @Nullable String name,
         @Nullable String email, @Nullable String avatar, @Nullable String introduce) {
 
   public static BloggerSessionView from(Blogger account) {
-    return new BloggerSessionView(account.getId(), true, true,
+    return new BloggerSessionView(account.getId(),
             account.getName(), account.getEmail(), account.getImage(), account.getIntroduce());
   }
 }

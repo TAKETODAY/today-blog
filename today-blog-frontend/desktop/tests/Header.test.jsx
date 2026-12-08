@@ -86,15 +86,15 @@ test('opens the independent time zone selector from the language menu', async ()
   expect(localStorage.getItem('today-blog.timezone')).toBeNull();
 });
 
-test.each([true, false])('preserves user menu permissions and logout for blogger=%s', async blogger => {
+test('shows the blogger menu and logout for an authenticated session', async () => {
   const confirm = vi.spyOn(Modal, 'confirm').mockImplementation(() => ({}));
   const findDOMNode = vi.spyOn(ReactDOM, 'findDOMNode');
   try {
-    renderHeader({ blogger, avatar: '/avatar.png' });
+    renderHeader({ id: 42, avatar: '/avatar.png' });
     fireEvent.click(screen.getByAltText('pic'));
     await waitFor(() => expect(screen.getByText('安全退出')).toBeInTheDocument());
-    expect(screen.queryByText('写文章') !== null).toBe(blogger);
-    expect(screen.queryByText('后台管理') !== null).toBe(blogger);
+    expect(screen.getByText('写文章')).toBeInTheDocument();
+    expect(screen.getByText('后台管理')).toBeInTheDocument();
     fireEvent.click(screen.getByText('安全退出'));
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: '安全退出' }));
     expect(findDOMNode).not.toHaveBeenCalled();

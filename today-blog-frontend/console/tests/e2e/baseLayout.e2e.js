@@ -1,12 +1,10 @@
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:8000';
 let authenticated;
-let blogger;
 let pageErrors;
 let unexpectedApi;
 
 beforeEach(async () => {
   authenticated = true;
-  blogger = true;
   pageErrors = [];
   unexpectedApi = [];
   await page.setViewport({ width: 1440, height: 1000 });
@@ -21,7 +19,7 @@ beforeEach(async () => {
       if (url.pathname === '/api/options') data = { 'site.copyright': 'E2E Copyright' };
       else if (url.pathname === '/api/auth/passkeys/status') data = { enabled: false };
       else if (url.pathname === '/api/auth') data = authenticated
-        ? { id: 1, name: 'E2E Blogger', blogger } : null;
+        ? { id: 1, name: 'E2E Blogger' } : null;
       else {
         unexpectedApi.push(`${request.method()} ${url.pathname}`);
         return request.respond({ status: 500, contentType: 'application/json', body: '{}' });
@@ -56,13 +54,6 @@ test('login stays outside the admin layout', async () => {
 
 test('anonymous users cannot open the article editor', async () => {
   authenticated = false;
-  await open('/articles/write');
-  await page.waitForSelector('.ant-result-403');
-  expect(await page.$('.CodeMirror')).toBeNull();
-});
-
-test('signed-in non-bloggers cannot open the article editor', async () => {
-  blogger = false;
   await open('/articles/write');
   await page.waitForSelector('.ant-result-403');
   expect(await page.$('.CodeMirror')).toBeNull();

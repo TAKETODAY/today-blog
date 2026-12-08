@@ -1969,10 +1969,6 @@ components:
         introduce:
           type: string
           nullable: true
-        blogger:
-          type: boolean
-        bloggerAccount:
-          type: boolean
 
     BloggerCredentials:
       type: object

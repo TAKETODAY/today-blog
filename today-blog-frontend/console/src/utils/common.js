@@ -131,10 +131,6 @@ export function setTitle(title, subTitle = true) {
   window.document.title = titleToUse
 }
 
-export function isAdmin(user) {
-  return user.blogger
-}
-
 export function computeSummary(str) {
   if (isNotEmpty(str)) {
     str = str.replace(/<\/?[^>]+>/g, ''); // 去除HTML tag
