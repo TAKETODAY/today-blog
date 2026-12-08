@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Method;
 
-import cn.taketoday.blog.model.User;
+import cn.taketoday.blog.model.Blogger;
 
 /**
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
@@ -84,17 +84,14 @@ public class LoggingRootObject {
   }
 
   public @Nullable String getEmail() {
-    if (operation.loginUser != null) {
-      return operation.loginUser.getEmail();
+    if (operation.blogger != null) {
+      return operation.blogger.getEmail();
     }
     return null;
   }
 
-  public @Nullable User getUser() {
-    if (operation.loginUser != null) {
-      return operation.loginUser;
-    }
-    return null;
+  public @Nullable Blogger getBlogger() {
+    return operation.blogger;
   }
 
 }

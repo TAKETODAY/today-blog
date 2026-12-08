@@ -40,9 +40,6 @@ public class ApiKey {
   @GeneratedId
   private Long id;
 
-  @Column("user_id")
-  private @Nullable Long userId;
-
   @Column("blogger_id")
   private @Nullable Integer bloggerId;
 

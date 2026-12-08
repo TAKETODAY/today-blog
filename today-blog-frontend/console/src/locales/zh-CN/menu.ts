@@ -5,8 +5,6 @@ export default {
   'menu.blog.categories':'文章分类',
   'menu.blog.search':'文章索引',
   'menu.blog.comments':'文章评论',
-  'menu.user':'用户管理',
-  'menu.user.list':'用户列表',
   'menu.article':'文章',
   'menu.attachment':'附件管理',
   'menu.attachment.list':'附件列表',

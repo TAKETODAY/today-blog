@@ -24,7 +24,6 @@ import java.util.Optional;
 import cn.taketoday.blog.UnauthorizedException;
 import cn.taketoday.blog.model.ApiKey;
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.service.ApiKeyService;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.web.LoginInfo;
@@ -35,11 +34,7 @@ import infra.web.HttpExchangeHolder;
 import infra.web.ServerHttpExchange;
 
 /**
- * 关于 获取用户会话 的处理器
- * <p>
- * 可以获取当前登录用户，和登录的博主
- * </p>
- * 该类一般在控制层使用
+ * 从浏览器会话或 API Key 解析博主身份。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2022/8/12 21:47
@@ -72,28 +67,15 @@ public class UserSessionResolver {
     if (usesApiKey(exchange)) {
       String value = ApiKeyService.extractValue(exchange.getHeader("Authorization"), exchange.getHeader("X-API-Key"));
       ApiKey key = apiKeyService.findActive(value);
-      if (key == null) {
+      if (key == null || key.getBloggerId() == null) {
         throw new UnauthorizedException("auth.invalid_api_key");
       }
-      if (key.getBloggerId() != null) {
-        Blogger blogger = bloggers.activeAccount(key.getBloggerId());
-        if (blogger == null) {
-          throw new UnauthorizedException("auth.invalid_api_key");
-        }
-        apiKeyService.recordUse(key);
-        info.setBlogger(blogger);
+      Blogger blogger = bloggers.activeAccount(key.getBloggerId());
+      if (blogger == null) {
+        throw new UnauthorizedException("auth.invalid_api_key");
       }
-      else {
-        User user = apiKeyService.authenticateUser(key);
-        if (user == null) {
-          throw new UnauthorizedException("auth.invalid_api_key");
-        }
-        info.setLoginUser(user);
-        Blogger blogger = bloggers.activeAccount();
-        if (blogger != null && user.getEmail() != null && user.getEmail().equals(blogger.getEmail())) {
-          info.setBlogger(blogger);
-        }
-      }
+      apiKeyService.recordUse(key);
+      info.setBlogger(blogger);
     }
     else {
       Session session = sessionManagerOperations.getSession(exchange, false);
@@ -110,9 +92,9 @@ public class UserSessionResolver {
           Blogger blogger = legacy == null || legacy.getId() == null ? legacy : bloggers.activeAccount(legacy.getId());
           if (blogger != null) {
             info.setBlogger(blogger);
-            info.setLoginUser(User.find(session));
           }
-          else if (legacy != null || User.find(session) != null) {
+          else if (legacy != null || session.getAttribute("userInfo") != null) {
+            // Discard sessions that still hold only the removed User identity.
             session.invalidate();
           }
         }
@@ -130,22 +112,6 @@ public class UserSessionResolver {
   }
 
   /**
-   * 获取当前登录的用户
-   */
-  @Nullable
-  public User getLoginUser() {
-    return getLoginUser(HttpExchangeHolder.required());
-  }
-
-  /**
-   * 获取当前登录的用户
-   */
-  @Nullable
-  public User getLoginUser(ServerHttpExchange exchange) {
-    return resolve(exchange).getLoginUser();
-  }
-
-  /**
    * 获取当前登录的博主
    */
   @Nullable
@@ -159,20 +125,6 @@ public class UserSessionResolver {
   @Nullable
   public Blogger getLoggedInBlogger(ServerHttpExchange request) {
     return resolve(request).getBlogger();
-  }
-
-  /**
-   * 获取当前登录的用户
-   */
-  public Optional<User> loginUser() {
-    return Optional.ofNullable(getLoginUser());
-  }
-
-  /**
-   * 获取当前登录的用户
-   */
-  public Optional<User> loginUser(ServerHttpExchange request) {
-    return Optional.ofNullable(getLoginUser(request));
   }
 
   /**

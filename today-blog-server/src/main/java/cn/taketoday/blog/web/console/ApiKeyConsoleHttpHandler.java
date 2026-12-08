@@ -17,13 +17,10 @@
 
 package cn.taketoday.blog.web.console;
 
-import org.jspecify.annotations.Nullable;
-
 import java.util.List;
 
 import cn.taketoday.blog.model.ApiKey;
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.service.ApiKeyService;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.http.HttpStatus;
@@ -51,38 +48,27 @@ class ApiKeyConsoleHttpHandler {
   private final ApiKeyService apiKeyService;
 
   @GET
-  public List<ApiKey> list(@Nullable User user, Blogger blogger) {
-    return user == null ? apiKeyService.findByBloggerId(blogger.getId()) : apiKeyService.findByUserId(user.getId());
+  public List<ApiKey> list(Blogger blogger) {
+    return apiKeyService.findByBloggerId(blogger.getId());
   }
 
   @POST
   @ResponseStatus(HttpStatus.CREATED)
-  public CreatedApiKey create(@Valid @RequestBody CreateApiKeyRequest request, @Nullable User user, Blogger blogger) {
-    ApiKeyService.CreatedApiKey created = user == null ? apiKeyService.createForBlogger(request.name, blogger.getId())
-            : apiKeyService.create(request.name, user);
+  public CreatedApiKey create(@Valid @RequestBody CreateApiKeyRequest request, Blogger blogger) {
+    ApiKeyService.CreatedApiKey created = apiKeyService.createForBlogger(request.name, blogger.getId());
     return new CreatedApiKey(created.apiKey(), created.value());
   }
 
   @DELETE("/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void delete(@PathVariable long id, @Nullable User user, Blogger blogger) {
-    if (user == null) {
-      apiKeyService.removeForBlogger(id, blogger.getId(), true);
-    }
-    else {
-      apiKeyService.deleteById(id, user.getId());
-    }
+  public void delete(@PathVariable long id, Blogger blogger) {
+    apiKeyService.removeForBlogger(id, blogger.getId(), true);
   }
 
   @POST("/{id}/revoke")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void revoke(@PathVariable long id, @Nullable User user, Blogger blogger) {
-    if (user == null) {
-      apiKeyService.removeForBlogger(id, blogger.getId(), false);
-    }
-    else {
-      apiKeyService.revoke(id, user.getId());
-    }
+  public void revoke(@PathVariable long id, Blogger blogger) {
+    apiKeyService.removeForBlogger(id, blogger.getId(), false);
   }
 
   static class CreateApiKeyRequest {

@@ -70,7 +70,7 @@ final class BloggerInterceptor implements HandlerInterceptor {
       }
       return chain.proceed(request);
     }
-    if (identities.getLoginUser(request) != null || chain.unwrapHandler() instanceof ResourceHttpRequestHandler) {
+    if (chain.unwrapHandler() instanceof ResourceHttpRequestHandler) {
       throw new ProblemException(CommonProblems.NOT_FOUND);
     }
     throw new ProblemException(CommonProblems.AUTH_REQUIRED);

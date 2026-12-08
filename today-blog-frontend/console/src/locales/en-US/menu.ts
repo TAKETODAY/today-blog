@@ -5,8 +5,6 @@ export default {
   'menu.blog.categories': 'Categories',
   'menu.blog.search': 'Article Index',
   'menu.blog.comments': 'Comments',
-  'menu.user': 'Users',
-  'menu.user.list': 'User List',
   'menu.article': 'Article',
   'menu.attachment': 'Attachments',
   'menu.attachment.list': 'Attachment List',

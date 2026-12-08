@@ -21,13 +21,13 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 
-import cn.taketoday.blog.model.User;
+import cn.taketoday.blog.model.Blogger;
 
 /**
  * 记录方法执行的上下文信息。
  * <p>
  * 该类用于封装方法调用时的关键数据，包括调用时间、客户端 IP 地址、
- * 方法调用对象以及当前登录的用户信息。
+ * 方法调用对象以及当前登录的博主信息。
  * </p>
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
@@ -51,20 +51,20 @@ class MethodOperation {
   public final MethodInvocation invocation;
 
   /**
-   * 当前登录的用户信息，如果未登录则为 {@code null}。
+   * 当前登录的博主信息，如果未登录则为 {@code null}。
    */
-  public final @Nullable User loginUser;
+  public final @Nullable Blogger blogger;
 
   /**
    * 构造一个新的方法操作记录。
    *
    * @param ip 客户端 IP 地址
    * @param invocation AOP 方法调用对象
-   * @param loginUser 当前登录用户，可为 {@code null}
+   * @param blogger 当前登录的博主，可为 {@code null}
    */
-  public MethodOperation(String ip, MethodInvocation invocation, @Nullable User loginUser) {
+  public MethodOperation(String ip, MethodInvocation invocation, @Nullable Blogger blogger) {
     this.ip = ip;
-    this.loginUser = loginUser;
+    this.blogger = blogger;
     this.invocation = invocation;
   }
 

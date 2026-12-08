@@ -54,6 +54,11 @@ class AuthHttpHandlerTests {
   }
 
   @Test
+  void removedUserManagementRouteIsUnavailable() {
+    mvc.get().uri("/api/console/users").assertThat().hasStatus(HttpStatus.NOT_FOUND);
+  }
+
+  @Test
   void anonymousProfileUpdateStillRequiresAuthentication() {
     mvc.put().uri("/api/auth")
             .requestAttr(LoginInfo.class.getName(), new LoginInfo())

@@ -80,7 +80,6 @@ const CommentEdit = props => {
             <span className='user_name'>{comment.commenter}</span>
           </a>
         </div>
-        <div className='user_description'>{comment.commenterDesc || comment.user.introduce}</div>
       </div>
       <div style={{ float: 'right', marginRight: '-10px' }}>
         <Button onClick={cancelReply} type="primary">{translate('comments.cancelReply')}</Button>

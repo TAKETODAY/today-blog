@@ -18,7 +18,6 @@
 package cn.taketoday.blog.config;
 
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
 import infra.session.Session;
 import infra.session.SessionManagerOperations;
 import infra.stereotype.Component;
@@ -41,7 +40,6 @@ public class LoginSessions {
 
   public void signInBlogger(ServerHttpExchange exchange, Blogger blogger) {
     Session session = renew(exchange);
-    User.unbind(session);
     Blogger.unbind(session);
     session.setAttribute(Blogger.AccountIdAttribute, blogger.getId());
   }

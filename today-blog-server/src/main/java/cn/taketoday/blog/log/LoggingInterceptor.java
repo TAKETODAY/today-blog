@@ -22,9 +22,9 @@ import org.aopalliance.intercept.MethodInvocation;
 import org.jspecify.annotations.Nullable;
 
 import cn.taketoday.blog.config.UserSessionResolver;
+import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.model.IpLocation;
 import cn.taketoday.blog.model.OperationLogging;
-import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.model.enums.LoggingType;
 import cn.taketoday.blog.service.IpLocationService;
 import cn.taketoday.blog.util.StringUtils;
@@ -92,7 +92,8 @@ final class LoggingInterceptor implements MethodInterceptor {
     }
     finally {
       ServerHttpExchange request = HttpExchangeHolder.required();
-      MethodOperation operation = new MethodOperation(remoteAddress(request), invocation, loginUser(request));
+      MethodOperation operation = new MethodOperation(remoteAddress(request), invocation,
+              sessionResolver.obtain().getLoggedInBlogger(request));
       afterInvocation(operation, throwable, result);
     }
   }
@@ -114,10 +115,6 @@ final class LoggingInterceptor implements MethodInterceptor {
         persist(operation, throwable, result);
       }
     });
-  }
-
-  private @Nullable User loginUser(ServerHttpExchange request) {
-    return sessionResolver.obtain().getLoginUser(request);
   }
 
   private void persist(MethodOperation operation, @Nullable Throwable error, @Nullable Object result) {
@@ -148,13 +145,12 @@ final class LoggingInterceptor implements MethodInterceptor {
     MergedAnnotation<Logging> logging = MergedAnnotations.from(operation.invocation.getMethod()).get(Logging.class);
     OperationLogging entity = new OperationLogging();
 
-    // get the user email
-    User user = operation.loginUser;
-    if (user == null) {
+    Blogger blogger = operation.blogger;
+    if (blogger == null) {
       entity.setUser("未登录");
     }
     else {
-      entity.setUser(user.getEmail());
+      entity.setUser(blogger.getEmail());
     }
 
     String content = getContent(operation, logging, returnValue);

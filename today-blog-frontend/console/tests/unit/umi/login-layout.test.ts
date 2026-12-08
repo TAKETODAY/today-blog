@@ -14,7 +14,6 @@ describe('login route layout', () => {
       expect(current.access).not.toBe('isLoggedIn');
       current = routes[current.parentId];
     }
-    const users: any = Object.values(routes).find((route: any) => route.path === '/user/list');
-    expect(routes[users.parentId].parentId).toBe('ant-design-pro-layout');
+    expect(Object.values(routes).some((route: any) => route.path === '/user/list')).toBe(false);
   });
 });

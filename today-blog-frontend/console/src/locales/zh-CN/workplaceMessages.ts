@@ -27,7 +27,6 @@ export default {
   'workplace.tags': '文章标签',
   'workplace.time': '时间',
   'workplace.user': '用户',
-  'workplace.users': '用户管理',
   'workplace.view': '浏览',
   'workplace.writeAnArticle': '写文章',
 };

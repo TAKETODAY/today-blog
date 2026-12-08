@@ -26,7 +26,6 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import cn.taketoday.blog.model.enums.CommentStatus;
 import cn.taketoday.blog.model.enums.PostStatus;
-import cn.taketoday.blog.model.enums.UserStatus;
 import infra.beans.factory.BeanFactory;
 import infra.context.expression.AnnotatedElementKey;
 import infra.context.expression.BeanFactoryResolver;
@@ -58,7 +57,6 @@ class LoggingExpressionEvaluator extends CachedExpressionEvaluator {
   public LoggingExpressionEvaluator(BeanFactory beanFactory) {
     this.beanResolver = new BeanFactoryResolver(beanFactory);
     typeLocator.importClass(Arrays.class);
-    typeLocator.importClass(UserStatus.class);
     typeLocator.importClass(PostStatus.class);
     typeLocator.importClass(CommentStatus.class);
   }

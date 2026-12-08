@@ -15,28 +15,38 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.web.interceptor;
+package cn.taketoday.blog.service;
 
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
-
-import infra.web.annotation.Interceptor;
+import cn.taketoday.blog.problem.Problem;
+import infra.http.HttpStatus;
 
 /**
- * 标记需要用户登录才能访问的方法或参数。
- * <p>
- * 当此注解应用于方法或参数时，系统将检查当前请求是否包含有效的用户登录信息。
- * 如果未登录，通常会触发 {@link LoginInterceptor} 进行拦截处理（如重定向到登录页或返回错误）。
+ * 账号与资料修改问题，不向登录调用方泄漏账号是否存在。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
- * @see LoginInterceptor
- * @since 2019-04-21 08:21
+ * @since 4.0 2026/11/16
  */
-@Retention(RetentionPolicy.RUNTIME)
-@Interceptor(LoginInterceptor.class)
-@Target({ ElementType.PARAMETER, ElementType.METHOD })
-public @interface RequiresUser {
+public enum AccountProblems implements Problem {
 
+  PASSWORD_MISMATCH("user.password_mismatch", HttpStatus.BAD_REQUEST),
+  PASSWORD_INVALID("user.password_invalid", HttpStatus.BAD_REQUEST);
+
+  private final String code;
+
+  private final HttpStatus status;
+
+  AccountProblems(String code, HttpStatus status) {
+    this.code = code;
+    this.status = status;
+  }
+
+  @Override
+  public String code() {
+    return code;
+  }
+
+  @Override
+  public HttpStatus status() {
+    return status;
+  }
 }

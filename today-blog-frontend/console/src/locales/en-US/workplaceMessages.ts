@@ -27,7 +27,6 @@ export default {
   'workplace.tags': 'Tags',
   'workplace.time': 'Time',
   'workplace.user': 'User',
-  'workplace.users': 'Users',
   'workplace.view': 'View',
   'workplace.writeAnArticle': 'Write an article',
 };

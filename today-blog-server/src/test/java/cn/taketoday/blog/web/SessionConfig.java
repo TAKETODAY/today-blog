@@ -18,7 +18,6 @@
 package cn.taketoday.blog.web;
 
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
 import infra.context.annotation.Bean;
 import infra.context.annotation.Configuration;
 import infra.session.HeaderSessionIdResolver;
@@ -54,7 +53,6 @@ public class SessionConfig implements MockMvcBuilderCustomizer {
       @Override
       public void sessionCreated(Session session) {
         new Blogger().bindTo(session);
-        new User().bindTo(session);
       }
     };
   }

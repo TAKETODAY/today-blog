@@ -141,10 +141,6 @@ class CommentHttpHandler {
       }
     }
 
-    if (loginInfo.getLoginUser() != null) {
-      comment.setUserId(loginInfo.getLoginUserId());
-    }
-
     if (loginInfo.isBloggerLoggedIn()) {
       comment.setStatus(CommentStatus.CHECKED);
     }

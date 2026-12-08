@@ -56,9 +56,7 @@ class CommentServiceTests {
 
   final AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext();
 
-  final UserService userService = mock(UserService.class);
-
-  final CommentService service = new CommentService(userService, context, entityManager);
+  final CommentService service = new CommentService(context, entityManager);
 
   CommentServiceTests() {
     blogConfig.name = "测试博客";
@@ -67,7 +65,7 @@ class CommentServiceTests {
     blogger.setEmail("author@example.com");
     when(bloggerService.getBlogger()).thenReturn(blogger);
     context.registerBean(CommentMailListener.class, () -> new CommentMailListener(blogConfig,
-            commentConfig, userService, mailService, bloggerService, entityManager));
+            commentConfig, mailService, bloggerService, entityManager));
     context.refresh();
   }
 
@@ -88,7 +86,7 @@ class CommentServiceTests {
 
   @Test
   void persistingWithoutNotificationListenerOnlySavesComment() {
-    CommentService isolated = new CommentService(userService, mock(ApplicationEventPublisher.class), entityManager);
+    CommentService isolated = new CommentService(mock(ApplicationEventPublisher.class), entityManager);
     Comment comment = comment(1L, "guest@example.com", CommentStatus.CHECKING);
     isolated.persist(comment);
     verify(entityManager).persist(comment);
@@ -122,13 +120,25 @@ class CommentServiceTests {
   }
 
   @Test
-  void selfReplyAndDisabledMailDoNotSendNotifications() {
+  void disabledMailSkipsModerationApprovalAndReplyNotifications() {
+    commentConfig.setSendMail(false);
+    Comment reply = comment(1L, "guest@example.com", CommentStatus.CHECKING);
+    reply.setParentId(2L);
+    when(entityManager.findById(Comment.class, 1L)).thenReturn(reply);
+
+    service.persist(reply);
+    service.updateStatusById(CommentStatus.CHECKED, 1L);
+    service.persist(reply);
+
+    verifyNoInteractions(mailService);
+  }
+
+  @Test
+  void selfReplyDoesNotSendNotifications() {
     Comment reply = comment(1L, "guest@example.com", CommentStatus.CHECKED);
     reply.setParentId(2L);
     when(entityManager.findById(Comment.class, 2L)).thenReturn(comment(2L, "guest@example.com", CommentStatus.CHECKED));
     service.persist(reply);
-    commentConfig.setSendMail(false);
-    service.persist(comment(3L, "guest@example.com", CommentStatus.CHECKING));
     verifyNoInteractions(mailService);
   }
 

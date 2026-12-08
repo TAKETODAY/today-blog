@@ -31,7 +31,6 @@ import java.util.Objects;
 import java.util.UUID;
 
 import cn.taketoday.blog.model.ApiKey;
-import cn.taketoday.blog.model.User;
 import infra.persistence.EntityManager;
 import infra.stereotype.Service;
 import infra.transaction.annotation.Transactional;
@@ -48,28 +47,14 @@ public class ApiKeyService {
 
   private final EntityManager entityManager;
 
-  private final UserService userService;
-
-  public ApiKeyService(EntityManager entityManager, UserService userService) {
+  public ApiKeyService(EntityManager entityManager) {
     this.entityManager = entityManager;
-    this.userService = userService;
-  }
-
-  @Transactional
-  public CreatedApiKey create(String name, User user) {
-    ApiKey key = new ApiKey();
-    key.setUserId(user.getId());
-    return create(name, key);
   }
 
   @Transactional
   public CreatedApiKey createForBlogger(String name, int bloggerId) {
-    ApiKey key = new ApiKey();
-    key.setBloggerId(bloggerId);
-    return create(name, key);
-  }
-
-  private CreatedApiKey create(String name, ApiKey apiKey) {
+    ApiKey apiKey = new ApiKey();
+    apiKey.setBloggerId(bloggerId);
     String value = PREFIX + UUID.randomUUID().toString().replace("-", "")
             + Long.toUnsignedString(RANDOM.nextLong(), 36);
 
@@ -78,15 +63,6 @@ public class ApiKeyService {
     apiKey.setCreatedAt(Instant.now());
     entityManager.persist(apiKey);
     return new CreatedApiKey(apiKey, value);
-  }
-
-  public List<ApiKey> findByUserId(long userId) {
-    return entityManager.find(ApiKey.class, Map.of("userId", userId));
-  }
-
-  public @Nullable User authenticate(@Nullable String value) {
-    ApiKey key = findActive(value);
-    return key == null ? null : authenticateUser(key);
   }
 
   public @Nullable ApiKey findActive(@Nullable String value) {
@@ -98,16 +74,6 @@ public class ApiKeyService {
       return null;
     }
     return apiKey;
-  }
-
-  public @Nullable User authenticateUser(ApiKey apiKey) {
-    Long userId = apiKey.getUserId();
-    User user = userId == null ? null : userService.getById(userId);
-    if (user == null || user.getStatus() != cn.taketoday.blog.model.enums.UserStatus.NORMAL) {
-      return null;
-    }
-    recordUse(apiKey);
-    return user;
   }
 
   public void recordUse(ApiKey apiKey) {
@@ -134,23 +100,6 @@ public class ApiKeyService {
         key.setRevokedAt(Instant.now());
         entityManager.updateById(key);
       }
-    }
-  }
-
-  @Transactional
-  public void revoke(long id, long userId) {
-    ApiKey apiKey = entityManager.findById(ApiKey.class, id);
-    if (apiKey != null && Objects.equals(apiKey.getUserId(), userId) && !apiKey.revoked()) {
-      apiKey.setRevokedAt(Instant.now());
-      entityManager.updateById(apiKey);
-    }
-  }
-
-  @Transactional
-  public void deleteById(long id, long userId) {
-    ApiKey apiKey = entityManager.findById(ApiKey.class, id);
-    if (apiKey != null && Objects.equals(apiKey.getUserId(), userId)) {
-      entityManager.delete(ApiKey.class, id);
     }
   }
 

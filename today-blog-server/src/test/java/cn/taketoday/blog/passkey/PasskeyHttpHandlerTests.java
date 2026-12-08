@@ -37,8 +37,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
-import cn.taketoday.blog.model.enums.UserStatus;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.util.PasswordEncoder;
@@ -113,7 +111,7 @@ class PasskeyHttpHandlerTests {
     assertThat(token).isNotBlank().isNotEqualTo("password-old");
     var session = sessions.retrieveSession(token);
     assertThat(session.getAttribute(Blogger.AccountIdAttribute)).isEqualTo(bloggerId);
-    assertThat(User.find(session)).isNull();
+    assertThat(session.getAttribute("userInfo")).isNull();
 
     mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.bloggerAccount").isEqualTo(true);
@@ -128,14 +126,9 @@ class PasskeyHttpHandlerTests {
 
   @Test
   void rejectsOrdinaryUserPasswordAndInvalidatesAnExistingUserOnlySession() {
-    User user = new User("ordinary@example.test");
-    user.setPassword(encoder.encode("ordinary password"));
-    user.setStatus(UserStatus.NORMAL);
-    entities.persist(user);
-
     var session = sessions.retrieveSession("ordinary-password");
     Blogger.unbind(session);
-    user.bindTo(session);
+    session.setAttribute("userInfo", 123L);
     var login = mvc.post().uri("/api/auth").queryParam("v2", "")
             .header(HEADER_AUTHENTICATION_INFO, session.getId()).contentType(MediaType.APPLICATION_JSON)
             .content("""
@@ -189,14 +182,12 @@ class PasskeyHttpHandlerTests {
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.publicKey.userVerification").isEqualTo("required");
 
     var ordinary = sessions.retrieveSession("ordinary-passkey");
-    new User(123L).bindTo(ordinary);
     Blogger.unbind(ordinary);
     mvc.post().uri(BASE + "/registration/options").header("Origin", ORIGIN)
             .header(HEADER_AUTHENTICATION_INFO, ordinary.getId()).contentType(MediaType.APPLICATION_JSON)
             .content("{\"password\":\"backup password\"}").assertThat().hasStatus(401);
 
     var blogger = sessions.retrieveSession("blogger-passkey");
-    User.unbind(blogger);
     blogger.setAttribute(Blogger.AccountIdAttribute, bloggerId);
     mvc.post().uri(BASE + "/registration/options").header("Origin", ORIGIN)
             .header(HEADER_AUTHENTICATION_INFO, blogger.getId()).contentType(MediaType.APPLICATION_JSON)
@@ -338,7 +329,6 @@ class PasskeyHttpHandlerTests {
   private String bloggerSession(String id) {
     var session = sessions.retrieveSession(id);
     Blogger.unbind(session);
-    User.unbind(session);
     session.setAttribute(Blogger.AccountIdAttribute, bloggerId);
     return session.getId();
   }

@@ -22,7 +22,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 import cn.taketoday.blog.event.CommentApprovedEvent;
@@ -53,32 +52,12 @@ import lombok.RequiredArgsConstructor;
 @CacheConfig(cacheNames = "comments"/*, expire = 30, timeUnit = TimeUnit.SECONDS*/)
 public class CommentService {
 
-  private final UserService userService;
-
   private final ApplicationEventPublisher eventPublisher;
 
   private final EntityManager entityManager;
 
-  //  @Cacheable(key = "'ByArticleId_'+#id")
-  public List<Comment> getAllByArticleId(long id) {
-    List<Comment> commentsToUse = entityManager.find(Comment.class, Map.of("article_id", id));
-    if (CollectionUtils.isNotEmpty(commentsToUse)) {
-      for (Comment comment : commentsToUse) {
-        comment.setUser(userService.getById(comment.getUserId()));
-      }
-    }
-    return commentsToUse;
-  }
-
   public List<CommentItem> fetchByArticleId(long articleId) {
     List<Comment> comments = entityManager.find(Comment.class, new QueryByArticleId(articleId, CommentStatus.CHECKED));
-
-    for (Comment comment : comments) {
-      Long userId = comment.getUserId();
-      if (userId != null) {
-        comment.setUser(userService.getById(userId));
-      }
-    }
 
     comments = commentTree(comments);
     List<CommentItem> commentItems = new ArrayList<>();

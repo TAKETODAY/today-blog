@@ -56,10 +56,6 @@ const links = (t: Translate): EditableLink[] => [
     href: '/blog/comments',
   },
   {
-    title: t('workplace.users'),
-    href: '/user/list',
-  },
-  {
     title: t('workplace.attachments'),
     href: '/attachment/list',
   },

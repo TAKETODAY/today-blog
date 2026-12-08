@@ -219,25 +219,7 @@ export function getSizeUnit(value) {
   return unitArr[index]
 }
 
-export const NORMAL = "NORMAL"
-export const LOCKED = "LOCKED"
 export const RECYCLE = "RECYCLE"
-export const INACTIVE = "INACTIVE"
-
-export function getUserStatusDesc(status) {
-  switch (status) {
-    case NORMAL:
-      return siteText('status.active')
-    case LOCKED:
-      return siteText('status.locked')
-    case RECYCLE:
-      return siteText('status.suspended')
-    case INACTIVE:
-      return siteText('status.inactive')
-    default:
-      return siteText('status.unknown')
-  }
-}
 
 export const DRAFT = "DRAFT"
 export const PUBLISHED = "PUBLISHED"

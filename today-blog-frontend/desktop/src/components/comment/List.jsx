@@ -60,7 +60,6 @@ export default class CommentList extends React.Component {
                       </span>
                     </Tooltip>
                   </div>
-                  <div className='user_description'> {reply.commenterDesc || reply.user?.introduce} </div>
                 </div>
                 <div className='sub_comment_content'>
                   <div className='content' dangerouslySetInnerHTML={{ __html: reply.content }}/>
@@ -104,7 +103,6 @@ export default class CommentList extends React.Component {
                   </span>
                 </Tooltip>
               </div>
-              <div className='user_description'> {comment.commenterDesc || comment.user?.introduce} </div>
             </div>
             <div className='comment_content'>
               <div className='content' dangerouslySetInnerHTML={{ __html: comment.content }}></div>

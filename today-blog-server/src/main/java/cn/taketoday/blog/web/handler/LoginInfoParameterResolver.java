@@ -22,9 +22,7 @@ import org.jspecify.annotations.Nullable;
 import cn.taketoday.blog.UnauthorizedException;
 import cn.taketoday.blog.config.UserSessionResolver;
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.web.LoginInfo;
-import cn.taketoday.blog.web.interceptor.RequiresUser;
 import infra.stereotype.Component;
 import infra.web.ServerHttpExchange;
 import infra.web.handler.method.HandlerParameter;
@@ -34,16 +32,8 @@ import infra.web.handler.method.ParameterResolvingStrategy;
  * 登录信息参数解析
  * <p>
  * <ul>
- *   <li>{@code User 没有登录会抛异常}</li>
- *   <li>{@code Blogger 没有登录会抛异常}</li>
- *   <li>{@code LoginInfo 不会抛异常}</li>
- *   <li>{@code Optional<User> 不会抛异常}</li>
- *   <li>{@code Optional<Blogger> 不会抛异常}</li>
- *   <li>{@code @Nullable User 不会抛异常}</li>
- *   <li>{@code @Nullable Blogger 不会抛异常}</li>
- *   <li>{@code @RequiresUser User} 没有登录会抛异常</li>
- *   <li>{@code @RequiresUser Blogger 没有登录会抛异常}</li>
- *   <li>{@code @RequiresUser LoginInfo 没有登录会抛异常}</li>
+ *   <li>{@code Blogger} 需要博主身份。</li>
+ *   <li>{@code @Nullable Blogger} 和 {@code LoginInfo} 支持匿名请求。</li>
  * </ul>
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
@@ -60,8 +50,7 @@ class LoginInfoParameterResolver implements ParameterResolvingStrategy {
 
   @Override
   public boolean supportsParameter(HandlerParameter parameter) {
-    return parameter.is(User.class)
-            || parameter.is(Blogger.class)
+    return parameter.is(Blogger.class)
             || parameter.is(LoginInfo.class);
   }
 
@@ -69,12 +58,9 @@ class LoginInfoParameterResolver implements ParameterResolvingStrategy {
   public @Nullable Object resolveArgument(ServerHttpExchange context, HandlerParameter parameter) {
     LoginInfo identity = identities.resolve(context);
     if (parameter.is(LoginInfo.class)) {
-      if (parameter.hasParameterAnnotation(RequiresUser.class) && !identity.isLoggedIn()) {
-        throw new UnauthorizedException();
-      }
       return identity;
     }
-    Object value = parameter.is(User.class) ? identity.getLoginUser() : identity.getBlogger();
+    Blogger value = identity.getBlogger();
     if (value != null || parameter.isNotRequired()) {
       return value;
     }

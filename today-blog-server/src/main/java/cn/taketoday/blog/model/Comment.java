@@ -81,14 +81,6 @@ public class Comment extends BasicModel {
   private Long parentId;
 
   @Nullable
-  @JsonIgnore
-  private Long userId;
-
-  @Nullable
-  @Transient
-  private User user;
-
-  @Nullable
   @Transient
   private List<Comment> replies;
 
@@ -103,16 +95,14 @@ public class Comment extends BasicModel {
             && Objects.equals(content, comment.content)
             && Objects.equals(articleId, comment.articleId)
             && Objects.equals(parentId, comment.parentId)
-            && Objects.equals(userId, comment.userId)
             && Objects.equals(createAt, comment.createAt)
             && Objects.equals(updateAt, comment.updateAt)
-            && Objects.equals(user, comment.user)
             && Objects.equals(replies, comment.replies);
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(id, content, articleId, parentId, status, userId, createAt, updateAt, user, replies);
+    return Objects.hash(id, content, articleId, parentId, status, createAt, updateAt, replies);
   }
 
   @Override
@@ -123,10 +113,8 @@ public class Comment extends BasicModel {
             .append("articleId", articleId)
             .append("parent", parentId)
             .append("status", status)
-            .append("userId", userId)
             .append("createAt", createAt)
             .append("updateAt", updateAt)
-            .append("user", user)
             .append("replies", replies)
             .toString();
   }

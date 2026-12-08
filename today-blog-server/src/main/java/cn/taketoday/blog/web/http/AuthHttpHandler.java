@@ -26,12 +26,11 @@ import java.util.concurrent.TimeUnit;
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.config.UserSessionResolver;
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.service.AccountProblems;
 import cn.taketoday.blog.service.AttachmentService;
 import cn.taketoday.blog.service.BloggerService;
-import cn.taketoday.blog.service.UserProblems;
 import cn.taketoday.blog.util.HashUtils;
 import cn.taketoday.blog.util.PasswordEncoder;
 import cn.taketoday.blog.web.interceptor.RequestLimit;
@@ -80,12 +79,6 @@ class AuthHttpHandler {
   @GET
   public ResponseEntity<?> currentAccount(ServerHttpExchange exchange) {
     exchange.setHeader(HttpHeaders.CACHE_CONTROL, HttpHeaders.NO_STORE);
-    if (identities.usesApiKey(exchange)) {
-      User user = identities.getLoginUser(exchange);
-      if (user != null) {
-        return ResponseEntity.ok(user);
-      }
-    }
     Blogger blogger = identities.getLoggedInBlogger(exchange);
     if (blogger != null && blogger.getId() != null) {
       return ResponseEntity.ok(BloggerSessionView.from(blogger));
@@ -129,7 +122,7 @@ class AuthHttpHandler {
   public void changePassword(@Valid @RequestBody PasswordChange form, ServerHttpExchange exchange) {
     Blogger account = account(exchange);
     if (!Objects.equals(form.newPassword, form.confirmNewPassword)) {
-      throw new ProblemException(UserProblems.PASSWORD_MISMATCH);
+      throw new ProblemException(AccountProblems.PASSWORD_MISMATCH);
     }
     confirmPassword(account, form.oldPassword);
     Blogger update = new Blogger(account.getId());
@@ -174,7 +167,7 @@ class AuthHttpHandler {
 
   private void confirmPassword(Blogger account, String password) {
     if (!passwords.matches(password, account.getPasswd())) {
-      throw new ProblemException(UserProblems.PASSWORD_INVALID);
+      throw new ProblemException(AccountProblems.PASSWORD_INVALID);
     }
   }
 

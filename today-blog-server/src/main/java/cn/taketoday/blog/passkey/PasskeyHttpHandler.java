@@ -137,11 +137,8 @@ class PasskeyHttpHandler {
   private Session managementSession(ServerHttpExchange exchange) {
     browserOnly(exchange);
     Session session = sessions.getSession(exchange, false);
-    if (session == null || !identities.resolve(exchange).isLoggedIn()) {
+    if (session == null || identities.getLoggedInBlogger(exchange) == null) {
       throw new ProblemException(CommonProblems.AUTH_REQUIRED);
-    }
-    if (identities.getLoggedInBlogger(exchange) == null) {
-      throw new ProblemException(CommonProblems.NOT_FOUND);
     }
     return session;
   }

@@ -21,13 +21,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 
 import cn.taketoday.blog.model.ApiKey;
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
-import cn.taketoday.blog.model.enums.UserStatus;
 import cn.taketoday.blog.service.ApiKeyService;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.web.WebAPITest;
@@ -67,35 +67,31 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
   @Autowired
   private JdbcTemplate jdbc;
 
-  private User owner;
+  private Blogger owner;
 
   @Test
   void bloggerKeyCanAccessConsoleWithoutSessionPrivileges() {
-    jdbc.update("insert into blogger (name, email) values (?, ?)", "API Key owner", owner.getEmail());
-    try {
-      String value = service.create("blogger", owner).value();
-      mvc.get().uri("/api/console/api-keys").header("X-API-Key", value)
-              .assertThat().hasStatusOk().bodyJson()
-              .convertTo(new ParameterizedTypeReference<List<ApiKey>>() { })
-              .satisfies(keys -> assertThat(keys).hasSize(1));
-    }
-    finally {
-      bloggers.setBlogger(null);
-    }
+    String value = service.createForBlogger("blogger", owner.getId()).value();
+    mvc.get().uri("/api/console/api-keys").header("X-API-Key", value)
+            .assertThat().hasStatusOk().bodyJson()
+            .convertTo(new ParameterizedTypeReference<List<ApiKey>>() { })
+            .satisfies(keys -> assertThat(keys).hasSize(1));
+    mvc.get().uri("/api/auth/passkeys").header("X-API-Key", value).assertThat().hasStatus(404);
   }
 
   @Test
   void bearerAuthenticatesWithoutChangingExistingSessionAndRevocationTakesEffect() {
-    String value = service.create("request identity", owner).value();
-    User sessionUser = User.find(sessions.retrieveSession("key"));
+    String value = service.createForBlogger("request identity", owner.getId()).value();
+    var session = sessions.retrieveSession("key");
+    session.removeAttribute(Blogger.AccountIdAttribute);
 
     mvc.get().uri("/api/auth").header("Authorization", "Bearer " + value)
             .assertThat().hasStatusOk().bodyJson()
             .extractingPath("$.id").isEqualTo(owner.getId().intValue());
-    assertThat(User.find(sessions.retrieveSession("key"))).isSameAs(sessionUser);
+    assertThat(session.getAttribute(Blogger.AccountIdAttribute)).isNull();
 
-    ApiKey key = service.findByUserId(owner.getId()).get(0);
-    service.revoke(key.getId(), owner.getId());
+    ApiKey key = service.findByBloggerId(owner.getId()).get(0);
+    service.removeForBlogger(key.getId(), owner.getId(), false);
     mvc.get().uri("/api/auth").header("Authorization", "Bearer " + value)
             .assertThat().hasStatus(401);
   }
@@ -109,30 +105,47 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
   }
 
   @Test
-  void ordinaryUserKeyCannotUseBloggerSessionPrivileges() {
-    String value = service.create("ordinary user", owner).value();
+  void legacyUserKeyCannotAuthenticateEvenWithMatchingEmailAndBloggerSession() throws Exception {
+    String value = "tbk_legacy_test";
+    String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+            .digest(value.getBytes(StandardCharsets.UTF_8)));
+    jdbc.update("insert into `user` (email, name) values (?, ?)", owner.getEmail(), owner.getName());
+    jdbc.update("""
+            insert into t_api_key (user_id, name, key_hash, created_at)
+            select id, 'Legacy key', ?, current_timestamp from `user` where email = ?
+            """, digest, owner.getEmail());
     mvc.get().uri("/api/console/api-keys").header("X-API-Key", value)
-            .assertThat().hasStatus(404);
+            .assertThat().hasStatus(401);
     mvc.get().uri("/api/auth").header("X-API-Key", value)
-            .assertThat().hasStatusOk().bodyJson()
-            .extractingPath("$.email").isEqualTo(owner.getEmail());
+            .assertThat().hasStatus(401);
+  }
+
+  @Test
+  void disabledBloggerKeyCannotAuthenticate() {
+    String value = service.createForBlogger("disabled blogger key", owner.getId()).value();
+    Blogger update = new Blogger(owner.getId());
+    update.setAuthEnabled(false);
+    entityManager.updateById(update);
+    mvc.get().uri("/api/auth").header("X-API-Key", value).assertThat().hasStatus(401);
   }
 
   @BeforeEach
   void bindPersistedOwner() {
-    User user = new User("api-key-test@example.com");
-    user.setName("API Key test");
-    user.setStatus(UserStatus.NORMAL);
-    entityManager.persist(user);
-    owner = entityManager.findUnique(User.class, Map.of("email", user.getEmail()));
-    assertThat(owner).isNotNull();
-    assertThat(owner.getId()).isNotNull();
-    owner.bindTo(sessions.retrieveSession("key"));
+    owner = new Blogger();
+    owner.setEmail("api-key-test@example.com");
+    owner.setName("API Key test");
+    entityManager.persist(owner);
+    var session = sessions.retrieveSession("key");
+    Blogger.unbind(session);
+    session.setAttribute(Blogger.AccountIdAttribute, owner.getId());
   }
 
   @AfterEach
-  void restoreAutoLoginUser() {
-    new User().bindTo(sessions.retrieveSession("key"));
+  void restoreAutoLoginBlogger() {
+    var session = sessions.retrieveSession("key");
+    session.removeAttribute(Blogger.AccountIdAttribute);
+    new Blogger().bindTo(session);
+    bloggers.setBlogger(null);
   }
 
   @Test
@@ -145,13 +158,14 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
             .satisfies(created -> {
               assertThat(created.value()).startsWith("tbk_");
               assertThat(created.apiKey().getId()).isNotNull();
-              assertThat(created.apiKey().getUserId()).isEqualTo(owner.getId());
+              assertThat(created.apiKey().getBloggerId()).isEqualTo(owner.getId());
               assertThat(created.apiKey().getKeyHash()).isNull();
 
               ApiKey stored = entityManager.findById(ApiKey.class, created.apiKey().getId());
               assertThat(stored).isNotNull();
               assertThat(stored.getKeyHash()).hasSize(64).isNotEqualTo(created.value());
-              assertThat(service.authenticate(created.value()).getId()).isEqualTo(owner.getId());
+              mvc.get().uri("/api/auth").header("X-API-Key", created.value())
+                      .assertThat().hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(owner.getId());
 
               mvc.get().uri("/api/console/api-keys")
                       .assertThat().hasStatusOk()
@@ -165,14 +179,14 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
 
               mvc.post().uri("/api/console/api-keys/{id}/revoke", stored.getId())
                       .assertThat().hasStatus(204);
-              assertThat(service.authenticate(created.value())).isNull();
+              assertThat(service.findActive(created.value())).isNull();
               assertThat(entityManager.findById(ApiKey.class, stored.getId()).getRevokedAt()).isNotNull();
             });
   }
 
   @Test
   void deleteRemovesOwnedKey() {
-    ApiKeyService.CreatedApiKey created = service.create("to delete", owner);
+    ApiKeyService.CreatedApiKey created = service.createForBlogger("to delete", owner.getId());
 
     mvc.delete().uri("/api/console/api-keys/{id}", created.apiKey().getId())
             .assertThat().hasStatus(204);
@@ -185,21 +199,23 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
             .contentType(MediaType.APPLICATION_JSON)
             .content("{\"name\":\" \"}")
             .assertThat().hasStatus(400);
-    assertThat(service.findByUserId(owner.getId())).isEmpty();
+    assertThat(service.findByBloggerId(owner.getId())).isEmpty();
   }
 
   @Test
   void otherOwnersKeysAreNeitherListedNorRevoked() {
-    User other = new User("other-api-key-test@example.com");
-    other.setStatus(UserStatus.NORMAL);
+    Blogger other = new Blogger();
+    other.setEmail("other-api-key-test@example.com");
     entityManager.persist(other);
-    other = entityManager.findUnique(User.class, Map.of("email", other.getEmail()));
-    ApiKeyService.CreatedApiKey created = service.create("other owner", other);
+    ApiKeyService.CreatedApiKey created = service.createForBlogger("other owner", other.getId());
 
     mvc.get().uri("/api/console/api-keys")
             .assertThat().hasStatusOk()
             .bodyJson().convertTo(new ParameterizedTypeReference<List<ApiKey>>() { })
             .satisfies(keys -> assertThat(keys).isEmpty());
+    mvc.post().uri("/api/console/api-keys/{id}/revoke", created.apiKey().getId())
+            .assertThat().hasStatus(204);
+    assertThat(entityManager.findById(ApiKey.class, created.apiKey().getId()).revoked()).isFalse();
     mvc.delete().uri("/api/console/api-keys/{id}", created.apiKey().getId())
             .assertThat().hasStatus(204);
     assertThat(entityManager.findById(ApiKey.class, created.apiKey().getId())).isNotNull();

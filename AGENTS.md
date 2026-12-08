@@ -126,7 +126,7 @@
 - 测试使用 **MariaDB4j**（内嵌 MariaDB，端口 3307）， **不是 H2**。需有 `infra-mariadb4j` 依赖。
 - 测试元注解 `@WebAPITest`（位于 `cn.taketoday.blog.web`）组合了 `@AutoLogin`、`@AutoConfigureMockMvc`、`@AutoConfigureRestTestClient`、
   `@ActiveProfiles("test")`、`@InfraTest`。建议写 API 测试时直接用 `@WebAPITest`。
-- 测试自动登录：`SessionConfig` 在测试环境中自动创建带 Blogger 和 User 的会话，通过 `HeaderSessionIdResolver` 注入 header key。
+- 测试自动登录：`SessionConfig` 在测试环境中自动创建带 Blogger 的会话，通过 `HeaderSessionIdResolver` 注入 header key。
   `MockMvcBuilderCustomizer` 自动为每个请求添加认证头。
 - 测试配置: `src/test/resources/application-test.yaml`。
 - 测试是 `@Transactional` 的（自动回滚）。AOT 处理在测试中禁用（`processTestAot { enabled = false }`）。

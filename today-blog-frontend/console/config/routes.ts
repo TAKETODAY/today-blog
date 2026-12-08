@@ -107,21 +107,6 @@ export default [
     ],
   },
   {
-    name: 'user',
-    path: '/user',
-    icon: 'user',
-    access: 'isLoggedIn',
-    routes: [
-      {
-        name: 'list',
-        icon: 'user',
-        path: '/user/list',
-        access: 'isLoggedIn',
-        component: './user/list',
-      },
-    ],
-  },
-  {
     name: 'system',
     path: '/system',
     icon: 'setting',

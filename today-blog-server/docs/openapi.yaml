@@ -60,8 +60,6 @@ tags:
     description: 管理后台选项（配置项）管理接口（需博主权限）
   - name: 后台-页面访问
     description: 页面访问记录查询接口（需博主权限）
-  - name: 后台-用户
-    description: 管理后台用户管理接口（需博主权限）
   - name: 统计
     description: 博客统计接口（需博主权限）
 
@@ -234,18 +232,18 @@ paths:
         - 认证
       summary: 查询当前登录状态
       description: |
-        查询当前会话的登录用户信息。
+        查询当前请求的博主身份。
 
-        - 已登录：返回 `200` 和当前用户信息；
+        - 已认证：返回 `200` 和当前博主信息；
         - 未登录：返回 `204 No Content`，这是正常的匿名状态，不是错误；
         - 如果请求显式携带无效的 API Key，仍可能返回 `401`。
       responses:
         '200':
-          description: 当前登录用户
+          description: 当前博主
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/BloggerSession'
         '204':
           description: 当前会话未登录，无响应体
         '401':
@@ -259,7 +257,7 @@ paths:
       tags:
         - 认证
       summary: 退出登录
-      description: 使当前会话失效。即使当前没有登录用户，也可以安全调用。
+      description: 使当前浏览器会话失效。
       responses:
         '200':
           description: 登出成功
@@ -267,33 +265,34 @@ paths:
     post:
       tags:
         - 认证
-      summary: 用户登录
+      summary: 博主密码登录
       description: |
-        通过邮箱 + 密码登录。登录成功后返回用户信息并建立会话。
+        通过博主邮箱和密码登录。登录成功后返回博主信息并建立会话。
         频率限制：1 分钟内最多尝试 5 次。
       parameters:
         - name: v2
           in: query
           required: true
-          description: 固定标志参数，标识当前登录 API 版本，值为 `v2`
+          description: 固定标志参数，使用 `?v2`
           schema:
             type: string
-            const: v2
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UserFrom'
+              $ref: '#/components/schemas/BloggerCredentials'
       responses:
         '200':
-          description: 登录成功，返回用户信息（博主账号还会绑定博主身份）
+          description: 登录成功，返回博主信息
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/BloggerSession'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '429':
           description: 登录尝试过于频繁
           content:
@@ -304,17 +303,16 @@ paths:
     put:
       tags:
         - 认证
-      summary: 更新当前登录用户信息
+      summary: 更新当前博主账号
       description: |
-        更新当前登录用户信息。根据携带的查询参数区分执行的操作：
+        根据携带的查询参数区分执行的操作：
 
-        - 不带区分参数：更新资料（昵称、站点、介绍、邮件通知），请求体为 `InfoForm`；
+        - 不带区分参数：更新昵称和介绍，请求体为 `InfoForm`；
         - `password`：修改密码，请求体为 `ChangePasswordForm`，成功返回 204；
-        - `email-mobile-phone`：修改邮箱，请求体为 `UserEmailForm`，返回更新后的用户；
-        - `avatar`：更换头像，`multipart/form-data` 字段 `avatar`，返回更新后的用户；
-        - `background`：更换背景，`multipart/form-data` 字段 `background`，返回更新后的用户。
+        - `email-mobile-phone`：修改邮箱，请求体为 `BloggerEmailForm`；
+        - `avatar`：更换头像，`multipart/form-data` 字段 `avatar`。
 
-        上述操作均需要登录用户会话。
+        上述操作均需要博主浏览器会话。
       security:
         - AuthenticationInfo: []
       parameters:
@@ -336,20 +334,14 @@ paths:
           description: 存在该参数时表示更换头像（multipart/form-data，字段 `avatar`）
           schema:
             type: string
-        - name: background
-          in: query
-          required: false
-          description: 存在该参数时表示更换背景（multipart/form-data，字段 `background`）
-          schema:
-            type: string
       requestBody:
         description: |
           请求体取决于所执行的操作（见描述）：
 
           - 更新资料：`InfoForm`
           - 修改密码：`ChangePasswordForm`
-          - 修改邮箱：`UserEmailForm`
-          - 更换头像 / 背景：`multipart/form-data`，字段分别为 `avatar` / `background`
+          - 修改邮箱：`BloggerEmailForm`
+          - 更换头像：`multipart/form-data`，字段为 `avatar`
         required: false
         content:
           application/json:
@@ -357,7 +349,7 @@ paths:
               oneOf:
                 - $ref: '#/components/schemas/InfoForm'
                 - $ref: '#/components/schemas/ChangePasswordForm'
-                - $ref: '#/components/schemas/UserEmailForm'
+                - $ref: '#/components/schemas/BloggerEmailForm'
           multipart/form-data:
             schema:
               type: object
@@ -366,17 +358,13 @@ paths:
                   type: string
                   format: binary
                   description: 头像图片文件（`?avatar` 模式）
-                background:
-                  type: string
-                  format: binary
-                  description: 背景图片文件（`?background` 模式）
       responses:
         '200':
-          description: 更新资料 / 邮箱 / 头像 / 背景成功，返回更新后的用户
+          description: 更新资料、邮箱或头像成功，返回更新后的博主信息
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                $ref: '#/components/schemas/BloggerSession'
         '204':
           description: 修改密码成功（无内容）
         '400':
@@ -1614,118 +1602,6 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
-  # ----------------------------- 后台-用户 ------------------------------
-  /api/console/users:
-    get:
-      tags:
-        - 后台-用户
-      summary: 分页查询用户列表
-      security:
-        - BloggerAuth: []
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/Size'
-      responses:
-        '200':
-          description: 用户分页列表
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserPage'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-
-    post:
-      tags:
-        - 后台-用户
-      summary: 注册新用户
-      security:
-        - BloggerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/User'
-      responses:
-        '200':
-          description: 注册成功
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-
-  /api/console/users/{id}:
-    put:
-      tags:
-        - 后台-用户
-      summary: 更新用户
-      description: |
-        更新用户资料。若查询参数携带 `status`，则为"更新用户状态"接口
-        （须传入 `UserStatus` 枚举值），否则为更新用户资料。
-      security:
-        - BloggerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: 用户 ID
-          schema:
-            type: integer
-            format: int64
-        - name: status
-          in: query
-          required: false
-          description: 当提供本参数时执行"更新用户状态"
-          schema:
-            $ref: '#/components/schemas/UserStatus'
-      requestBody:
-        description: 用户资料表单（更新资料时必填）
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UserSettingsForm'
-      responses:
-        '200':
-          description: 更新成功
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-    delete:
-      tags:
-        - 后台-用户
-      summary: 删除用户
-      security:
-        - BloggerAuth: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: 用户 ID
-          schema:
-            type: integer
-            format: int64
-      responses:
-        '200':
-          description: 删除成功
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
   # ----------------------------- 统计 ------------------------------
   /api/statistics/dashboard:
     get:
@@ -2061,54 +1937,32 @@ components:
           nullable: true
 
     # ------------------------------------------------------------------
-    # 用户 / 认证
+    # 博主认证
     # ------------------------------------------------------------------
-    UserStatus:
-      type: string
-      description: 用户状态
-      enum:
-        - NORMAL
-        - INACTIVE
-        - LOCKED
-        - RECYCLE
-
-    User:
+    BloggerSession:
       type: object
-      description: 用户
+      description: 已认证的博主
       properties:
         id:
           type: integer
-          format: int64
-        status:
-          $ref: '#/components/schemas/UserStatus'
+          format: int32
         name:
           type: string
         email:
           type: string
           format: email
-        site:
-          type: string
-          nullable: true
-        type:
-          type: string
-          description: 用户类型
         avatar:
           type: string
           nullable: true
         introduce:
           type: string
           nullable: true
-        background:
-          type: string
-          nullable: true
-        notification:
-          type: boolean
-          description: 是否接收邮件通知
         blogger:
           type: boolean
-          description: 是否为博主
+        bloggerAccount:
+          type: boolean
 
-    UserFrom:
+    BloggerCredentials:
       type: object
       description: 登录请求体。登录成功后服务端通过会话 Cookie 保存登录状态。
       required:
@@ -2126,32 +1980,25 @@ components:
 
     InfoForm:
       type: object
-      description: 更新当前登录用户资料的请求体
+      description: 更新当前博主资料的请求体
       required:
         - name
       properties:
         name:
           type: string
-          description: 用户姓名或昵称
-        site:
-          type: string
-          nullable: true
-          description: 个人站点地址
+          description: 博主姓名或昵称
         introduce:
           type: string
-          maxLength: 256
-          description: 自我简介（最多 256 个字符）
-        notification:
-          type: boolean
-          default: false
-          description: 是否接收邮件通知
+          maxLength: 255
+          description: 自我简介
 
     ChangePasswordForm:
       type: object
-      description: 修改当前登录用户密码的请求体
+      description: 修改当前博主密码的请求体
       required:
         - oldPassword
         - newPassword
+        - confirmNewPassword
       properties:
         oldPassword:
           type: string
@@ -2160,17 +2007,17 @@ components:
         newPassword:
           type: string
           format: password
-          description: 新密码（6 - 48 个字符）
-          minLength: 6
+          description: 新密码（8 - 48 个字符）
+          minLength: 8
           maxLength: 48
         confirmNewPassword:
           type: string
           format: password
           description: 确认新密码
 
-    UserEmailForm:
+    BloggerEmailForm:
       type: object
-      description: 修改当前登录用户邮箱的请求体
+      description: 修改当前博主邮箱的请求体
       required:
         - email
         - password
@@ -2183,23 +2030,6 @@ components:
           type: string
           format: password
           description: 当前登录密码，用于确认身份
-
-    UserSettingsForm:
-      type: object
-      description: 后台更新用户资料请求体
-      required:
-        - name
-      properties:
-        name:
-          type: string
-        site:
-          type: string
-        introduce:
-          type: string
-          default: 暂无介绍
-        notification:
-          type: boolean
-          default: false
 
     # ------------------------------------------------------------------
     # 分类 / 标签 / 评论
@@ -2324,13 +2154,6 @@ components:
         commenterSite:
           type: string
           nullable: true
-        commenterDesc:
-          type: string
-          nullable: true
-          description: 评论者简介（来自用户资料）
-        user:
-          $ref: '#/components/schemas/User'
-          nullable: true
         replies:
           type: array
           items:
@@ -2354,10 +2177,10 @@ components:
         id:
           type: integer
           format: int64
-        userId:
+        bloggerId:
           type: integer
-          format: int64
-          description: 所属用户 ID
+          format: int32
+          description: 所属博主 ID
         name:
           type: string
         createdAt:
@@ -2804,12 +2627,3 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/Option'
-    UserPage:
-      allOf:
-        - $ref: '#/components/schemas/Pagination'
-        - type: object
-          properties:
-            data:
-              type: array
-              items:
-                $ref: '#/components/schemas/User'

@@ -1,7 +1,5 @@
 package cn.taketoday.blog.service;
 
-import org.jspecify.annotations.Nullable;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -11,7 +9,6 @@ import cn.taketoday.blog.config.CommentConfig;
 import cn.taketoday.blog.event.CommentApprovedEvent;
 import cn.taketoday.blog.event.CommentCreatedEvent;
 import cn.taketoday.blog.model.Comment;
-import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.model.enums.CommentStatus;
 import cn.taketoday.blog.util.StringUtils;
 import infra.context.event.EventListener;
@@ -29,8 +26,6 @@ public class CommentMailListener {
   private final BlogConfig blogConfig;
 
   private final CommentConfig commentConfig;
-
-  private final UserService userService;
 
   private final MailService mailService;
 
@@ -77,10 +72,8 @@ public class CommentMailListener {
             || !Objects.equals(parentComment.getArticleId(), comment.getArticleId())) {
       return;
     }
-    String email = notificationEmail(parentComment);
-    if (!StringUtils.hasText(email)
-            || (comment.getUserId() != null && Objects.equals(parentComment.getUserId(), comment.getUserId()))
-            || email.equalsIgnoreCase(comment.getEmail())) {
+    String email = parentComment.getEmail();
+    if (!StringUtils.hasText(email) || email.equalsIgnoreCase(comment.getEmail())) {
       return;
     }
     Map<String, Object> dataModel = mailModel(comment);
@@ -93,7 +86,7 @@ public class CommentMailListener {
     if (!commentConfig.isSendMail()) {
       return;
     }
-    String email = notificationEmail(comment);
+    String email = comment.getEmail();
     if (StringUtils.hasText(email)) {
       mailService.sendTemplateMail(email, "您在 " + blogConfig.name + " 的评论审核通过",
               mailModel(comment), "mail/checked.ftl");
@@ -108,15 +101,6 @@ public class CommentMailListener {
     dataModel.put("site", site);
     dataModel.put("comment", comment);
     return dataModel;
-  }
-
-  @Nullable
-  private String notificationEmail(Comment comment) {
-    User user = comment.getUserId() == null ? null : userService.getById(comment.getUserId());
-    if (user != null && !user.getNotification()) {
-      return null;
-    }
-    return StringUtils.hasText(comment.getEmail()) ? comment.getEmail() : user == null ? null : user.getEmail();
   }
 
 }

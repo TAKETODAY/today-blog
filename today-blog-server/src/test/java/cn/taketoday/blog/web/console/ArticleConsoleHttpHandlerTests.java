@@ -27,9 +27,6 @@ import java.util.Map;
 import cn.taketoday.blog.model.Article;
 import cn.taketoday.blog.model.ArticleItem;
 import cn.taketoday.blog.model.enums.PostStatus;
-import cn.taketoday.blog.model.User;
-import cn.taketoday.blog.model.enums.UserStatus;
-import cn.taketoday.blog.service.ApiKeyService;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
@@ -275,21 +272,6 @@ class ArticleConsoleHttpHandlerTests {
             .assertThat().hasStatus(400);
     mvc.put().uri("/api/console/articles/{id}", article.getId()).queryParam("pinned", "true")
             .header("X-API-Key", "tbk_invalid").assertThat().hasStatus(401);
-    assertThat(stored(article).getPinnedAt()).isNull();
-  }
-
-  @Test
-  @Transactional
-  void ordinaryUserCannotPinArticles(@Autowired ApiKeyService apiKeys) {
-    Article article = persistArticle("pin-forbidden", "2098-01-01T00:00:00Z");
-    User user = new User("pin-ordinary@example.com");
-    user.setName("普通用户");
-    user.setStatus(UserStatus.NORMAL);
-    entityManager.persist(user);
-    user = entityManager.findUnique(User.class, Map.of("email", user.getEmail()));
-    String key = apiKeys.create("pin-test", user).value();
-    mvc.put().uri("/api/console/articles/{id}", article.getId()).queryParam("pinned", "true")
-            .header("X-API-Key", key).assertThat().hasStatus(404);
     assertThat(stored(article).getPinnedAt()).isNull();
   }
 

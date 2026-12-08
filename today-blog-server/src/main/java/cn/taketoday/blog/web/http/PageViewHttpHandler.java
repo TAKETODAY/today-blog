@@ -24,7 +24,6 @@ import java.nio.charset.StandardCharsets;
 
 import cn.taketoday.blog.model.IpLocation;
 import cn.taketoday.blog.model.PageView;
-import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.service.IpLocationService;
 import cn.taketoday.blog.util.BlogUtils;
 import cn.taketoday.blog.util.StringUtils;
@@ -106,11 +105,6 @@ class PageViewHttpHandler {
         if (version != null) {
           pageView.setBrowserVersion(version.getVersion());
         }
-      }
-
-      User loginUser = loginInfo.getLoginUser();
-      if (loginUser != null) {
-        pageView.setUser(loginUser.getName() + ":" + loginUser.getEmail());
       }
 
       entityManager.persist(pageView);

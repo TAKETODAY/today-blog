@@ -62,8 +62,8 @@ import java.util.Objects;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.service.AccountProblems;
 import cn.taketoday.blog.service.BloggerService;
-import cn.taketoday.blog.service.UserProblems;
 import cn.taketoday.blog.util.PasswordEncoder;
 import infra.beans.factory.annotation.Autowired;
 import infra.dao.DuplicateKeyException;
@@ -283,7 +283,7 @@ public class PasskeyService {
       throw new ProblemException(PasskeyProblems.PASSWORD_REQUIRED);
     }
     if (!passwords.matches(password, blogger.getPasswd())) {
-      throw new ProblemException(UserProblems.PASSWORD_INVALID);
+      throw new ProblemException(AccountProblems.PASSWORD_INVALID);
     }
     return blogger;
   }

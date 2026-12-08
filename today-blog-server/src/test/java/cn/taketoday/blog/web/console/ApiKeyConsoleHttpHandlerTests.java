@@ -25,7 +25,6 @@ import java.util.List;
 
 import cn.taketoday.blog.model.ApiKey;
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.service.ApiKeyService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,8 +41,6 @@ class ApiKeyConsoleHttpHandlerTests {
 
   private final ApiKeyConsoleHttpHandler handler = new ApiKeyConsoleHttpHandler(service);
 
-  private final User owner = new User(42L);
-
   private final Blogger blogger = new Blogger(21);
 
   @Test
@@ -51,33 +48,33 @@ class ApiKeyConsoleHttpHandlerTests {
     ApiKey key = new ApiKey();
     ApiKeyConsoleHttpHandler.CreateApiKeyRequest request = new ApiKeyConsoleHttpHandler.CreateApiKeyRequest();
     request.name = "automation";
-    when(service.create("automation", owner)).thenReturn(new ApiKeyService.CreatedApiKey(key, "tbk_secret"));
+    when(service.createForBlogger("automation", 21)).thenReturn(new ApiKeyService.CreatedApiKey(key, "tbk_secret"));
 
-    ApiKeyConsoleHttpHandler.CreatedApiKey response = handler.create(request, owner, blogger);
+    ApiKeyConsoleHttpHandler.CreatedApiKey response = handler.create(request, blogger);
 
     assertThat(response.apiKey()).isSameAs(key);
     assertThat(response.value()).isEqualTo("tbk_secret");
-    verify(service).create("automation", owner);
+    verify(service).createForBlogger("automation", 21);
   }
 
   @Test
-  void listUsesCurrentUserId() {
+  void listUsesCurrentBloggerId() {
     List<ApiKey> keys = List.of(new ApiKey());
-    when(service.findByUserId(42L)).thenReturn(keys);
-    assertThat(handler.list(owner, blogger)).isSameAs(keys);
-    verify(service).findByUserId(42L);
+    when(service.findByBloggerId(21)).thenReturn(keys);
+    assertThat(handler.list(blogger)).isSameAs(keys);
+    verify(service).findByBloggerId(21);
   }
 
   @Test
-  void deleteUsesCurrentUserId() {
-    handler.delete(7L, owner, blogger);
-    verify(service).deleteById(7L, 42L);
+  void deleteUsesCurrentBloggerId() {
+    handler.delete(7L, blogger);
+    verify(service).removeForBlogger(7L, 21, true);
   }
 
   @Test
-  void revokeUsesCurrentUserId() {
-    handler.revoke(7L, owner, blogger);
-    verify(service).revoke(7L, 42L);
+  void revokeUsesCurrentBloggerId() {
+    handler.revoke(7L, blogger);
+    verify(service).removeForBlogger(7L, 21, false);
   }
 
   @Test

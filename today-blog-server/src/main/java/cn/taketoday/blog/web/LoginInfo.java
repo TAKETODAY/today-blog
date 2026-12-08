@@ -19,13 +19,11 @@ package cn.taketoday.blog.web;
 
 import org.jspecify.annotations.Nullable;
 
-import cn.taketoday.blog.UnauthorizedException;
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.User;
 import lombok.Data;
 
 /**
- * 登录信息封装类，用于存储当前会话中的用户和博主信息。
+ * 当前请求的博主身份。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2022/8/11 08:05
@@ -33,23 +31,10 @@ import lombok.Data;
 @Data
 public class LoginInfo {
 
-  private @Nullable User loginUser;
-
   private @Nullable Blogger blogger;
-
-  public boolean isLoggedIn() {
-    return loginUser != null || blogger != null;
-  }
 
   public boolean isBloggerLoggedIn() {
     return blogger != null;
-  }
-
-  public long getLoginUserId() {
-    if (loginUser == null) {
-      throw new UnauthorizedException();
-    }
-    return loginUser.getId();
   }
 
 }

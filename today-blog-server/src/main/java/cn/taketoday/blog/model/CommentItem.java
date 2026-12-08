@@ -44,9 +44,6 @@ public class CommentItem {
   @JsonIgnore
   private Long parentId;
 
-  @JsonIgnore
-  private Long userId;
-
   /**
    * 评论者的 邮箱
    */
@@ -64,29 +61,12 @@ public class CommentItem {
   private String commenterSite;
 
   @Nullable
-  private String commenterDesc;
-
-  @Nullable
-  @Transient
-  private User user;
-
-  @Nullable
   @Transient
   private List<Comment> replies;
 
   private Instant createAt;
 
   private Instant updateAt;
-
-  public void setUser(@Nullable User user) {
-    this.user = user;
-    if (user != null) {
-      commenterDesc = user.getIntroduce();
-    }
-    else {
-      commenterDesc = null;
-    }
-  }
 
   public static CommentItem forComment(Comment comment) {
     CommentItem commentItem = new CommentItem();
@@ -97,10 +77,8 @@ public class CommentItem {
     commentItem.setEmail(comment.getEmail());
     commentItem.setReplies(comment.getReplies());
     commentItem.setParentId(comment.getParentId());
-    commentItem.setUserId(comment.getUserId());
     commentItem.setCommenter(comment.getCommenter());
     commentItem.setCommenterSite(comment.getCommenterSite());
-    commentItem.setUser(comment.getUser());
 
     return commentItem;
   }
@@ -111,10 +89,8 @@ public class CommentItem {
             .append("id", id)
             .append("content", StringUtils.truncate(content, 10))
             .append("parent", parentId)
-            .append("userId", userId)
             .append("createAt", createAt)
             .append("updateAt", updateAt)
-            .append("user", user)
             .append("replies", replies)
             .toString();
   }
