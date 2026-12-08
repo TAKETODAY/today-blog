@@ -17,6 +17,8 @@
 
 package cn.taketoday.blog.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
@@ -26,6 +28,7 @@ import java.util.Objects;
 import cn.taketoday.blog.UnauthorizedException;
 import infra.core.AttributeAccessor;
 import infra.core.style.ToStringBuilder;
+import infra.persistence.annotation.Column;
 import infra.persistence.annotation.GeneratedId;
 import infra.persistence.annotation.Table;
 import lombok.Getter;
@@ -43,6 +46,8 @@ import lombok.Setter;
 public class Blogger implements Serializable {
   public static final String AttributeKey = "bloggerInfo";
 
+  public static final String AccountIdAttribute = "bloggerAccountId";
+
   @Serial
   private static final long serialVersionUID = 1L;
 
@@ -55,7 +60,12 @@ public class Blogger implements Serializable {
   private String name;
   private String email;
 
-  private /*transient*/ String passwd;
+  @JsonIgnore
+  private String passwd;
+
+  @JsonIgnore
+  @Column("auth_enabled")
+  private Boolean authEnabled;
 
   private String introduce;
   private String image;

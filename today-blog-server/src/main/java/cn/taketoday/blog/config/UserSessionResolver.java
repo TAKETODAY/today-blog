@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 import cn.taketoday.blog.UnauthorizedException;
+import cn.taketoday.blog.model.ApiKey;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.service.ApiKeyService;
@@ -50,13 +51,13 @@ public class UserSessionResolver {
 
   private final ApiKeyService apiKeyService;
 
-  private final BloggerService bloggerService;
+  private final BloggerService bloggers;
 
   public UserSessionResolver(SessionManagerOperations sessionManagerOperations,
-          ApiKeyService apiKeyService, BloggerService bloggerService) {
+          ApiKeyService apiKeyService, BloggerService bloggers) {
     this.sessionManagerOperations = sessionManagerOperations;
     this.apiKeyService = apiKeyService;
-    this.bloggerService = bloggerService;
+    this.bloggers = bloggers;
   }
 
   /**
@@ -70,21 +71,51 @@ public class UserSessionResolver {
     LoginInfo info = new LoginInfo();
     if (usesApiKey(exchange)) {
       String value = ApiKeyService.extractValue(exchange.getHeader("Authorization"), exchange.getHeader("X-API-Key"));
-      User user = apiKeyService.authenticate(value);
-      if (user == null) {
+      ApiKey key = apiKeyService.findActive(value);
+      if (key == null) {
         throw new UnauthorizedException("auth.invalid_api_key");
       }
-      info.setLoginUser(user);
-      Blogger blogger = bloggerService.getBlogger();
-      if (blogger != null && user.getEmail() != null && user.getEmail().equals(blogger.getEmail())) {
+      if (key.getBloggerId() != null) {
+        Blogger blogger = bloggers.activeAccount(key.getBloggerId());
+        if (blogger == null) {
+          throw new UnauthorizedException("auth.invalid_api_key");
+        }
+        apiKeyService.recordUse(key);
         info.setBlogger(blogger);
+      }
+      else {
+        User user = apiKeyService.authenticateUser(key);
+        if (user == null) {
+          throw new UnauthorizedException("auth.invalid_api_key");
+        }
+        info.setLoginUser(user);
+        Blogger blogger = bloggers.activeAccount();
+        if (blogger != null && user.getEmail() != null && user.getEmail().equals(blogger.getEmail())) {
+          info.setBlogger(blogger);
+        }
       }
     }
     else {
       Session session = sessionManagerOperations.getSession(exchange, false);
       if (session != null) {
-        info.setLoginUser(User.find(session));
-        info.setBlogger(Blogger.find(session));
+        if (session.getAttribute(Blogger.AccountIdAttribute) instanceof Integer id) {
+          Blogger blogger = bloggers.activeAccount(id);
+          if (blogger == null) {
+            session.invalidate();
+          }
+          info.setBlogger(blogger);
+        }
+        else {
+          Blogger legacy = Blogger.find(session);
+          Blogger blogger = legacy == null || legacy.getId() == null ? legacy : bloggers.activeAccount(legacy.getId());
+          if (blogger != null) {
+            info.setBlogger(blogger);
+            info.setLoginUser(User.find(session));
+          }
+          else if (legacy != null || User.find(session) != null) {
+            session.invalidate();
+          }
+        }
       }
     }
     exchange.setAttribute(LoginInfo.class.getName(), info);

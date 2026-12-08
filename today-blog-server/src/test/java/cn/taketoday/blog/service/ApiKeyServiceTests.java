@@ -136,7 +136,9 @@ class ApiKeyServiceTests {
 
     assertThat(service.authenticate("tbk_secret")).isSameAs(user);
     assertThat(key.getLastUsedAt()).isNotNull();
-    verify(entities).updateById(key);
+    verify(entities).updateById(org.mockito.ArgumentMatchers.argThat((ApiKey update) ->
+            update.getId().equals(key.getId()) && update.getLastUsedAt().equals(key.getLastUsedAt())
+                    && update.getRevokedAt() == null && update.getKeyHash() == null));
   }
 
   @Test

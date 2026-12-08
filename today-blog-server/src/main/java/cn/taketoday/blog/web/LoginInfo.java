@@ -38,7 +38,7 @@ public class LoginInfo {
   private @Nullable Blogger blogger;
 
   public boolean isLoggedIn() {
-    return loginUser != null;
+    return loginUser != null || blogger != null;
   }
 
   public boolean isBloggerLoggedIn() {

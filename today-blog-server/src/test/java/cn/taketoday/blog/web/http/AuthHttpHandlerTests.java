@@ -19,11 +19,12 @@ package cn.taketoday.blog.web.http;
 
 import org.junit.jupiter.api.Test;
 
-import cn.taketoday.blog.model.User;
+import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.web.LoginInfo;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
 import infra.http.HttpStatus;
+import infra.http.MediaType;
 import infra.test.web.mock.assertj.MockMvcTester;
 
 @WebAPITest
@@ -40,11 +41,11 @@ class AuthHttpHandlerTests {
   }
 
   @Test
-  void authenticatedSessionProbeReturnsUser() {
-    User user = new User(42L);
-    user.setName("tester");
+  void authenticatedSessionProbeReturnsBlogger() {
+    Blogger blogger = new Blogger(42);
+    blogger.setName("tester");
     LoginInfo identity = new LoginInfo();
-    identity.setLoginUser(user);
+    identity.setBlogger(blogger);
 
     mvc.get().uri("/api/auth")
             .requestAttr(LoginInfo.class.getName(), identity)
@@ -56,6 +57,7 @@ class AuthHttpHandlerTests {
   void anonymousProfileUpdateStillRequiresAuthentication() {
     mvc.put().uri("/api/auth")
             .requestAttr(LoginInfo.class.getName(), new LoginInfo())
+            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"tester\"}")
             .assertThat().hasStatus(HttpStatus.UNAUTHORIZED);
   }
 }

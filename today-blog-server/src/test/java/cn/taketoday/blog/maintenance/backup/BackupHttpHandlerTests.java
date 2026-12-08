@@ -103,7 +103,7 @@ class BackupHttpHandlerTests {
     Blogger.unbind(sessions.retrieveSession("backup-download-reader"));
     mvc.get().uri(route, backup.getId())
             .header(HeaderSessionIdResolver.HEADER_AUTHENTICATION_INFO, "backup-download-reader")
-            .assertThat().hasStatus(404);
+            .assertThat().hasStatus(401);
   }
 
   @Test

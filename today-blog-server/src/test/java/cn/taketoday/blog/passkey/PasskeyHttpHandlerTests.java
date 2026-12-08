@@ -1,0 +1,345 @@
+/*
+ * Copyright 2017 - 2026 the original author or authors.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
+ */
+
+package cn.taketoday.blog.passkey;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
+import java.security.Signature;
+import java.security.interfaces.ECPublicKey;
+import java.security.spec.ECGenParameterSpec;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
+
+import cn.taketoday.blog.model.Blogger;
+import cn.taketoday.blog.model.User;
+import cn.taketoday.blog.model.enums.UserStatus;
+import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.service.BloggerService;
+import cn.taketoday.blog.util.PasswordEncoder;
+import cn.taketoday.blog.web.WebAPITest;
+import infra.beans.factory.annotation.Autowired;
+import infra.http.MediaType;
+import infra.persistence.EntityManager;
+import infra.session.Session;
+import infra.session.SessionRepository;
+import infra.test.web.mock.assertj.MockMvcTester;
+import infra.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+import static infra.session.SessionIdResolver.HEADER_AUTHENTICATION_INFO;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+/**
+ * 验证博主账号、密码回退及 WebAuthn HTTP 边界。
+ *
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 4.0 2026/12/08
+ */
+@WebAPITest
+@Transactional
+class PasskeyHttpHandlerTests {
+
+  private static final String BASE = "/api/auth/passkeys";
+
+  private static final String ORIGIN = "http://localhost:8080";
+
+  @Autowired
+  MockMvcTester mvc;
+
+  @Autowired
+  SessionRepository sessions;
+
+  @Autowired
+  EntityManager entities;
+
+  @Autowired
+  PasswordEncoder encoder;
+
+  @Autowired
+  PasskeyRepository credentials;
+
+  private int bloggerId;
+
+  @BeforeEach
+  void createBloggerWithoutUser() {
+    Blogger blogger = new Blogger();
+    blogger.setName("Passkey owner");
+    blogger.setEmail("passkey@example.test");
+    blogger.setPasswd(encoder.encode("backup password"));
+    entities.persist(blogger);
+    bloggerId = blogger.getId();
+  }
+
+  @Test
+  void passwordCreatesBloggerOnlySessionAndLogoutInvalidatesIt() {
+    var login = mvc.post().uri("/api/auth").queryParam("v2", "").header(HEADER_AUTHENTICATION_INFO, "password-old")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                    {"email":"passkey@example.test","password":"backup password"}
+                    """).exchange();
+    assertThat(login).hasStatusOk().bodyJson().extractingPath("$.blogger").isEqualTo(true);
+    String token = login.getResponse().getHeader(HEADER_AUTHENTICATION_INFO);
+    assertThat(token).isNotBlank().isNotEqualTo("password-old");
+    var session = sessions.retrieveSession(token);
+    assertThat(session.getAttribute(Blogger.AccountIdAttribute)).isEqualTo(bloggerId);
+    assertThat(User.find(session)).isNull();
+
+    mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.bloggerAccount").isEqualTo(true);
+    mvc.put().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Updated blogger\"}")
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.name").isEqualTo("Updated blogger");
+    assertThat(entities.findById(Blogger.class, bloggerId).getName()).isEqualTo("Updated blogger");
+    mvc.get().uri(BASE).header(HEADER_AUTHENTICATION_INFO, token).assertThat().hasStatusOk();
+    mvc.delete().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token).assertThat().hasStatusOk();
+    assertThat(session.isExpired()).isTrue();
+  }
+
+  @Test
+  void rejectsOrdinaryUserPasswordAndInvalidatesAnExistingUserOnlySession() {
+    User user = new User("ordinary@example.test");
+    user.setPassword(encoder.encode("ordinary password"));
+    user.setStatus(UserStatus.NORMAL);
+    entities.persist(user);
+
+    var session = sessions.retrieveSession("ordinary-password");
+    Blogger.unbind(session);
+    user.bindTo(session);
+    var login = mvc.post().uri("/api/auth").queryParam("v2", "")
+            .header(HEADER_AUTHENTICATION_INFO, session.getId()).contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                    {"email":"ordinary@example.test","password":"ordinary password"}
+                    """).exchange();
+    assertThat(login).hasStatus(401).bodyJson().extractingPath("$.code").isEqualTo("auth.invalid_credentials");
+    assertThat(login.getResponse().getHeader(HEADER_AUTHENTICATION_INFO)).isNull();
+
+    mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, session.getId()).assertThat().hasStatus(204);
+    assertThat(session.isExpired()).isTrue();
+  }
+
+  @Test
+  void advertisesOnlyActivePasskeysForLoginAndKeepsRegistrationEnabled() {
+    mvc.get().uri(BASE + "/status").assertThat().hasStatusOk().bodyJson()
+            .extractingPath("$.loginAvailable").isEqualTo(false);
+    credentials.getOrCreateHandle(bloggerId);
+    credentials.insert(bloggerId, "Revoked key", new PasskeyRepository.Credential(new byte[] { 1 }, new byte[] { 1 }, 0, false, false));
+    credentials.insert(bloggerId, "Remaining key", new PasskeyRepository.Credential(new byte[] { 2 }, new byte[] { 1 }, 0, false, false));
+    var keys = credentials.list(bloggerId);
+    String owner = bloggerSession("revoke-owner");
+    mvc.post().uri(BASE + "/" + keys.get(1).id() + "/revoke").header("Origin", ORIGIN)
+            .header(HEADER_AUTHENTICATION_INFO, owner).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"password\":\"backup password\"}").assertThat().hasStatus(204);
+
+    mvc.get().uri(BASE + "/status").assertThat().hasStatusOk().bodyJson()
+            .extractingPath("$.loginAvailable").isEqualTo(true);
+    var options = mvc.post().uri(BASE + "/login/options").header("Origin", ORIGIN).exchange();
+    assertThat(options).hasStatusOk();
+    var allowed = JsonMapper.builder().build().readTree(options.getResponse().getContentAsByteArray())
+            .path("publicKey").path("allowCredentials");
+    assertThat(allowed.size()).isEqualTo(1);
+    assertThat(allowed.path(0).path("id").asString()).isEqualTo("Ag");
+
+    mvc.post().uri(BASE + "/" + keys.get(0).id() + "/revoke").header("Origin", ORIGIN)
+            .header(HEADER_AUTHENTICATION_INFO, owner).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"password\":\"backup password\"}").assertThat().hasStatus(204);
+    var status = mvc.get().uri(BASE + "/status").exchange();
+    assertThat(status).hasStatusOk().bodyJson().extractingPath("$.enabled").isEqualTo(true);
+    assertThat(status).bodyJson().extractingPath("$.loginAvailable").isEqualTo(false);
+    mvc.post().uri(BASE + "/login/options").header("Origin", ORIGIN).assertThat().hasStatus(204);
+  }
+
+  @Test
+  void requiresTrustedOriginBloggerSessionAndFreshPassword() {
+    credentials.getOrCreateHandle(bloggerId);
+    credentials.insert(bloggerId, "Active key", new PasskeyRepository.Credential(new byte[] { 1 }, new byte[] { 1 }, 0, false, false));
+    mvc.post().uri(BASE + "/login/options").header("Origin", "https://other.example.test")
+            .assertThat().hasStatus(400);
+    mvc.post().uri(BASE + "/login/options").header("Origin", ORIGIN)
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.publicKey.userVerification").isEqualTo("required");
+
+    var ordinary = sessions.retrieveSession("ordinary-passkey");
+    new User(123L).bindTo(ordinary);
+    Blogger.unbind(ordinary);
+    mvc.post().uri(BASE + "/registration/options").header("Origin", ORIGIN)
+            .header(HEADER_AUTHENTICATION_INFO, ordinary.getId()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"password\":\"backup password\"}").assertThat().hasStatus(401);
+
+    var blogger = sessions.retrieveSession("blogger-passkey");
+    User.unbind(blogger);
+    blogger.setAttribute(Blogger.AccountIdAttribute, bloggerId);
+    mvc.post().uri(BASE + "/registration/options").header("Origin", ORIGIN)
+            .header(HEADER_AUTHENTICATION_INFO, blogger.getId()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"password\":\"wrong password\"}").assertThat().hasStatus(400);
+
+    var options = mvc.post().uri(BASE + "/registration/options").header("Origin", ORIGIN)
+            .header(HEADER_AUTHENTICATION_INFO, blogger.getId()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"password\":\"backup password\"}").exchange();
+    assertThat(options).hasStatusOk().bodyJson()
+            .extractingPath("$.publicKey.authenticatorSelection.residentKey").isEqualTo("required");
+    assertThat(options).bodyJson().extractingPath("$.publicKey.user.name").isEqualTo("passkey@example.test");
+    var handle = credentials.getOrCreateHandle(bloggerId);
+    assertThat(options).bodyJson().extractingPath("$.publicKey.user.id")
+            .isEqualTo(Base64.getUrlEncoder().withoutPadding().encodeToString(handle));
+    assertThat(handle).hasSize(32);
+    assertThat(credentials.getOrCreateHandle(bloggerId)).isEqualTo(handle);
+    assertThat(credentials.findBloggerId(handle)).contains(bloggerId);
+  }
+
+  @Test
+  void bloggerApiKeyWorksIndependentlyButCannotManagePasskeys() {
+    var key = mvc.post().uri("/api/console/api-keys").header(HEADER_AUTHENTICATION_INFO, bloggerSession("key-owner"))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"automation\"}").exchange();
+    assertThat(key).hasStatus(201);
+    var json = JsonMapper.builder().build().readTree(key.getResponse().getContentAsByteArray());
+    assertThat(json.path("apiKey").path("bloggerId").asInt()).isEqualTo(bloggerId);
+    String token = json.path("value").asString();
+    mvc.get().uri("/api/console/api-keys").header("X-API-Key", token).assertThat().hasStatusOk();
+    mvc.get().uri(BASE).header("X-API-Key", token).assertThat().hasStatus(404);
+  }
+
+  @Test
+  void disabledBloggerCannotSignInOrUseExistingSession() {
+    String session = bloggerSession("disabled-blogger");
+    Blogger blogger = new Blogger(bloggerId);
+    blogger.setAuthEnabled(false);
+    entities.updateById(blogger);
+    mvc.get().uri(BASE).header(HEADER_AUTHENTICATION_INFO, session).assertThat().hasStatus(401);
+    mvc.post().uri("/api/auth").queryParam("v2", "").contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"passkey@example.test\",\"password\":\"backup password\"}")
+            .assertThat().hasStatus(401);
+  }
+
+  @Test
+  void countersAllowSyncedCredentialsAndRevocationWinsOverUsage() {
+    credentials.getOrCreateHandle(bloggerId);
+    byte[] credential = { 3, 7, 9 };
+    byte[] synced = { 3, 7, 10 };
+    credentials.insert(bloggerId, "Security key", new PasskeyRepository.Credential(credential, new byte[] { 1 }, 8, false, false));
+    credentials.insert(bloggerId, "Synced key", new PasskeyRepository.Credential(synced, new byte[] { 1 }, 8, true, false));
+    var summaries = credentials.list(bloggerId);
+    assertThat(summaries).extracting(PasskeyRepository.Summary::name).containsExactly("Synced key", "Security key");
+    long id = summaries.get(1).id();
+    assertThat(credentials.recordUse(bloggerId, credential, 8, false)).isFalse();
+    assertThat(credentials.recordUse(bloggerId, credential, 9, false)).isTrue();
+    assertThat(credentials.recordUse(bloggerId, synced, 7, true)).isTrue();
+    assertThat(credentials.lookup(bloggerId, synced)).get().satisfies(stored -> {
+      assertThat(stored.signatureCount()).isEqualTo(8);
+      assertThat(stored.backedUp()).isTrue();
+    });
+    assertThat(credentials.revoke(bloggerId + 1, id)).isFalse();
+    assertThat(credentials.deleteRevoked(bloggerId, id)).isFalse();
+    assertThat(credentials.revoke(bloggerId, id)).isTrue();
+    assertThat(credentials.lookup(bloggerId, credential)).isEmpty();
+    assertThat(credentials.exists(credential)).isTrue();
+    assertThat(credentials.activeCredentialIds(bloggerId)).singleElement().satisfies(idBytes -> {
+      assertThat(idBytes).containsExactly(synced);
+    });
+    assertThat(credentials.recordUse(bloggerId, credential, 10, true)).isFalse();
+    assertThat(credentials.deleteRevoked(bloggerId, id)).isTrue();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = { true, false })
+  void signsInWithAnExistingCosePublicKey(boolean sendsUserHandle) throws Exception {
+    var generator = KeyPairGenerator.getInstance("EC");
+    generator.initialize(new ECGenParameterSpec("secp256r1"));
+    var keyPair = generator.generateKeyPair();
+    var point = ((ECPublicKey) keyPair.getPublic()).getW();
+    var hex = HexFormat.of();
+    // Stored EC2 COSE key: kty=2, alg=-7, crv=1, x and y as 32-byte coordinates.
+    byte[] publicKey = hex.parseHex("a5010203262001215820%064x225820%064x"
+            .formatted(point.getAffineX(), point.getAffineY()));
+    byte[] credentialId = { 3, 7, 11 };
+    byte[] handle = credentials.getOrCreateHandle(bloggerId);
+    credentials.insert(bloggerId, "Existing key", new PasskeyRepository.Credential(credentialId, publicKey, 3, false, false));
+
+    String session = "existing-passkey";
+    var options = mvc.post().uri(BASE + "/login/options").header("Origin", ORIGIN)
+            .header(HEADER_AUTHENTICATION_INFO, session).exchange();
+    assertThat(options).hasStatusOk();
+    var mapper = JsonMapper.builder().build();
+    String challenge = mapper.readTree(options.getResponse().getContentAsByteArray()).path("publicKey").path("challenge").asString();
+    byte[] clientData = mapper.writeValueAsBytes(Map.of("type", "webauthn.get", "challenge", challenge, "origin", ORIGIN));
+    var hash = MessageDigest.getInstance("SHA-256");
+    byte[] authenticatorData = ByteBuffer.allocate(37).put(hash.digest("localhost".getBytes(StandardCharsets.UTF_8)))
+            .put((byte) 0x05).putInt(4).array();
+    var signature = Signature.getInstance("SHA256withECDSA");
+    signature.initSign(keyPair.getPrivate());
+    signature.update(authenticatorData);
+    signature.update(hash.digest(clientData));
+    var base64 = Base64.getUrlEncoder().withoutPadding();
+    var assertion = mapper.createObjectNode();
+    assertion.put("id", base64.encodeToString(credentialId));
+    assertion.put("type", "public-key");
+    assertion.putObject("clientExtensionResults");
+    var response = assertion.putObject("response");
+    response.put("clientDataJSON", base64.encodeToString(clientData));
+    response.put("authenticatorData", base64.encodeToString(authenticatorData));
+    response.put("signature", base64.encodeToString(signature.sign()));
+    response.put("userHandle", sendsUserHandle ? base64.encodeToString(handle) : null);
+
+    mvc.post().uri(BASE + "/login").header("Origin", ORIGIN).header(HEADER_AUTHENTICATION_INFO, session)
+            .contentType(MediaType.APPLICATION_JSON).content(assertion.toString())
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(bloggerId);
+    assertThat(credentials.lookup(bloggerId, credentialId)).get().extracting(PasskeyRepository.Credential::signatureCount)
+            .isEqualTo(4L);
+  }
+
+  @Test
+  void anExpiredCeremonyCannotReachCredentialLookup() {
+    AtomicLong time = new AtomicLong();
+    var repository = mock(PasskeyRepository.class);
+    var bloggers = mock(BloggerService.class);
+    when(bloggers.activeAccount()).thenReturn(new Blogger(bloggerId));
+    when(repository.activeCredentialIds(bloggerId)).thenReturn(List.of(new byte[] { 1 }));
+    var passkeys = new PasskeyService(new PasskeySettings(true, "localhost", ORIGIN), repository, bloggers, encoder, time::get);
+    Session session = mock(Session.class);
+    when(session.getId()).thenReturn("expires");
+    assertThat(passkeys.startLogin(session, ORIGIN)).isNotNull();
+    clearInvocations(repository);
+    time.set(Duration.ofMinutes(3).toNanos());
+
+    assertThatThrownBy(() -> passkeys.finishLogin(session, ORIGIN, "{}")).isInstanceOf(ProblemException.class)
+            .hasNoCause();
+    verifyNoInteractions(repository);
+  }
+
+  private String bloggerSession(String id) {
+    var session = sessions.retrieveSession(id);
+    Blogger.unbind(session);
+    User.unbind(session);
+    session.setAttribute(Blogger.AccountIdAttribute, bloggerId);
+    return session.getId();
+  }
+}

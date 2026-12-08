@@ -61,19 +61,16 @@ final class BloggerInterceptor implements HandlerInterceptor {
 
   @Override
   public @Nullable Object intercept(ServerHttpExchange request, InterceptorChain chain) throws Exception {
-    if (identities.getLoginUser(request) != null) {
-      if (identities.getLoggedInBlogger(request) != null) {
-        if (!identities.usesApiKey(request)) {
-          Session session = sessionManagerOperations.getSession(request, false);
-          if (session != null) {
-            repository.updateLastAccessTime(session);
-          }
+    if (identities.getLoggedInBlogger(request) != null) {
+      if (!identities.usesApiKey(request)) {
+        Session session = sessionManagerOperations.getSession(request, false);
+        if (session != null) {
+          repository.updateLastAccessTime(session);
         }
-        return chain.proceed(request);
       }
-      throw new ProblemException(CommonProblems.NOT_FOUND);
+      return chain.proceed(request);
     }
-    if (chain.unwrapHandler() instanceof ResourceHttpRequestHandler) {
+    if (identities.getLoginUser(request) != null || chain.unwrapHandler() instanceof ResourceHttpRequestHandler) {
       throw new ProblemException(CommonProblems.NOT_FOUND);
     }
     throw new ProblemException(CommonProblems.AUTH_REQUIRED);

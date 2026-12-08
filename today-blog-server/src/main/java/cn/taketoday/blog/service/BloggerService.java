@@ -19,6 +19,8 @@ package cn.taketoday.blog.service;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Objects;
+
 import cn.taketoday.blog.model.Blogger;
 import infra.jdbc.Query;
 import infra.jdbc.RepositoryManager;
@@ -40,27 +42,35 @@ public class BloggerService {
 
   private final RepositoryManager repository;
 
-  public Blogger fetchBlogger() {
-    try (Query query = repository.createQuery("  SELECT * FROM blogger LIMIT 1")) {
+  public @Nullable Blogger fetchBlogger() {
+    try (Query query = repository.createQuery("SELECT * FROM blogger ORDER BY id LIMIT 1")) {
       Blogger blogger = query.iterate(Blogger.class).unique();
       setBlogger(blogger);
       return blogger;
     }
   }
 
-  public void updatePassword(String password) {
-    Blogger blogger = new Blogger();
-    blogger.setPasswd(password);
-    blogger.setId(getBlogger().getId());
-    entityManager.updateById(blogger);
-    getBlogger().setPasswd(password);
+  /** Read the current single blogger account without relying on cached profile or account state. */
+  public @Nullable Blogger activeAccount() {
+    Blogger account = fetchBlogger();
+    return account != null && Boolean.TRUE.equals(account.getAuthEnabled()) ? account : null;
+  }
+
+  public @Nullable Blogger activeAccount(int id) {
+    Blogger account = activeAccount();
+    return account != null && Objects.equals(account.getId(), id) ? account : null;
+  }
+
+  public void updateAccount(Blogger account) {
+    entityManager.updateById(account);
+    setBlogger(null);
   }
 
   public void setBlogger(@Nullable Blogger blogger) {
     this.blogger = blogger;
   }
 
-  public Blogger getBlogger() {
+  public @Nullable Blogger getBlogger() {
     Blogger blogger = this.blogger;
     if (blogger == null) {
       synchronized(this) {

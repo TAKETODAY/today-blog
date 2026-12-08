@@ -58,6 +58,7 @@ dependencies {
   annotationProcessor 'org.projectlombok:lombok'
 
   implementation 'com.github.ben-manes.caffeine:caffeine'
+  implementation 'com.webauthn4j:webauthn4j-core:0.32.1.RELEASE'
 
   if (frontendMode.get() == 'embedded') {
     implementation project(':today-blog-frontend')

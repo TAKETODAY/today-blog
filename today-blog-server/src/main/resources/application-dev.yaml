@@ -48,6 +48,12 @@ aliyun:
   oss:
     enabled: false
 
+blog:
+  auth:
+    passkey:
+      enabled: true
+      rp-id: localhost
+      origins: http://localhost:8000,http://localhost:3000
 
 web:
   error:

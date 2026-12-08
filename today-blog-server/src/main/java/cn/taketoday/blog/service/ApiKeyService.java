@@ -57,11 +57,22 @@ public class ApiKeyService {
 
   @Transactional
   public CreatedApiKey create(String name, User user) {
+    ApiKey key = new ApiKey();
+    key.setUserId(user.getId());
+    return create(name, key);
+  }
+
+  @Transactional
+  public CreatedApiKey createForBlogger(String name, int bloggerId) {
+    ApiKey key = new ApiKey();
+    key.setBloggerId(bloggerId);
+    return create(name, key);
+  }
+
+  private CreatedApiKey create(String name, ApiKey apiKey) {
     String value = PREFIX + UUID.randomUUID().toString().replace("-", "")
             + Long.toUnsignedString(RANDOM.nextLong(), 36);
 
-    ApiKey apiKey = new ApiKey();
-    apiKey.setUserId(user.getId());
     apiKey.setName(name);
     apiKey.setKeyHash(hash(value));
     apiKey.setCreatedAt(Instant.now());
@@ -74,6 +85,11 @@ public class ApiKeyService {
   }
 
   public @Nullable User authenticate(@Nullable String value) {
+    ApiKey key = findActive(value);
+    return key == null ? null : authenticateUser(key);
+  }
+
+  public @Nullable ApiKey findActive(@Nullable String value) {
     if (value == null || value.isBlank()) {
       return null;
     }
@@ -81,14 +97,44 @@ public class ApiKeyService {
     if (apiKey == null || apiKey.revoked()) {
       return null;
     }
+    return apiKey;
+  }
 
-    User user = userService.getById(apiKey.getUserId());
+  public @Nullable User authenticateUser(ApiKey apiKey) {
+    Long userId = apiKey.getUserId();
+    User user = userId == null ? null : userService.getById(userId);
     if (user == null || user.getStatus() != cn.taketoday.blog.model.enums.UserStatus.NORMAL) {
       return null;
     }
-    apiKey.setLastUsedAt(Instant.now());
-    entityManager.updateById(apiKey);
+    recordUse(apiKey);
     return user;
+  }
+
+  public void recordUse(ApiKey apiKey) {
+    ApiKey update = new ApiKey();
+    update.setId(apiKey.getId());
+    Instant now = Instant.now();
+    update.setLastUsedAt(now);
+    entityManager.updateById(update);
+    apiKey.setLastUsedAt(now);
+  }
+
+  public List<ApiKey> findByBloggerId(int bloggerId) {
+    return entityManager.find(ApiKey.class, Map.of("bloggerId", bloggerId));
+  }
+
+  @Transactional
+  public void removeForBlogger(long id, int bloggerId, boolean delete) {
+    ApiKey key = entityManager.findById(ApiKey.class, id);
+    if (key != null && Objects.equals(key.getBloggerId(), bloggerId)) {
+      if (delete) {
+        entityManager.delete(ApiKey.class, id);
+      }
+      else if (!key.revoked()) {
+        key.setRevokedAt(Instant.now());
+        entityManager.updateById(key);
+      }
+    }
   }
 
   @Transactional

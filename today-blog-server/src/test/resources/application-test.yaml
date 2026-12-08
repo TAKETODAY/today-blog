@@ -33,3 +33,10 @@ logging:
 flyway:
   enabled: true
   baseline-version: 0.0.0
+
+blog:
+  auth:
+    passkey:
+      enabled: true
+      rp-id: localhost
+      origins: http://localhost:8080

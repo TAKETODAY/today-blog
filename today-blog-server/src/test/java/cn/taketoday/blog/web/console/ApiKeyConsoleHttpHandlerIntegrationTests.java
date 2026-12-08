@@ -34,6 +34,7 @@ import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
 import infra.core.ParameterizedTypeReference;
 import infra.http.MediaType;
+import infra.jdbc.core.JdbcTemplate;
 import infra.persistence.EntityManager;
 import infra.session.SessionRepository;
 import infra.test.web.mock.assertj.MockMvcTester;
@@ -63,13 +64,14 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
   @Autowired
   private BloggerService bloggers;
 
+  @Autowired
+  private JdbcTemplate jdbc;
+
   private User owner;
 
   @Test
   void bloggerKeyCanAccessConsoleWithoutSessionPrivileges() {
-    Blogger blogger = new Blogger();
-    blogger.setEmail(owner.getEmail());
-    bloggers.setBlogger(blogger);
+    jdbc.update("insert into blogger (name, email) values (?, ?)", "API Key owner", owner.getEmail());
     try {
       String value = service.create("blogger", owner).value();
       mvc.get().uri("/api/console/api-keys").header("X-API-Key", value)

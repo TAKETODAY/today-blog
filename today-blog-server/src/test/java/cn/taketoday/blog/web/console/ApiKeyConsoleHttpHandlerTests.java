@@ -24,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 
 import cn.taketoday.blog.model.ApiKey;
+import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.model.User;
 import cn.taketoday.blog.service.ApiKeyService;
 
@@ -43,6 +44,8 @@ class ApiKeyConsoleHttpHandlerTests {
 
   private final User owner = new User(42L);
 
+  private final Blogger blogger = new Blogger(21);
+
   @Test
   void createReturnsSecretFromService() {
     ApiKey key = new ApiKey();
@@ -50,7 +53,7 @@ class ApiKeyConsoleHttpHandlerTests {
     request.name = "automation";
     when(service.create("automation", owner)).thenReturn(new ApiKeyService.CreatedApiKey(key, "tbk_secret"));
 
-    ApiKeyConsoleHttpHandler.CreatedApiKey response = handler.create(request, owner);
+    ApiKeyConsoleHttpHandler.CreatedApiKey response = handler.create(request, owner, blogger);
 
     assertThat(response.apiKey()).isSameAs(key);
     assertThat(response.value()).isEqualTo("tbk_secret");
@@ -61,19 +64,19 @@ class ApiKeyConsoleHttpHandlerTests {
   void listUsesCurrentUserId() {
     List<ApiKey> keys = List.of(new ApiKey());
     when(service.findByUserId(42L)).thenReturn(keys);
-    assertThat(handler.list(owner)).isSameAs(keys);
+    assertThat(handler.list(owner, blogger)).isSameAs(keys);
     verify(service).findByUserId(42L);
   }
 
   @Test
   void deleteUsesCurrentUserId() {
-    handler.delete(7L, owner);
+    handler.delete(7L, owner, blogger);
     verify(service).deleteById(7L, 42L);
   }
 
   @Test
   void revokeUsesCurrentUserId() {
-    handler.revoke(7L, owner);
+    handler.revoke(7L, owner, blogger);
     verify(service).revoke(7L, 42L);
   }
 

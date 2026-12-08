@@ -141,7 +141,7 @@ class CommentHttpHandler {
       }
     }
 
-    if (loginInfo.isLoggedIn()) {
+    if (loginInfo.getLoginUser() != null) {
       comment.setUserId(loginInfo.getLoginUserId());
     }
 
