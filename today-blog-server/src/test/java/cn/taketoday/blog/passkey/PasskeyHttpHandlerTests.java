@@ -76,6 +76,9 @@ class PasskeyHttpHandlerTests {
 
   private static final String ORIGIN = "http://localhost:8080";
 
+  private static final List<String> SETTING_NAMES = List.of(
+          PasskeySettings.ENABLED, PasskeySettings.RELYING_PARTY_ID, PasskeySettings.ORIGINS, PasskeySettings.REVISION);
+
   @Autowired
   MockMvcTester mvc;
 
@@ -97,13 +100,13 @@ class PasskeyHttpHandlerTests {
   @Autowired
   OptionService options;
 
-  private Option originalSettings;
+  private List<Option> originalSettings;
 
   private int bloggerId;
 
   @BeforeEach
   void createBloggerWithoutUser() {
-    originalSettings = entities.findById(Option.class, PasskeySettings.OPTION);
+    originalSettings = SETTING_NAMES.stream().map(name -> entities.findById(Option.class, name)).toList();
     settings.save(true, "localhost", ORIGIN);
     Blogger blogger = new Blogger();
     blogger.setName("Passkey owner");
@@ -133,9 +136,11 @@ class PasskeyHttpHandlerTests {
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"settings-boundary\"}").exchange();
     String apiKey = JsonMapper.builder().build().readTree(key.getResponse().getContentAsByteArray()).path("value").asString();
     mvc.get().uri(BASE + "/settings").header("X-API-Key", apiKey).assertThat().hasStatus(404);
-    mvc.put().uri("/api/console/options").header(HEADER_AUTHENTICATION_INFO, owner).header("X-API-Key", apiKey)
-            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"auth.passkey\",\"value\":\"{}\"}")
-            .assertThat().hasStatus(400);
+    for (String name : SETTING_NAMES) {
+      mvc.put().uri("/api/console/options").header(HEADER_AUTHENTICATION_INFO, owner)
+              .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"%s\",\"value\":\"\"}".formatted(name))
+              .assertThat().hasStatus(400);
+    }
 
     putSettings(owner, true, "localhost", ORIGIN, "wrong password").assertThat().hasStatus(400);
     putSettings(owner, true, "localhost", "http://example.org", "backup password").assertThat().hasStatus(400);
@@ -143,10 +148,15 @@ class PasskeyHttpHandlerTests {
     putSettings(owner, true, "localhost", ORIGIN, "backup password").assertThat().hasStatusOk().bodyJson()
             .extractingPath("$.origins").isEqualTo(ORIGIN);
     mvc.get().uri(BASE + "/status").assertThat().hasStatusOk().bodyJson().extractingPath("$.enabled").isEqualTo(true);
-    assertThat(options.publicOptions()).doesNotContainKey(PasskeySettings.OPTION);
-    assertThat(entities.findById(Option.class, PasskeySettings.OPTION).getValue()).contains(ORIGIN);
+    assertThat(options.publicOptions()).doesNotContainKeys(SETTING_NAMES.toArray(String[]::new));
+    assertThat(entities.findById(Option.class, PasskeySettings.ENABLED).getValue()).isEqualTo("true");
+    assertThat(entities.findById(Option.class, PasskeySettings.RELYING_PARTY_ID).getValue()).isEqualTo("localhost");
+    assertThat(entities.findById(Option.class, PasskeySettings.ORIGINS).getValue()).isEqualTo(ORIGIN);
+    String revision = entities.findById(Option.class, PasskeySettings.REVISION).getValue();
+    assertThat(revision).isNotBlank();
 
     putSettings(owner, false, "localhost", ORIGIN, "backup password").assertThat().hasStatusOk();
+    assertThat(settings.current().revision()).isNotBlank().isNotEqualTo(revision);
     mvc.post().uri(BASE + "/login/options").header("Origin", ORIGIN).assertThat().hasStatus(404);
     mvc.get().uri(BASE + "/settings").header(HEADER_AUTHENTICATION_INFO, owner)
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.rpId").isEqualTo("localhost");

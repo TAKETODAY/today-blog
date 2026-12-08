@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -29,8 +30,6 @@ import cn.taketoday.blog.model.Option;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.OptionService;
 import infra.stereotype.Component;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 保存在站点 Options 中的 WebAuthn 信任边界。
@@ -41,9 +40,15 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class PasskeySettings {
 
-  public static final String OPTION = "auth.passkey";
+  private static final String PREFIX = "auth.passkey.";
 
-  private static final JsonMapper json = JsonMapper.builder().build();
+  static final String ENABLED = PREFIX + "enabled";
+
+  static final String RELYING_PARTY_ID = PREFIX + "relyingPartyId";
+
+  static final String ORIGINS = PREFIX + "origins";
+
+  static final String REVISION = PREFIX + "revision";
 
   private static final Policy DISABLED = new Policy(false, "", Set.of(), "");
 
@@ -53,22 +58,21 @@ public class PasskeySettings {
     this.options = options;
   }
 
+  public static boolean isManagedOption(@Nullable String name) {
+    return name != null && name.startsWith(PREFIX);
+  }
+
   Policy current() {
-    String value = options.getOptionValue(OPTION);
-    if (value != null) {
-      try {
-        var node = json.readTree(value);
-        Policy policy = parse(node.path("enabled").asBoolean(false), node.path("rpId").asString(""),
-                node.path("origins").asString(""), node.path("revision").asString(""));
-        if (policy != null) {
-          return policy;
-        }
-      }
-      catch (JacksonException ignored) {
-        // Malformed stored settings must not prevent password login or settings recovery.
-      }
+    var snapshot = options.getOptionsMap();
+    String enabled = snapshot.get(ENABLED);
+    String rpId = snapshot.get(RELYING_PARTY_ID);
+    String origins = snapshot.get(ORIGINS);
+    String revision = snapshot.get(REVISION);
+    if ((!"true".equals(enabled) && !"false".equals(enabled)) || rpId == null || origins == null || revision == null) {
+      return DISABLED;
     }
-    return DISABLED;
+    Policy policy = parse(Boolean.parseBoolean(enabled), rpId, origins, revision);
+    return policy != null ? policy : DISABLED;
   }
 
   Policy save(boolean enabled, String rpId, String origins) {
@@ -76,12 +80,18 @@ public class PasskeySettings {
     if (policy == null) {
       throw new ProblemException(PasskeyProblems.INVALID_SETTINGS);
     }
-    var node = json.createObjectNode().put("enabled", policy.enabled()).put("rpId", policy.rpId())
-            .put("origins", policy.originList()).put("revision", policy.revision());
-    Option option = new Option(OPTION, node.toString());
-    option.setOpen(false);
-    options.update(option);
+    options.update(List.of(
+            privateOption(ENABLED, Boolean.toString(policy.enabled())),
+            privateOption(RELYING_PARTY_ID, policy.rpId()),
+            privateOption(ORIGINS, policy.originList()),
+            privateOption(REVISION, policy.revision())));
     return policy;
+  }
+
+  private static Option privateOption(String name, String value) {
+    Option option = new Option(name, value);
+    option.setOpen(false);
+    return option;
   }
 
   private static @Nullable Policy parse(boolean enabled, String rpId, String origins, String revision) {

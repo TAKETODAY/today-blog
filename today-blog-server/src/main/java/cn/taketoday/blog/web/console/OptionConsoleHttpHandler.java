@@ -74,7 +74,7 @@ class OptionConsoleHttpHandler {
   @Logging(title = "更新系统变量", content = "更新: #{#option.name} = #{#option.value}")
   public void update(@RequestBody Option option) {
     // Match the exact stored name before letting the database compare identifiers with its collation.
-    if (PasskeySettings.OPTION.equals(option.getName())
+    if (PasskeySettings.isManagedOption(option.getName())
             || !optionsService.getOptionsMap().containsKey(option.getName())) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
