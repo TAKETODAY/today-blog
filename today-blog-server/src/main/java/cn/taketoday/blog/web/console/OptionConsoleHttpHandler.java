@@ -21,6 +21,9 @@ import org.jspecify.annotations.Nullable;
 
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.model.Option;
+import cn.taketoday.blog.passkey.PasskeySettings;
+import cn.taketoday.blog.problem.CommonProblems;
+import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.OptionService;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
@@ -63,6 +66,11 @@ class OptionConsoleHttpHandler {
   @PUT
   @Logging(title = "更新系统变量", content = "更新: #{#option.name} = #{#option.value}")
   public void update(@RequestBody Option option) {
+    // Match the exact stored name before letting the database compare identifiers with its collation.
+    if (PasskeySettings.OPTION.equals(option.getName())
+            || !optionsService.getOptionsMap().containsKey(option.getName())) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
     optionsService.update(option);
   }
 

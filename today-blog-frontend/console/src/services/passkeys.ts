@@ -13,6 +13,20 @@ export type Passkey = {
   revokedAt?: string;
 };
 
+export type PasskeySettings = { enabled: boolean; rpId: string; origins: string };
+
+export async function getPasskeySettings(): Promise<PasskeySettings> {
+  const { data } = await http.get(`${base}/settings`);
+  if (typeof data?.enabled !== 'boolean' || typeof data.rpId !== 'string' || typeof data.origins !== 'string') {
+    throw new Error('Invalid Passkey settings response');
+  }
+  return data;
+}
+
+export async function savePasskeySettings(settings: PasskeySettings, password: string): Promise<PasskeySettings> {
+  return (await http.put(`${base}/settings`, { ...settings, password })).data;
+}
+
 export function passkeyStatus(): Promise<{ enabled: boolean; loginAvailable: boolean }> {
   return webAuthn.passkeyStatus(http);
 }

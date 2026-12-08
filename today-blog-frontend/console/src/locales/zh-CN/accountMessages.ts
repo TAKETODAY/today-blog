@@ -1,7 +1,12 @@
 export default {
   'passkey.title': 'Passkey',
   'passkey.disabled': '此站点尚未启用 Passkey',
-  'passkey.enableHint': '请在服务端设置 {setting}，配置 RP ID 和允许的 Origin 后重启服务。',
+  'passkey.configure': '配置 Passkey',
+  'passkey.saveSettings': '保存配置',
+  'passkey.enable': '启用 Passkey 登录',
+  'passkey.rpIdHint': '只填域名，不带协议、端口或路径。更改 RP ID 后需要重新绑定凭据。',
+  'passkey.origins': '允许的 Origin',
+  'passkey.originsHint': '填写浏览器访问的来源，含协议和非默认端口，不带路径。多个来源可换行填写。',
   'passkey.statusFailed': '无法确认 Passkey 是否已启用',
   'passkey.signIn': '使用 Passkey 登录',
   'passkey.unsupportedLogin': '当前浏览器或连接不支持 Passkey，请使用密码登录。',

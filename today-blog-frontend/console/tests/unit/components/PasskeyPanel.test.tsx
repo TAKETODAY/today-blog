@@ -9,7 +9,7 @@ jest.mock('@umijs/max', () => ({
 }));
 
 const get = http.get as jest.Mock;
-const statusUrl = '/api/auth/passkeys/status';
+const settingsUrl = '/api/auth/passkeys/settings';
 const listUrl = '/api/auth/passkeys';
 
 describe('PasskeyPanel', () => {
@@ -42,20 +42,20 @@ describe('PasskeyPanel', () => {
   }
 
   it('explains why passkeys are unavailable when disabled on the server', async () => {
-    get.mockResolvedValueOnce({ data: { enabled: false } });
+    get.mockResolvedValueOnce({ data: { enabled: false, rpId: '', origins: '' } });
 
     await render();
 
     expect(container.textContent).toContain('此站点尚未启用 Passkey');
-    expect(container.textContent).toContain('blog.auth.passkey');
+    expect(container.textContent).toContain('配置 Passkey');
     expect(container.textContent).not.toContain('添加 Passkey');
-    expect(get).toHaveBeenCalledWith(statusUrl);
+    expect(get).toHaveBeenCalledWith(settingsUrl);
     expect(get).not.toHaveBeenCalledWith(listUrl);
   });
 
   it('shows a retry when status fails and loads the list after retry', async () => {
     get.mockRejectedValueOnce(new Error('Network error'))
-      .mockResolvedValueOnce({ data: { enabled: true } })
+      .mockResolvedValueOnce({ data: { enabled: true, rpId: 'localhost', origins: 'http://localhost:8080' } })
       .mockResolvedValueOnce({ data: [] });
 
     await render();
@@ -71,7 +71,7 @@ describe('PasskeyPanel', () => {
     });
 
     expect(container.textContent).toContain('还没有添加 Passkey');
-    expect(get.mock.calls).toEqual([[statusUrl], [statusUrl], [listUrl]]);
+    expect(get.mock.calls).toEqual([[settingsUrl], [settingsUrl], [listUrl]]);
   });
 
   it('treats an unexpected response as a status error', async () => {

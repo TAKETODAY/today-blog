@@ -22,13 +22,18 @@ import org.jspecify.annotations.Nullable;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
-import infra.beans.factory.annotation.Value;
+import cn.taketoday.blog.model.Option;
+import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.service.OptionService;
 import infra.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 部署时显式指定的 WebAuthn 信任边界。
+ * 保存在站点 Options 中的 WebAuthn 信任边界。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/08
@@ -36,31 +41,70 @@ import infra.stereotype.Component;
 @Component
 public class PasskeySettings {
 
-  final boolean enabled;
+  public static final String OPTION = "auth.passkey";
 
-  final String rpId;
+  private static final JsonMapper json = JsonMapper.builder().build();
 
-  final Set<String> origins;
+  private static final Policy DISABLED = new Policy(false, "", Set.of(), "");
 
-  public PasskeySettings(@Value("${blog.auth.passkey.enabled:false}") boolean enabled,
-          @Value("${blog.auth.passkey.rp-id:}") String rpId,
-          @Value("${blog.auth.passkey.origins:}") String origins) {
-    this.enabled = enabled;
-    this.rpId = rpId.trim();
-    this.origins = enabled ? Arrays.stream(origins.split(",", -1)).map(String::trim)
-            .collect(Collectors.toUnmodifiableSet()) : Set.of();
-    if (enabled && (!this.rpId.matches("localhost|[a-z0-9-]+(\\.[a-z0-9-]+)+")
-            || this.origins.stream().anyMatch(origin -> !validOrigin(origin)))) {
-      throw new IllegalArgumentException("Invalid blog.auth.passkey RP ID or origins");
+  private final OptionService options;
+
+  public PasskeySettings(OptionService options) {
+    this.options = options;
+  }
+
+  Policy current() {
+    String value = options.getOptionValue(OPTION);
+    if (value != null) {
+      try {
+        var node = json.readTree(value);
+        Policy policy = parse(node.path("enabled").asBoolean(false), node.path("rpId").asString(""),
+                node.path("origins").asString(""), node.path("revision").asString(""));
+        if (policy != null) {
+          return policy;
+        }
+      }
+      catch (JacksonException ignored) {
+        // Malformed stored settings must not prevent password login or settings recovery.
+      }
     }
+    return DISABLED;
   }
 
-  public boolean permits(@Nullable String origin) {
-    return enabled && origin != null && origins.contains(origin);
+  Policy save(boolean enabled, String rpId, String origins) {
+    Policy policy = parse(enabled, rpId, origins, UUID.randomUUID().toString());
+    if (policy == null) {
+      throw new ProblemException(PasskeyProblems.INVALID_SETTINGS);
+    }
+    var node = json.createObjectNode().put("enabled", policy.enabled()).put("rpId", policy.rpId())
+            .put("origins", policy.originList()).put("revision", policy.revision());
+    Option option = new Option(OPTION, node.toString());
+    option.setOpen(false);
+    options.update(option);
+    return policy;
   }
 
-  private boolean validOrigin(String origin) {
-    URI uri = URI.create(origin);
+  private static @Nullable Policy parse(boolean enabled, String rpId, String origins, String revision) {
+    String domain = rpId.trim();
+    Set<String> allowedOrigins = origins.isBlank() ? Set.of() : Arrays.stream(origins.split("[,\\r\\n]+", -1))
+            .map(String::trim).filter(origin -> !origin.isEmpty()).collect(Collectors.toUnmodifiableSet());
+    if ((enabled && (domain.isEmpty() || allowedOrigins.isEmpty())) || (domain.isEmpty() && !allowedOrigins.isEmpty())
+            || (!domain.isEmpty() && (domain.length() > 253
+            || !domain.matches("localhost|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+")))
+            || allowedOrigins.stream().anyMatch(origin -> !validOrigin(domain, origin))) {
+      return null;
+    }
+    return new Policy(enabled, domain, allowedOrigins, revision);
+  }
+
+  private static boolean validOrigin(String rpId, String origin) {
+    URI uri;
+    try {
+      uri = URI.create(origin);
+    }
+    catch (IllegalArgumentException ignored) {
+      return false;
+    }
     String host = uri.getHost();
     if (host == null || (!host.equals(rpId) && !host.endsWith("." + rpId))) {
       return false;
@@ -76,5 +120,16 @@ public class PasskeySettings {
       canonical += ":" + port;
     }
     return origin.equals(canonical);
+  }
+
+  record Policy(boolean enabled, String rpId, Set<String> origins, String revision) {
+
+    boolean permits(@Nullable String origin) {
+      return enabled && origin != null && origins.contains(origin);
+    }
+
+    String originList() {
+      return origins.stream().sorted().collect(Collectors.joining("\n"));
+    }
   }
 }

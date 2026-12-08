@@ -71,16 +71,38 @@ async function run() {
     };
     await signInWithPassword();
 
+    await clickText(page, 'button', '配置 Passkey');
+    await page.waitForSelector('.ant-modal input[maxlength="253"]', { visible: true });
+    const toggle = '.ant-modal button[role="switch"]';
+    if (await page.$eval(toggle, button => button.getAttribute('aria-checked') === 'false')) {
+      await page.click(toggle);
+    }
+    const fill = async (selector, value) => {
+      await page.click(selector, { clickCount: 3 });
+      await page.type(selector, value);
+    };
+    await fill('.ant-modal input[maxlength="253"]', 'localhost');
+    await fill('.ant-modal textarea', new URL(base).origin);
+    const actionPassword = '#passkey-action_password';
+    await page.type(actionPassword, password);
+    const [saved] = await Promise.all([
+      page.waitForResponse(response => response.url().endsWith('/api/auth/passkeys/settings')
+        && response.request().method() === 'PUT'),
+      page.keyboard.press('Enter'),
+    ]);
+    assert.equal(saved.status(), 200, await saved.text());
+    await page.waitForSelector('.ant-modal-wrap', { hidden: true });
+
     const enroll = async name => {
       await page.reload();
       await clickText(page, 'button', '添加 Passkey');
       await page.waitForSelector('.ant-modal input[maxlength="80"]', { visible: true });
       await page.type('.ant-modal input[maxlength="80"]', name);
-      await page.type('.ant-modal input[type="password"]', password);
+      await page.type(actionPassword, password);
       const options = page.waitForResponse(response => response.url().endsWith('/api/auth/passkeys/registration/options'));
       const done = page.waitForResponse(response => response.url().endsWith('/api/auth/passkeys/registration'));
       done.catch(() => {});
-      await clickText(page, '.ant-modal-footer button', '添加 Passkey');
+      await page.keyboard.press('Enter');
       const optionsResponse = await options;
       assert.equal(optionsResponse.status(), 200, await optionsResponse.text());
       const response = await done.catch(error => {

@@ -17,6 +17,7 @@
 
 package cn.taketoday.blog.passkey;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,11 +35,14 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 import cn.taketoday.blog.model.Blogger;
+import cn.taketoday.blog.model.Option;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.BloggerService;
+import cn.taketoday.blog.service.OptionService;
 import cn.taketoday.blog.util.PasswordEncoder;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
@@ -87,16 +91,71 @@ class PasskeyHttpHandlerTests {
   @Autowired
   PasskeyRepository credentials;
 
+  @Autowired
+  PasskeySettings settings;
+
+  @Autowired
+  OptionService options;
+
+  private Option originalSettings;
+
   private int bloggerId;
 
   @BeforeEach
   void createBloggerWithoutUser() {
+    originalSettings = entities.findById(Option.class, PasskeySettings.OPTION);
+    settings.save(true, "localhost", ORIGIN);
     Blogger blogger = new Blogger();
     blogger.setName("Passkey owner");
     blogger.setEmail("passkey@example.test");
     blogger.setPasswd(encoder.encode("backup password"));
     entities.persist(blogger);
     bloggerId = blogger.getId();
+  }
+
+  @AfterEach
+  void restoreSettings() {
+    options.update(originalSettings);
+  }
+
+  @Test
+  void persistsPasskeySettingsAndAppliesChangesImmediately() {
+    settings.save(false, "", "");
+    var anonymous = sessions.retrieveSession("anonymous-settings");
+    Blogger.unbind(anonymous);
+    mvc.get().uri(BASE + "/settings").header(HEADER_AUTHENTICATION_INFO, anonymous.getId())
+            .assertThat().hasStatus(401);
+
+    String owner = bloggerSession("passkey-settings");
+    mvc.get().uri(BASE + "/settings").header(HEADER_AUTHENTICATION_INFO, owner)
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.enabled").isEqualTo(false);
+    var key = mvc.post().uri("/api/console/api-keys").header(HEADER_AUTHENTICATION_INFO, owner)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"settings-boundary\"}").exchange();
+    String apiKey = JsonMapper.builder().build().readTree(key.getResponse().getContentAsByteArray()).path("value").asString();
+    mvc.get().uri(BASE + "/settings").header("X-API-Key", apiKey).assertThat().hasStatus(404);
+    mvc.put().uri("/api/console/options").header(HEADER_AUTHENTICATION_INFO, owner).header("X-API-Key", apiKey)
+            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"auth.passkey\",\"value\":\"{}\"}")
+            .assertThat().hasStatus(400);
+
+    putSettings(owner, true, "localhost", ORIGIN, "wrong password").assertThat().hasStatus(400);
+    putSettings(owner, true, "localhost", "http://example.org", "backup password").assertThat().hasStatus(400);
+    assertThat(settings.current().enabled()).isFalse();
+    putSettings(owner, true, "localhost", ORIGIN, "backup password").assertThat().hasStatusOk().bodyJson()
+            .extractingPath("$.origins").isEqualTo(ORIGIN);
+    mvc.get().uri(BASE + "/status").assertThat().hasStatusOk().bodyJson().extractingPath("$.enabled").isEqualTo(true);
+    assertThat(options.publicOptions()).doesNotContainKey(PasskeySettings.OPTION);
+    assertThat(entities.findById(Option.class, PasskeySettings.OPTION).getValue()).contains(ORIGIN);
+
+    putSettings(owner, false, "localhost", ORIGIN, "backup password").assertThat().hasStatusOk();
+    mvc.post().uri(BASE + "/login/options").header("Origin", ORIGIN).assertThat().hasStatus(404);
+    mvc.get().uri(BASE + "/settings").header(HEADER_AUTHENTICATION_INFO, owner)
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.rpId").isEqualTo("localhost");
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder putSettings(String owner, boolean enabled, String rpId, String origins, String password) {
+    return mvc.put().uri(BASE + "/settings").header(HEADER_AUTHENTICATION_INFO, owner)
+            .contentType(MediaType.APPLICATION_JSON).content(JsonMapper.builder().build().writeValueAsString(
+                    Map.of("enabled", enabled, "rpId", rpId, "origins", origins, "password", password)));
   }
 
   @Test
@@ -316,10 +375,13 @@ class PasskeyHttpHandlerTests {
     var bloggers = mock(BloggerService.class);
     when(bloggers.activeAccount()).thenReturn(new Blogger(bloggerId));
     when(repository.activeCredentialIds(bloggerId)).thenReturn(List.of(new byte[] { 1 }));
-    var passkeys = new PasskeyService(new PasskeySettings(true, "localhost", ORIGIN), repository, bloggers, encoder, time::get);
+    var settings = mock(PasskeySettings.class);
+    var policy = new PasskeySettings.Policy(true, "localhost", Set.of(ORIGIN), "test");
+    when(settings.current()).thenReturn(policy);
+    var passkeys = new PasskeyService(settings, repository, bloggers, encoder, time::get);
     Session session = mock(Session.class);
     when(session.getId()).thenReturn("expires");
-    assertThat(passkeys.startLogin(session, ORIGIN)).isNotNull();
+    assertThat(passkeys.startLogin(session, ORIGIN, policy)).isNotNull();
     clearInvocations(repository);
     time.set(Duration.ofMinutes(3).toNanos());
 

@@ -1,7 +1,12 @@
 export default {
   'passkey.title': 'Passkeys',
   'passkey.disabled': 'Passkeys are not enabled on this site',
-  'passkey.enableHint': 'Enable {setting} on the server, configure the RP ID and allowed origins, then restart the service.',
+  'passkey.configure': 'Configure passkeys',
+  'passkey.saveSettings': 'Save settings',
+  'passkey.enable': 'Enable passkey sign-in',
+  'passkey.rpIdHint': 'Use a domain without a scheme, port, or path. Changing the RP ID requires enrolling new passkeys.',
+  'passkey.origins': 'Allowed origins',
+  'passkey.originsHint': 'Enter browser origins including the scheme and any non-default port, without a path. Use one origin per line.',
   'passkey.statusFailed': 'Could not check whether passkeys are enabled',
   'passkey.signIn': 'Sign in with a passkey',
   'passkey.unsupportedLogin': 'This browser or connection does not support passkeys. Sign in with your password.',

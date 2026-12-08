@@ -39,6 +39,7 @@ import infra.session.SessionManagerOperations;
 import infra.web.ServerHttpExchange;
 import infra.web.annotation.GET;
 import infra.web.annotation.POST;
+import infra.web.annotation.PUT;
 import infra.web.annotation.PathVariable;
 import infra.web.annotation.RequestBody;
 import infra.web.annotation.RequestMapping;
@@ -46,6 +47,7 @@ import infra.web.annotation.ResponseStatus;
 import infra.web.annotation.RestController;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
@@ -73,21 +75,36 @@ class PasskeyHttpHandler {
   @GET("/status")
   public Map<String, Boolean> status(ServerHttpExchange exchange) {
     noStore(exchange);
-    return Map.of("enabled", settings.enabled, "loginAvailable", settings.enabled && passkeys.hasActivePasskeys());
+    boolean enabled = settings.current().enabled();
+    return Map.of("enabled", enabled, "loginAvailable", enabled && passkeys.hasActivePasskeys());
+  }
+
+  @GET("/settings")
+  public SettingsView settings(ServerHttpExchange exchange) {
+    managementSession(exchange);
+    return SettingsView.from(settings.current());
+  }
+
+  @PUT(path = "/settings", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
+  public SettingsView updateSettings(ServerHttpExchange exchange, @Valid @RequestBody SettingsForm form) {
+    passkeys.confirmPassword(managementSession(exchange), form.password());
+    return SettingsView.from(settings.save(form.enabled(), form.rpId(), form.origins()));
   }
 
   @POST("/login/options")
   @RequestLimit(count = 15, unit = TimeUnit.MINUTES, authentication = true)
   public ResponseEntity<String> loginOptions(ServerHttpExchange exchange) {
-    String origin = trustedOrigin(exchange);
-    String options = passkeys.startLogin(sessions.getSession(exchange), origin);
+    var policy = settings.current();
+    String origin = trustedOrigin(exchange, policy);
+    String options = passkeys.startLogin(sessions.getSession(exchange), origin, policy);
     return options == null ? ResponseEntity.noContent().build() : json(options);
   }
 
   @POST(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
   @RequestLimit(count = 15, unit = TimeUnit.MINUTES, authentication = true)
   public BloggerSessionView login(ServerHttpExchange exchange, @RequestBody String response) {
-    String origin = trustedOrigin(exchange);
+    String origin = trustedOrigin(exchange, settings.current());
     Session session = sessions.getSession(exchange, false);
     if (session == null) {
       throw new ProblemException(CommonProblems.INVALID_CREDENTIALS);
@@ -100,21 +117,23 @@ class PasskeyHttpHandler {
   @GET
   @RequestLimit(count = 30, unit = TimeUnit.MINUTES, authentication = true)
   public List<PasskeyRepository.Summary> list(ServerHttpExchange exchange) {
+    requireEnabled(exchange, settings.current());
     return passkeys.list(managementSession(exchange));
   }
 
   @POST(path = "/registration/options", consumes = MediaType.APPLICATION_JSON_VALUE)
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
   public ResponseEntity<String> registrationOptions(ServerHttpExchange exchange, @Valid @RequestBody PasswordForm form) {
-    String origin = trustedOrigin(exchange);
-    return json(passkeys.startRegistration(managementSession(exchange), origin, form.password()));
+    var policy = settings.current();
+    String origin = trustedOrigin(exchange, policy);
+    return json(passkeys.startRegistration(managementSession(exchange), origin, form.password(), policy));
   }
 
   @POST(path = "/registration", consumes = MediaType.APPLICATION_JSON_VALUE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @RequestLimit(count = 10, unit = TimeUnit.MINUTES, authentication = true)
   public void register(ServerHttpExchange exchange, @Valid @RequestBody RegistrationForm form) {
-    String origin = trustedOrigin(exchange);
+    String origin = trustedOrigin(exchange, settings.current());
     passkeys.finishRegistration(managementSession(exchange), origin, form.name(), form.credential());
   }
 
@@ -122,7 +141,7 @@ class PasskeyHttpHandler {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
   public void revoke(ServerHttpExchange exchange, @PathVariable long id, @Valid @RequestBody PasswordForm form) {
-    trustedOrigin(exchange);
+    trustedOrigin(exchange, settings.current());
     passkeys.remove(managementSession(exchange), id, form.password(), false);
   }
 
@@ -130,7 +149,7 @@ class PasskeyHttpHandler {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
   public void delete(ServerHttpExchange exchange, @PathVariable long id, @Valid @RequestBody PasswordForm form) {
-    trustedOrigin(exchange);
+    trustedOrigin(exchange, settings.current());
     passkeys.remove(managementSession(exchange), id, form.password(), true);
   }
 
@@ -143,10 +162,10 @@ class PasskeyHttpHandler {
     return session;
   }
 
-  private String trustedOrigin(ServerHttpExchange exchange) {
-    browserOnly(exchange);
+  private String trustedOrigin(ServerHttpExchange exchange, PasskeySettings.Policy policy) {
+    requireEnabled(exchange, policy);
     String origin = exchange.getHeader(HttpHeaders.ORIGIN);
-    if (origin == null || !settings.permits(origin)) {
+    if (origin == null || !policy.permits(origin)) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
     return origin;
@@ -154,7 +173,14 @@ class PasskeyHttpHandler {
 
   private void browserOnly(ServerHttpExchange exchange) {
     noStore(exchange);
-    if (!settings.enabled || identities.usesApiKey(exchange)) {
+    if (identities.usesApiKey(exchange)) {
+      throw new ProblemException(CommonProblems.NOT_FOUND);
+    }
+  }
+
+  private void requireEnabled(ServerHttpExchange exchange, PasskeySettings.Policy policy) {
+    browserOnly(exchange);
+    if (!policy.enabled()) {
       throw new ProblemException(CommonProblems.NOT_FOUND);
     }
   }
@@ -169,6 +195,18 @@ class PasskeyHttpHandler {
 
   @NullUnmarked
   record PasswordForm(@NotBlank @Size(max = 256) String password) {
+  }
+
+  @NullUnmarked
+  record SettingsForm(@NotNull Boolean enabled, @NotNull @Size(max = 253) String rpId,
+          @NotNull @Size(max = 8192) String origins, @NotBlank @Size(max = 256) String password) {
+  }
+
+  record SettingsView(boolean enabled, String rpId, String origins) {
+
+    static SettingsView from(PasskeySettings.Policy policy) {
+      return new SettingsView(policy.enabled(), policy.rpId(), policy.originList());
+    }
   }
 
   @NullUnmarked

@@ -28,6 +28,7 @@ import infra.http.HttpStatus;
  */
 enum PasskeyProblems implements Problem {
 
+  INVALID_SETTINGS("passkey.invalid_settings", HttpStatus.BAD_REQUEST),
   VERIFICATION_FAILED("passkey.verification_failed", HttpStatus.BAD_REQUEST),
   PASSWORD_REQUIRED("passkey.recovery_password_required", HttpStatus.CONFLICT),
   ALREADY_REGISTERED("passkey.already_registered", HttpStatus.CONFLICT);

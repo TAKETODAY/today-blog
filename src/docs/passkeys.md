@@ -4,20 +4,14 @@ Passkey 直接绑定 `blogger.id`。公开博客和后台的密码登录统一�
 
 ## 启用
 
-安装向导创建博主账号后，先到后台验证博主邮箱和密码。已有站点请先备份，升级启动时 Flyway 会执行 `v4.1__passkeys.sql`。在服务端 `application.yaml`（标准部署为 `/etc/today-blog/application.yaml`）中加入并重启：
+Passkey 默认关闭。用博主密码登录后台，打开 **系统 → 账号设置 → Passkey → 配置 Passkey**。打开「启用 Passkey 登录」，填写 RP ID 和允许的 Origin，再输入当前密码保存。配置保存在站点 Options 中，保存后立即生效。
 
-```yaml
-blog:
-  auth:
-    passkey:
-      enabled: true
-      rp-id: blog.example.com
-      origins: https://blog.example.com
-```
+例如，若公开博客和后台都在 `https://blog.example.com`，RP ID 填 `blog.example.com`，允许的 Origin 填 `https://blog.example.com`。
 
-- 默认不启用 Passkey。正式环境使用 HTTPS；填浏览器看到的 Origin（协议、域名和非默认端口，无路径或尾部斜线），不要填写代理上游地址。多个 Origin 以逗号分隔。RP ID 不含协议、端口和路径，建议使用后台的完整域名。
+- 从旧版升级后，原 YAML 中的 Passkey 设置不再读取。请在后台重新填入原来的 RP ID 与 Origin 并启用；原 RP ID 下已绑定的凭据可以继续使用。关闭开关不会删除凭据或退出当前会话。
+- 正式环境使用 HTTPS；填浏览器看到的 Origin（协议、域名和非默认端口，无路径或尾部斜线），不要填写代理上游地址。多个 Origin 可换行填写。RP ID 不含协议、端口和路径，建议使用后台的完整域名。
 - 测试站使用独立 RP ID 和数据库。RP ID 变更后旧凭据不能用于新域名；迁移时先确认密码可用，再用密码登录新站绑定新凭据。
-- 本地开发可使用 `rp-id: localhost`，并将浏览器实际访问的地址加入 `origins`：公开博客开发服务为 `http://localhost:3000`，后台开发服务为 `http://localhost:8000`；直接访问内嵌前端时使用 `http://localhost:8080`。如浏览器未通过 HTTP 发送会话 Cookie，只在本地将 `server.session.cookie.secure` 设为 `false`。
+- 本地开发可将 RP ID 填为 `localhost`，并添加浏览器实际访问的 Origin：公开博客开发服务为 `http://localhost:3000`，后台开发服务为 `http://localhost:8000`；直接访问内嵌前端时使用 `http://localhost:8080`。如浏览器未通过 HTTP 发送会话 Cookie，只在本地将 `server.session.cookie.secure` 设为 `false`。
 - `server.session.cookie.path` 默认是 `/api`，确保登录后会话 Cookie 同时适用于 `/api/auth` 和 `/api/console`。如已有自定义配置，请保留这一覆盖范围。
 - 反向代理保留浏览器 `Origin`，不要根据 `Host` 动态生成配置。认证接口按服务端看到的连接地址限流；共用代理的客户端共享配额。建议在代理层也按可信客户端地址限流。两步验证须到达同一个服务实例；服务重启后需重新开始操作。
 - 服务端使用 `webauthn4j-core`，沿用已有凭据的 COSE 公钥和用户句柄。浏览器端使用标准 WebAuthn，建议使用当前版本的 Chrome、Edge、Safari 或 Firefox。指纹、人脸、设备 PIN、支持可发现凭据的 FIDO2 安全密钥，以及手机扫码跨设备认证，取决于浏览器、系统和验证器的支持情况。跨设备认证通常要求两台设备启用蓝牙。旧浏览器可继续使用密码。
@@ -34,10 +28,10 @@ blog:
 
 ## 本地浏览器验证
 
-在启用 Passkey 的临时站点上使用简体中文界面。从 `today-blog-frontend/console` 运行以下命令；通过环境变量提供测试站点的博主邮箱和密码：
+在临时站点上使用简体中文界面。从 `today-blog-frontend/console` 运行以下命令；通过环境变量提供测试站点的博主邮箱和密码：
 
 ```sh
 PASSKEY_TEST_URL=http://localhost:8080/blog-admin/ node tests/passkeys-browser.cjs
 ```
 
-脚本使用 `PASSKEY_TEST_EMAIL`、`PASSKEY_TEST_PASSWORD`，通过 Chrome 虚拟验证器测试两个独立凭据的绑定、免密登录、拒绝重放、撤销和密码回退。站点须允许上述本地 Origin，运行机须安装 Chrome 或 Chromium。
+脚本使用 `PASSKEY_TEST_EMAIL`、`PASSKEY_TEST_PASSWORD`，在后台保存本地 Passkey 配置后，通过 Chrome 虚拟验证器测试两个独立凭据的绑定、免密登录、拒绝重放、撤销和密码回退。运行机须安装 Chrome 或 Chromium。
