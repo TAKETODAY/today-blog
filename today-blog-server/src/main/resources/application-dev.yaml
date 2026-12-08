@@ -63,10 +63,14 @@ task:
 app:
   main:
     lazy-initialization: false
-  admin:
+  console:
     diagnostics:
-      - property_sources
+      - environment
+      - conditions
+      - scheduled_tasks
       - beans
+      - mappings
+      - startup
 
 logging:
   level:
