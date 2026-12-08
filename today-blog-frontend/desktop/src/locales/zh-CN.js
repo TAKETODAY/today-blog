@@ -37,7 +37,6 @@ export default {
   'auth.signInTitle': '欢迎登录',
   'auth.signInWithPasskey': '使用 Passkey 登录',
   'auth.passkeyFailed': '未能使用 Passkey 登录。请重试，或使用密码登录。',
-  'auth.noPasskeys': '没有可用的 Passkey，请使用密码登录。',
   'auth.passkeyUnsupported': '当前浏览器或连接不支持 Passkey，请使用密码登录。',
   'auth.signOutToUseAnother': '确认先退出再登录其他账号吗？',
   'auth.useAnotherAccount': '登录其他账号',

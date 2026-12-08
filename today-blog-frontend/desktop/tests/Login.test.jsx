@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
 import { http } from 'core';
@@ -11,7 +11,7 @@ vi.mock('../src/components/Image', () => ({ default: () => null }));
 vi.mock('../src/services', () => ({ userService: { login: vi.fn() } }));
 
 const getCredential = vi.fn();
-const session = { id: 42, blogger: true, bloggerAccount: true };
+const session = { id: 42 };
 const loginOptions = { data: { publicKey: { challenge: 'AQID', allowCredentials: [{ id: 'BA', type: 'public-key' }] } } };
 
 beforeEach(() => {
@@ -108,9 +108,11 @@ test('shows the password fallback when WebAuthn is unavailable', async () => {
 
 test('hides Passkey sign-in when all Passkeys are revoked', async () => {
   http.get.mockResolvedValue({ data: { enabled: true, loginAvailable: false } });
-  renderLogin();
+  await act(async () => {
+    renderLogin();
+  });
 
-  expect(await screen.findByText(/没有可用的 Passkey/)).toBeInTheDocument();
+  expect(screen.queryByText(/没有可用的 Passkey/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /使用 Passkey 登录/ })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^登\s*录$/ })).toBeEnabled();
   expect(getCredential).not.toHaveBeenCalled();
@@ -122,7 +124,8 @@ test('switches to the password fallback if the last Passkey was revoked after th
 
   fireEvent.click(await screen.findByRole('button', { name: /使用 Passkey 登录/ }));
 
-  expect(await screen.findByText(/没有可用的 Passkey/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('button', { name: /使用 Passkey 登录/ })).not.toBeInTheDocument());
+  expect(screen.queryByText(/没有可用的 Passkey/)).not.toBeInTheDocument();
   expect(screen.queryByText(/未能使用 Passkey 登录/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /^登\s*录$/ })).toBeEnabled();
   expect(getCredential).not.toHaveBeenCalled();

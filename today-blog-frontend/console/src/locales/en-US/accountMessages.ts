@@ -11,7 +11,6 @@ export default {
   'passkey.signIn': 'Sign in with a passkey',
   'passkey.unsupportedLogin': 'This browser or connection does not support passkeys. Sign in with your password.',
   'passkey.signInFailed': 'Passkey sign-in did not complete. Try again or sign in with your password.',
-  'passkey.noPasskeys': 'No passkeys are available. Sign in with your password.',
   'passkey.add': 'Add a passkey',
   'passkey.name': 'Passkey name',
   'passkey.nameExample': 'For example: Work laptop or spare security key',

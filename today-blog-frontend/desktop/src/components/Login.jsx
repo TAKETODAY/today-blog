@@ -44,13 +44,13 @@ function getInitialValue() {
 
 class Login extends React.PureComponent {
 
-  state = { passkeyAvailable: null, pending: null, passkeyFailed: false };
+  state = { passkeyAvailable: false, pending: null, passkeyFailed: false };
 
   componentDidMount() {
     this.mounted = true;
     passkeyStatus(http).then(({ enabled, loginAvailable }) => {
-      if (this.mounted && enabled) {
-        this.setState({ passkeyAvailable: loginAvailable });
+      if (this.mounted) {
+        this.setState({ passkeyAvailable: enabled && loginAvailable });
       }
     }).catch(() => {
       // A failed status check does not block password sign-in.
@@ -160,10 +160,7 @@ class Login extends React.PureComponent {
               {translate('auth.signIn')}
             </Button>
           </Form>
-          {passkeyAvailable === false && (
-            <Alert showIcon type="info" message={translate('auth.noPasskeys')} style={{ marginTop: 12 }}/>
-          )}
-          {passkeyAvailable === true && (
+          {passkeyAvailable && (
             <div style={{ marginTop: 12 }}>
               {passkeyFailed && (
                 <Alert showIcon type="error" message={translate('auth.passkeyFailed')} style={{ marginBottom: 12 }}/>

@@ -165,9 +165,14 @@ async function run() {
     assert.equal(remaining.data.publicKey.allowCredentials[0].id, primaryId);
     assert.equal((await request(page, `${list}/${enrolledPrimary.id}/revoke`, 'POST', { password })).status, 204);
     assert.equal((await request(page, `${list}/login/options`, 'POST')).status, 204);
-    await logout();
-    await page.waitForFunction(() => document.body.textContent.includes('没有可用的 Passkey'));
+    const [statusResponse] = await Promise.all([
+      page.waitForResponse(response => response.url().endsWith(`${list}/status`)),
+      logout(),
+    ]);
+    assert.equal((await statusResponse.json()).loginAvailable, false);
+    await page.waitForSelector('#password');
     assert.ok(!await page.$$eval('button', buttons => buttons.some(button => button.textContent.includes('使用 Passkey 登录'))));
+    assert.ok(!await page.$eval('body', body => body.textContent.includes('没有可用的 Passkey')));
 
     // 撤销不影响密码回退；仅允许删除已撤销的记录。
     await signInWithPassword();

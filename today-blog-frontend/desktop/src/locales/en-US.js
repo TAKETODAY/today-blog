@@ -37,7 +37,6 @@ export default {
   'auth.signInTitle': 'Sign in',
   'auth.signInWithPasskey': 'Sign in with a passkey',
   'auth.passkeyFailed': 'Passkey sign-in did not complete. Try again or sign in with your password.',
-  'auth.noPasskeys': 'No passkeys are available. Sign in with your password.',
   'auth.passkeyUnsupported': 'This browser or connection does not support passkeys. Sign in with your password.',
   'auth.signOutToUseAnother': 'Sign out to use another account?',
   'auth.useAnotherAccount': 'Use another account',

@@ -11,7 +11,6 @@ export default {
   'passkey.signIn': '使用 Passkey 登录',
   'passkey.unsupportedLogin': '当前浏览器或连接不支持 Passkey，请使用密码登录。',
   'passkey.signInFailed': '未能使用 Passkey 登录。请重试，或使用密码登录。',
-  'passkey.noPasskeys': '没有可用的 Passkey，请使用密码登录。',
   'passkey.add': '添加 Passkey',
   'passkey.name': '凭据名称',
   'passkey.nameExample': '例如：工作电脑或备用安全密钥',

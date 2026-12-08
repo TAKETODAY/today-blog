@@ -56,7 +56,7 @@ const goto = () => {
 
 const Login: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
-  const [passkeyAvailable, setPasskeyAvailable] = useState<boolean | null>(null);
+  const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [passkeyPending, setPasskeyPending] = useState(false);
   const [userLoginState, setUserLoginState] = useState<API.LoginResult>({});
   const { initialState, setInitialState } = useModel('@@initialState');
@@ -67,8 +67,8 @@ const Login: React.FC = () => {
   useEffect(() => {
     let mounted = true;
     passkeyStatus().then(({ enabled, loginAvailable }) => {
-      if (mounted && enabled) {
-        setPasskeyAvailable(loginAvailable);
+      if (mounted) {
+        setPasskeyAvailable(enabled && loginAvailable);
       }
     }).catch(() => {
       // The password form is available even when the status request fails.
@@ -221,10 +221,7 @@ const Login: React.FC = () => {
               </Popconfirm>
             </div>
 
-            {passkeyAvailable === false && (
-                <Alert showIcon type="info" message={t('passkey.noPasskeys')} style={{ marginBottom: 16 }}/>
-            )}
-            {passkeyAvailable === true && (
+            {passkeyAvailable && (
                 <div style={{ marginBottom: 16 }}>
                   {supportsPasskeys() ? (
                       <Button block size="large" htmlType="button" icon={<KeyOutlined />}
