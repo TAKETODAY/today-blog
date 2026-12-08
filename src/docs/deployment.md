@@ -96,6 +96,8 @@ API 工作目录为运行时数据根目录，运行时数据不得写入 releas
 API 可通过 `JAVA_HOME` 选择 Java；默认部署的 CLI JAR 使用 `/usr/bin/java`。
 配置文件不得存储在版本目录；需要时通过 `JAVA_OPTS` 的
 `-Dapp.config.additional-location=file:<path>` 追加外部覆盖文件，向导生成的 `today-blog.env` 即采用这种方式。
+
+博主免密码登录的配置、设备兼容性和恢复流程见 [Passkey 登录与恢复](passkeys.md)。
 附件、头像和背景图统一保存在运行时数据根目录下的 `data/upload/`。部署时在运行 `install-server.sh` 前设置
 `TODAY_BLOG_RUNTIME_DIR`，安装脚本会将根目录记录到 `/etc/today-blog/data-root`，供 API 和 CLI 共用。直接运行 API 或
 CLI JAR 时，可用 `TODAY_BLOG_RUNTIME_DIR` 指定同一个根目录，未设置时使用 `/var/lib/today-blog`。
