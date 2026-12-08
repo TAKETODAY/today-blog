@@ -16,13 +16,14 @@
  */
 
 import { useSiteTranslation } from '@/utils/use-site-translation';
-import { LockOutlined, UserOutlined, } from '@ant-design/icons';
-import { Alert, message, Popconfirm } from 'antd';
-import React, { useState } from 'react';
+import { KeyOutlined, LockOutlined, UserOutlined } from '@ant-design/icons';
+import { Alert, Button, message, Popconfirm } from 'antd';
+import React, { useEffect, useState } from 'react';
 import { LoginForm, ProFormCheckbox, ProFormText } from '@ant-design/pro-form';
 import { FormattedMessage, history, useIntl, useModel } from '@umijs/max';
 import Footer from '@/components/Footer';
 import { login } from '@/services/ant-design-pro/login';
+import { passkeyStatus, signInWithPasskey, supportsPasskeys } from '@/services/passkeys';
 
 import styles from './index.less';
 import logo from '@/assets/logo.svg';
@@ -54,12 +55,28 @@ const goto = () => {
 };
 
 const Login: React.FC = () => {
-  const [_, setSubmitting] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [passkeyAvailable, setPasskeyAvailable] = useState<boolean | null>(null);
+  const [passkeyPending, setPasskeyPending] = useState(false);
   const [userLoginState, setUserLoginState] = useState<API.LoginResult>({});
   const { initialState, setInitialState } = useModel('@@initialState');
 
   const intl = useIntl();
   const t = useSiteTranslation();
+
+  useEffect(() => {
+    let mounted = true;
+    passkeyStatus().then(({ enabled, loginAvailable }) => {
+      if (mounted && enabled) {
+        setPasskeyAvailable(loginAvailable);
+      }
+    }).catch(() => {
+      // The password form is available even when the status request fails.
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const setUserInfo = (userInfo: API.CurrentUser) => {
     if (userInfo) {
@@ -71,34 +88,22 @@ const Login: React.FC = () => {
   };
 
   const handleSubmit = async (values: API.LoginParams) => {
+    if (passkeyPending) {
+      return;
+    }
     setSubmitting(true);
     try {
-      // 登录
-      const { remember } = values
-      delete values['remember'] // delete remember value from the form-data
-      login({ ...values }).then(res => {
-        const user = res.data;
-        if (user?.blogger) {
-          message.success(t('login.signedIn'));
-          setUserInfo(user)
-
-          if (remember) { // 记住邮箱
-            saveStorage("lastLogin", values.email)
-          }
-          else {
-            removeStorage("lastLogin")
-          }
-
-          goto()
+      const { remember, ...credentials } = values;
+      const { data: user } = await login(credentials);
+      if (user?.blogger) {
+        if (remember) {
+          saveStorage('lastLogin', values.email);
         }
-      }).catch(e => {
-        // 展示错误信息
-        setUserLoginState({
-          success: false,
-          message: e.message
-        });
-        message.error(e.message);
-      })
+        else {
+          removeStorage('lastLogin');
+        }
+        completeSignIn(user);
+      }
     }
     catch (error) {
       mergeValidationError(error)
@@ -108,6 +113,33 @@ const Login: React.FC = () => {
       setSubmitting(false)
     }
   };
+
+  const completeSignIn = (user: API.CurrentUser) => {
+    message.success(t('login.signedIn'));
+    setUserInfo(user);
+    goto();
+  };
+
+  const handlePasskey = async () => {
+    setUserLoginState({});
+    setPasskeyPending(true);
+    try {
+      const user = await signInWithPasskey();
+      if (user) {
+        completeSignIn(user);
+      }
+      else {
+        setPasskeyAvailable(false);
+      }
+    }
+    catch {
+      setUserLoginState({ success: false, message: t('passkey.signInFailed') });
+    }
+    finally {
+      setPasskeyPending(false);
+    }
+  };
+
   const { success, message: errorMessage } = userLoginState;
 
   return (
@@ -125,6 +157,7 @@ const Login: React.FC = () => {
               message={!success && errorMessage && (
                   <LoginMessage content={errorMessage}/>
               )}
+              submitter={{ submitButtonProps: { disabled: passkeyPending } }}
           >
 
             {/*输入框*/}
@@ -133,6 +166,7 @@ const Login: React.FC = () => {
                   name="email"
                   fieldProps={{
                     size: 'large',
+                    autoComplete: 'username',
                     prefix: <UserOutlined className={styles.prefixIcon}/>,
                   }}
                   placeholder={intl.formatMessage({
@@ -156,6 +190,7 @@ const Login: React.FC = () => {
                   fieldProps={{
                     size: 'large',
                     prefix: <LockOutlined className={styles.prefixIcon}/>,
+                    autoComplete: 'current-password',
                   }}
                   placeholder={intl.formatMessage({
                     id: 'pages.login.password.placeholder',
@@ -185,6 +220,22 @@ const Login: React.FC = () => {
                 </a>
               </Popconfirm>
             </div>
+
+            {passkeyAvailable === false && (
+                <Alert showIcon type="info" message={t('passkey.noPasskeys')} style={{ marginBottom: 16 }}/>
+            )}
+            {passkeyAvailable === true && (
+                <div style={{ marginBottom: 16 }}>
+                  {supportsPasskeys() ? (
+                      <Button block size="large" htmlType="button" icon={<KeyOutlined />}
+                              loading={passkeyPending} disabled={submitting} onClick={handlePasskey}>
+                        {t('passkey.signIn')}
+                      </Button>
+                  ) : (
+                      <Alert showIcon type="info" message={t('passkey.unsupportedLogin')}/>
+                  )}
+                </div>
+            )}
 
           </LoginForm>
 

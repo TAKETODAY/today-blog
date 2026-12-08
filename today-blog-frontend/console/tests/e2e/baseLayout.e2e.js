@@ -19,6 +19,7 @@ beforeEach(async () => {
     if (url.pathname.startsWith('/api/')) {
       let data;
       if (url.pathname === '/api/options') data = { 'site.copyright': 'E2E Copyright' };
+      else if (url.pathname === '/api/auth/passkeys/status') data = { enabled: false };
       else if (url.pathname === '/api/auth') data = authenticated
         ? { id: 1, name: 'E2E Blogger', blogger } : null;
       else {

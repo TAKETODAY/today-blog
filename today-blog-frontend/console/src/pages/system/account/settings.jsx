@@ -64,7 +64,7 @@ const EmailSettings = ({ updating, userSession, setUpdating, setUserSession }) =
       return
     }
     setUpdating(true)
-    userService.updateEmailAndMobile(data).then(extractData).then(user => {
+    userService.updateEmail(data).then(extractData).then(user => {
       setUserSession(user)
       message.success(t('account.changesSaved'))
     }).catch(showHttpErrorMessageVoid)
@@ -74,14 +74,7 @@ const EmailSettings = ({ updating, userSession, setUpdating, setUserSession }) =
     <>
       <Form name="emailForm" layout="vertical" initialValues={{ ...userSession }} onFinish={update}>
         <FormItem name="password" label={t('account.currentPassword')} rules={passwordRules(t)}>
-          <Input.Password maxLength="24" placeholder={t('account.enterYourCurrentPassword')}/>
-        </FormItem>
-
-        <FormItem name="mobilePhone" label={t('account.newPhoneNumber')} rules={[
-          { required: true, message: t('account.newPhoneRequired') },
-          { pattern: /^1[3456789]\d{9}$/, message: t('account.enterAValidPhoneNumber') },
-        ]}>
-          <Input maxLength="11" placeholder={t('account.enterANewPhoneNumber')}/>
+          <Input.Password maxLength={48} placeholder={t('account.enterYourCurrentPassword')}/>
         </FormItem>
 
         <FormItem name="email" label={t('account.newEmailAddress')} rules={[
@@ -108,7 +101,7 @@ const PasswordSettings = ({ updating, setUpdating }) => {
     }
     else {
       setUpdating(true)
-      userService.updatePassword(data).then(res => {
+      userService.updatePassword(data).then(() => {
         message.success(t('account.passwordChanged'))
       }).catch(err => {
         handleValidationError(err, () => {
@@ -190,7 +183,7 @@ export default props => {
           <InfoSettings {...newProps} />
         </TabPane>
 
-        <TabPane tab={t('account.emailAndPhone')} key="2">
+        <TabPane tab={t('account.newEmailAddress')} key="2">
           <EmailSettings {...newProps} />
         </TabPane>
 

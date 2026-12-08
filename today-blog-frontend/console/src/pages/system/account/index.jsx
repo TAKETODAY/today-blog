@@ -24,6 +24,7 @@ import React, { useState } from 'react';
 import { GridContent } from '@ant-design/pro-layout';
 import styles from './Center.less';
 import Settings from "@/pages/system/account/settings"
+import PasskeyPanel from './PasskeyPanel';
 import { useUserSession } from "@/components/hooks"
 import Image from "@/components/Image";
 import { useSiteTranslation } from '@/utils/use-site-translation';
@@ -55,7 +56,7 @@ const Center = () => {
   return (
     <GridContent>
       <Row gutter={24}>
-        <Col lg={7} md={24}>
+        <Col lg={7} md={24} xs={24}>
           <Card bordered={false} style={{ marginBottom: 24 }} extra={
             <Button onClick={showModal}>{t('account.editProfile')}</Button>
           }>
@@ -71,6 +72,11 @@ const Center = () => {
             )}
           </Card>
         </Col>
+        {userSession && (
+          <Col lg={17} md={24} xs={24}>
+            <PasskeyPanel />
+          </Col>
+        )}
       </Row>
 
       <Modal width={600} title={t('account.editAccount')} onCancel={closeModal} maskClosable={false}

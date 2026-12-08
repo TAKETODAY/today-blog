@@ -33,6 +33,7 @@ declare namespace API {
     country?: string;
     access?: string;
     blogger: boolean;
+    bloggerAccount?: boolean;
     geographic?: {
       province?: { label?: string; key?: string };
       city?: { label?: string; key?: string };

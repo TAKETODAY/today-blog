@@ -17,13 +17,9 @@
 
 import { http } from '@/utils';
 
-// const DEFAULT_SESSION_TIMEOUT = 3 * 60 * 1000 // 3min
-const DEFAULT_SESSION_TIMEOUT = 10 * 1000  // 10s
-
 export default class UserService {
 
   login = (fromData) => {
-    // console.log(fromData)
     return http.post('/api/auth?v2', fromData)
   }
 
@@ -39,12 +35,12 @@ export default class UserService {
     return http.put('/api/auth', data)
   }
 
-  updateEmailAndMobile(data) {
+  updateEmail(data) {
     return http.put('/api/auth?email-mobile-phone', data)
   }
 
   updatePassword(data) {
-    return http.put(`/api/auth?password`, data)
+    return http.put('/api/auth?password', data)
   }
 
 }

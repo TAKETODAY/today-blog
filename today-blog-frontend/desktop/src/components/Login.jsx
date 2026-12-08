@@ -15,7 +15,7 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-import { LockOutlined, UserOutlined } from '@ant-design/icons';
+import { KeyOutlined, LockOutlined, UserOutlined } from '@ant-design/icons';
 import { Alert, Button, Checkbox, Form, Input, message, Popconfirm } from 'antd';
 import 'antd/es/alert/style';
 import 'antd/es/button/style';
@@ -26,7 +26,8 @@ import 'antd/es/message/style';
 import 'antd/es/popconfirm/style';
 import React from 'react';
 import { userService } from '../services';
-import { getStorage, removeStorage, saveStorage } from 'core';
+import { getStorage, http, removeStorage, saveStorage } from 'core';
+import { passkeyStatus, signInWithPasskey, supportsPasskeys } from 'core/passkeys';
 import { translate } from '../locales';
 import Image from './Image'
 import { userSessionMapStateToProps } from "../redux/action-types";
@@ -43,21 +44,73 @@ function getInitialValue() {
 
 class Login extends React.PureComponent {
 
-  login = fromData => {
-    const remember = fromData['remember']
-    delete fromData['remember'] // delete remember value from the form-data
-    userService.login(fromData).then(res => {
-      if (remember) { // 记住邮箱
-        saveStorage("lastLogin", fromData["email"])
+  state = { passkeyAvailable: null, pending: null, passkeyFailed: false };
+
+  componentDidMount() {
+    this.mounted = true;
+    passkeyStatus(http).then(({ enabled, loginAvailable }) => {
+      if (this.mounted && enabled) {
+        this.setState({ passkeyAvailable: loginAvailable });
+      }
+    }).catch(() => {
+      // A failed status check does not block password sign-in.
+    });
+  }
+
+  componentWillUnmount() {
+    this.mounted = false;
+  }
+
+  login = async ({ remember, ...credentials }) => {
+    if (this.state.pending) {
+      return;
+    }
+    this.setState({ pending: 'password', passkeyFailed: false });
+    try {
+      const { data } = await userService.login(credentials);
+      if (remember) {
+        saveStorage('lastLogin', credentials.email);
       }
       else {
-        removeStorage("lastLogin")
+        removeStorage('lastLogin');
       }
-      this.props.updateUserSession(res.data)
-    }).catch(res => {
-      message.error(res.message)
-    })
-  }
+      this.props.updateUserSession(data);
+    }
+    catch (error) {
+      message.error(error.message);
+    }
+    finally {
+      if (this.mounted) {
+        this.setState({ pending: null });
+      }
+    }
+  };
+
+  loginWithPasskey = async () => {
+    if (this.state.pending) {
+      return;
+    }
+    this.setState({ pending: 'passkey', passkeyFailed: false });
+    try {
+      const user = await signInWithPasskey(http);
+      if (user) {
+        this.props.updateUserSession(user);
+      }
+      else if (this.mounted) {
+        this.setState({ passkeyAvailable: false });
+      }
+    }
+    catch {
+      if (this.mounted) {
+        this.setState({ passkeyFailed: true });
+      }
+    }
+    finally {
+      if (this.mounted) {
+        this.setState({ pending: null });
+      }
+    }
+  };
 
   loginOther = () => {
     userService.logout().then(res => {
@@ -70,6 +123,7 @@ class Login extends React.PureComponent {
 
   render() {
     const { userSession, message } = this.props
+    const { passkeyAvailable, pending, passkeyFailed } = this.state;
     return (<>
       {userSession ?
         <>
@@ -102,8 +156,28 @@ class Login extends React.PureComponent {
                 <a style={{ float: 'right' }}>{translate('auth.forgotPassword')}</a>
               </Popconfirm>
             </Form.Item>
-            <Button type="primary" htmlType="submit" block>{translate('auth.signIn')}</Button>
+            <Button type="primary" htmlType="submit" block loading={pending === 'password'} disabled={pending === 'passkey'}>
+              {translate('auth.signIn')}
+            </Button>
           </Form>
+          {passkeyAvailable === false && (
+            <Alert showIcon type="info" message={translate('auth.noPasskeys')} style={{ marginTop: 12 }}/>
+          )}
+          {passkeyAvailable === true && (
+            <div style={{ marginTop: 12 }}>
+              {passkeyFailed && (
+                <Alert showIcon type="error" message={translate('auth.passkeyFailed')} style={{ marginBottom: 12 }}/>
+              )}
+              {supportsPasskeys() ? (
+                <Button block icon={<KeyOutlined/>} loading={pending === 'passkey'} disabled={pending === 'password'}
+                        onClick={this.loginWithPasskey}>
+                  {translate('auth.signInWithPasskey')}
+                </Button>
+              ) : (
+                <Alert showIcon type="info" message={translate('auth.passkeyUnsupported')}/>
+              )}
+            </div>
+          )}
         </>
       }
     </>)

@@ -80,6 +80,7 @@ export default defineConfig({
     basePath: '/',
   },
   mfsu: false,
+  esbuildMinifyIIFE: true,
   chainWebpack: function (config) {
     if (production) {
 

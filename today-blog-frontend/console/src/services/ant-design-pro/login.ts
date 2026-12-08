@@ -26,7 +26,7 @@ export async function outLogin() {
   return http.delete('/api/auth')
 }
 
-/** 登录接口 POST /api/login/account */
+/** 博主密码登录。 */
 export async function login(body: API.LoginParams, options?: { [key: string]: any }): Promise<API.LoginResult> {
   return http.post('/api/auth?v2', body, options)
 }

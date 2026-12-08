@@ -45,7 +45,6 @@ export default class UserService {
   }
 
   login = (fromData) => {
-    // console.log(fromData)
     return http.post('/api/auth?v2', fromData)
   }
 
@@ -55,10 +54,6 @@ export default class UserService {
 
   updateAvatar(data) {
     return http.put('/api/auth?avatar', data)
-  }
-
-  updateBackground(data) {
-    return http.put('/api/auth?background', data)
   }
 
   updateInfo(data) {

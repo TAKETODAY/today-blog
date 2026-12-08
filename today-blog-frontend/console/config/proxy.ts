@@ -7,6 +7,11 @@
  */
 export default {
   dev: {
+    '/api/auth/passkeys/': {
+      target: 'http://localhost:8080/',
+      // Umi also rewrites the Origin header with changeOrigin enabled.
+      changeOrigin: false,
+    },
     '/api/': {
       target: 'http://localhost:8080/',
       changeOrigin: true,

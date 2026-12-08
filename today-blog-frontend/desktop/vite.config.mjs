@@ -58,6 +58,10 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 3000,
     proxy: {
+      '/api/auth/passkeys': {
+        target: 'http://localhost:8080',
+        changeOrigin: false,
+      },
       '/api': {
         target: 'http://localhost:8080',
         changeOrigin: true,
