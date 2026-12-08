@@ -33,7 +33,6 @@ import infra.persistence.EntityMetadata;
 import infra.persistence.annotation.Column;
 import infra.persistence.annotation.EntityRef;
 import infra.persistence.annotation.GeneratedId;
-import infra.persistence.annotation.Id;
 import infra.persistence.annotation.OrderByClause;
 import infra.persistence.annotation.Table;
 import infra.persistence.annotation.WhereIsNull;
@@ -62,19 +61,19 @@ public class PasskeyRepository {
 
   @Transactional
   public byte[] getOrCreateHandle(int bloggerId) {
-    // Serialize first enrollment even when the handle row does not exist yet.
-    if (entities.findUnique(Blogger.class, new LockedRow("id", bloggerId)) == null) {
+    // Serialize first enrollment on the blogger row.
+    Blogger account = entities.findUnique(Blogger.class, new LockedRow("id", bloggerId));
+    if (account == null) {
       throw new IllegalStateException("Cannot create a Passkey handle without a blogger account");
     }
-    AccountRow account = entities.findUnique(AccountRow.class, new LockedRow("blogger_id", bloggerId));
-    if (account == null) {
-      account = new AccountRow();
-      account.bloggerId = bloggerId;
-      account.userHandle = new byte[32];
-      random.nextBytes(account.userHandle);
-      entities.persist(account);
+    byte[] handle = account.getPasskeyUserHandle();
+    if (handle == null) {
+      handle = new byte[32];
+      random.nextBytes(handle);
+      account.setPasskeyUserHandle(handle);
+      entities.updateById(account, (entity, property) -> property.getName().equals("passkeyUserHandle"));
     }
-    return account.userHandle;
+    return handle;
   }
 
   boolean hasActiveCredentials(int bloggerId) {
@@ -88,8 +87,8 @@ public class PasskeyRepository {
   }
 
   Optional<Integer> findBloggerId(byte[] userHandle) {
-    return Optional.ofNullable(entities.findUnique(AccountRow.class, Map.of("userHandle", userHandle)))
-            .map(account -> account.bloggerId);
+    return Optional.ofNullable(entities.findUnique(Blogger.class, Map.of("passkeyUserHandle", userHandle)))
+            .map(Blogger::getId);
   }
 
   Optional<Credential> lookup(int bloggerId, byte[] credentialId) {
@@ -161,17 +160,6 @@ public class PasskeyRepository {
   private @Nullable CredentialRow lockOwnedCredential(int bloggerId, long id) {
     CredentialRow row = entities.findUnique(CredentialRow.class, new LockedRow("id", id));
     return row != null && row.bloggerId == bloggerId ? row : null;
-  }
-
-  @Table("t_passkey_account")
-  static class AccountRow {
-
-    @Id
-    @Column("blogger_id")
-    public Integer bloggerId;
-
-    @Column("user_handle")
-    public byte[] userHandle;
   }
 
   @Table("t_passkey")

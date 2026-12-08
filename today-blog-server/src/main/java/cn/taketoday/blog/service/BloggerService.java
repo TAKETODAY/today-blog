@@ -52,8 +52,7 @@ public class BloggerService {
 
   /** Read the current single blogger account without relying on cached profile or account state. */
   public @Nullable Blogger activeAccount() {
-    Blogger account = fetchBlogger();
-    return account != null && Boolean.TRUE.equals(account.getAuthEnabled()) ? account : null;
+    return fetchBlogger();
   }
 
   public @Nullable Blogger activeAccount(int id) {

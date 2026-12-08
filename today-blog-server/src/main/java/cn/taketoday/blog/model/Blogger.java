@@ -64,8 +64,8 @@ public class Blogger implements Serializable {
   private String passwd;
 
   @JsonIgnore
-  @Column("auth_enabled")
-  private Boolean authEnabled;
+  @Column("passkey_user_handle")
+  private @Nullable byte[] passkeyUserHandle;
 
   private String introduce;
   private String image;

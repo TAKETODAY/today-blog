@@ -291,11 +291,9 @@ class PasskeyHttpHandlerTests {
   }
 
   @Test
-  void disabledBloggerCannotSignInOrUseExistingSession() {
-    String session = bloggerSession("disabled-blogger");
-    Blogger blogger = new Blogger(bloggerId);
-    blogger.setAuthEnabled(false);
-    entities.updateById(blogger);
+  void deletedBloggerCannotSignInOrUseExistingSession() {
+    String session = bloggerSession("deleted-blogger");
+    entities.delete(Blogger.class, bloggerId);
     mvc.get().uri(BASE).header(HEADER_AUTHENTICATION_INFO, session).assertThat().hasStatus(401);
     mvc.post().uri("/api/auth").queryParam("v2", "").contentType(MediaType.APPLICATION_JSON)
             .content("{\"email\":\"passkey@example.test\",\"password\":\"backup password\"}")

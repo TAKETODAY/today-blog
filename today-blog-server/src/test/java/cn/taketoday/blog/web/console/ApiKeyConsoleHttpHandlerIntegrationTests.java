@@ -121,11 +121,9 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
   }
 
   @Test
-  void disabledBloggerKeyCannotAuthenticate() {
-    String value = service.createForBlogger("disabled blogger key", owner.getId()).value();
-    Blogger update = new Blogger(owner.getId());
-    update.setAuthEnabled(false);
-    entityManager.updateById(update);
+  void deletedBloggerKeyCannotAuthenticate() {
+    String value = service.createForBlogger("deleted blogger key", owner.getId()).value();
+    entityManager.delete(Blogger.class, owner.getId());
     mvc.get().uri("/api/auth").header("X-API-Key", value).assertThat().hasStatus(401);
   }
 
