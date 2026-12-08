@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-layout';
 import { Alert, Button, Input, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
-import { Link } from '@umijs/max';
+import { history, Link, useLocation } from '@umijs/max';
 import { query, queryGroups } from "./service";
 import OptionEditModal from "./OptionEditModal";
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
@@ -39,11 +39,33 @@ const ConfigManagement: React.FC = () => {
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [currentOption, setCurrentOption] = useState<OptionItem | null>(null);
   const [groups, setGroups] = useState<OptionGroup[]>([]);
-  const [group, setGroup] = useState(ALL);
+  const { pathname, search, hash } = useLocation();
+  const requestedGroup = new URLSearchParams(search).get('group') || ALL;
   const [name, setName] = useState('');
   const [groupsLoading, setGroupsLoading] = useState(true);
   const [groupsFailed, setGroupsFailed] = useState(false);
   const t = useSiteTranslation();
+  const invalidGroup = !groupsLoading && !groupsFailed && requestedGroup !== ALL
+    && !groups.some(item => item.group === requestedGroup);
+  const group = invalidGroup ? ALL : requestedGroup;
+
+  const selectGroup = useCallback((nextGroup: string, replace = false) => {
+    const params = new URLSearchParams(search);
+    if (nextGroup === ALL) {
+      params.delete('group');
+    }
+    else {
+      params.set('group', nextGroup);
+    }
+    const nextSearch = params.toString();
+    const location = { pathname, search: nextSearch ? `?${nextSearch}` : '', hash };
+    if (replace) {
+      history.replace(location);
+    }
+    else {
+      history.push(location);
+    }
+  }, [pathname, search, hash]);
 
   const loadGroups = useCallback(async () => {
     setGroupsLoading(true);
@@ -51,7 +73,6 @@ const ConfigManagement: React.FC = () => {
     try {
       const result: OptionGroup[] = await queryGroups();
       setGroups([...result].sort((a, b) => groupRank(a.group) - groupRank(b.group) || a.group.localeCompare(b.group)));
-      setGroup(current => current === ALL || result.some(item => item.group === current) ? current : ALL);
     }
     catch {
       setGroupsFailed(true);
@@ -64,6 +85,12 @@ const ConfigManagement: React.FC = () => {
   useEffect(() => {
     void loadGroups();
   }, [loadGroups]);
+
+  useEffect(() => {
+    if (invalidGroup) {
+      selectGroup(ALL, true);
+    }
+  }, [invalidGroup, selectGroup]);
 
   const groupTitle = (key: string) => {
     if (key === ALL) {
@@ -168,7 +195,7 @@ const ConfigManagement: React.FC = () => {
       <PageContainer header={{ title: t('options.systemSettings') }}
                      tabList={tabList}
                      tabActiveKey={`group:${group}`}
-                     onTabChange={key => setGroup(key.slice('group:'.length))}
+                     onTabChange={key => selectGroup(key.slice('group:'.length))}
                      tabBarExtraContent={groupsLoading ? <Spin size="small"/> : undefined}>
         {groupsFailed && <Alert type="error" showIcon message={t('options.groupsLoadFailed')}
                                 style={{ marginBottom: 16 }}
