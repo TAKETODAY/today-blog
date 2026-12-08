@@ -44,8 +44,6 @@ public interface MaintenanceProblems {
   Problem PACKAGE_NOTE_INVALID = Problem.of("maintenance.upgrade.package.note_invalid", HttpStatus.BAD_REQUEST);
   Problem PACKAGE_SIZE_INVALID = Problem.of("maintenance.upgrade.package.size_invalid", HttpStatus.BAD_REQUEST);
 
-  Problem MAPPING_INVALID = Problem.of("maintenance.upgrade.mapping.invalid", HttpStatus.BAD_REQUEST);
-
   Problem RECORD_NOT_FOUND = Problem.of("maintenance.upgrade.record.not_found", HttpStatus.NOT_FOUND);
 
 }

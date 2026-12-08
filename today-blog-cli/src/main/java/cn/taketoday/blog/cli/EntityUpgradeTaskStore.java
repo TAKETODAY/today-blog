@@ -18,14 +18,10 @@
 package cn.taketoday.blog.cli;
 
 import java.time.Instant;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 import cn.taketoday.blog.backup.DatabaseBackupResult;
 import cn.taketoday.blog.file.StoredPath;
-import cn.taketoday.blog.updater.ReleaseMapping;
 import infra.persistence.EntityManager;
 import infra.persistence.annotation.Column;
 import infra.persistence.annotation.GeneratedId;
@@ -64,14 +60,9 @@ final class EntityUpgradeTaskStore implements UpgradeTaskStore {
   @Override
   public UpgradeTask load(long id) {
     TaskRow task = requireTask(id);
-    List<ReleaseMapping> mappings = entities.find(MappingRow.class, Map.of("recordId", id)).stream()
-            .sorted(Comparator.comparing(mapping -> mapping.name))
-            .map(mapping -> ReleaseMapping.fromStorage(mapping.name, ReleaseMapping.Mode.valueOf(mapping.mode),
-                    mapping.source, mapping.target))
-            .toList();
     return new UpgradeTask(id, task.packageId, task.packagePath, task.packageVersion,
             task.packageBuild, task.oldBuild, task.backupEnabled, task.backupTimeoutSeconds,
-            task.healthTimeoutSeconds, task.deletePackageAfterUpgrade, mappings);
+            task.healthTimeoutSeconds, task.deletePackageAfterUpgrade);
   }
 
   private TaskRow requireTask(long id) {
@@ -183,15 +174,6 @@ final class EntityUpgradeTaskStore implements UpgradeTaskStore {
     public String expectedStatus;
     public String status;
     public String message;
-  }
-
-  @Table("t_upgrade_path_mapping")
-  static class MappingRow {
-    public long recordId;
-    public String name;
-    public String mode;
-    public String source;
-    public String target;
   }
 
   @Table("t_backup")

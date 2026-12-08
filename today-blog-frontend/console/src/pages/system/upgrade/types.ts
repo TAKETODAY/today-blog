@@ -17,20 +17,6 @@ export interface Environment {
   backupFreeBytes: number;
 }
 
-export interface ReleaseMapping {
-  name: string;
-  mode: 'SYMLINK';
-  source: string;
-  target: string;
-}
-
-export interface MappingSettings {
-  mappings: ReleaseMapping[];
-  roots: string[];
-  ready: boolean;
-  message: string;
-}
-
 export interface UpgradePackage {
   id: number;
   originalName: string;

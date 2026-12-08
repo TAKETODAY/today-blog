@@ -39,12 +39,9 @@ class BlogEnvironmentTests {
     var environment = new BlogEnvironment(Map.of(
             "TODAY_BLOG_UPGRADE_CONFIG_FILE", "/srv/blog/upgrade.properties",
             "BLOG_UPGRADE_CONFIG", "/legacy/upgrade.properties",
-            "TODAY_BLOG_RELEASE_MAPPING_ROOTS_FILE", " ",
-            "BLOG_MAPPING_ROOTS", "/legacy/mapping-roots",
             "BLOG_RELEASE_PATH", "/srv/blog/releases/1"));
 
     assertThat(environment.upgradeConfigFile()).isEqualTo(Path.of("/srv/blog/upgrade.properties"));
-    assertThat(environment.releaseMappingRootsFile()).isEqualTo(Path.of("/legacy/mapping-roots"));
     assertThat(environment.releaseDir()).isEqualTo(Path.of("/srv/blog/releases/1"));
     assertThat(environment.dataPolicyFile()).isEqualTo(Path.of("/etc/today-blog/data.properties"));
   }

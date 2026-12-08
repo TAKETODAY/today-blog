@@ -17,10 +17,6 @@
 
 package cn.taketoday.blog.cli;
 
-import java.util.List;
-
-import cn.taketoday.blog.updater.ReleaseMapping;
-
 /**
  * 升级器从数据库读取的任务快照。
  *
@@ -37,7 +33,6 @@ public record UpgradeTask(
         boolean backupEnabled,
         int backupTimeoutSeconds,
         int healthTimeoutSeconds,
-        boolean deletePackageAfterUpgrade,
-        List<ReleaseMapping> mappings) {
+        boolean deletePackageAfterUpgrade) {
 
 }

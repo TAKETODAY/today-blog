@@ -32,7 +32,6 @@ import cn.taketoday.blog.config.BlogEnvironment;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.updater.BackupJob;
 import cn.taketoday.blog.updater.BackupType;
-import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -65,10 +64,8 @@ final class BlogCommands implements ApplicationRunner {
           """;
 
   private final Path root;
-  private final Path policy;
   private final UpgradeFiles files;
   private final UpgradePackage packages;
-  private final ReleaseMappings mappings;
   private final ObjectProvider<UpgradeTaskStore> stores;
   private final DatabaseBackupFactory backups;
   private final ApiServiceControl service;
@@ -77,14 +74,12 @@ final class BlogCommands implements ApplicationRunner {
 
   private final DataCommands data;
 
-  BlogCommands(Path root, Path policy, UpgradeFiles files, UpgradePackage packages,
-          ReleaseMappings mappings, ObjectProvider<UpgradeTaskStore> stores, DatabaseBackupFactory backups,
+  BlogCommands(Path root, UpgradeFiles files, UpgradePackage packages,
+          ObjectProvider<UpgradeTaskStore> stores, DatabaseBackupFactory backups,
           ApiServiceControl service, InstallWizard wizard, DataCommands data) {
     this.root = root;
-    this.policy = policy;
     this.files = files;
     this.packages = packages;
-    this.mappings = mappings;
     this.stores = stores;
     this.backups = backups;
     this.service = service;
@@ -168,8 +163,7 @@ final class BlogCommands implements ApplicationRunner {
     files.checkId(taskId);
     long id = Long.parseLong(taskId);
     UpgradeTaskStore store = stores.get();
-    UpgradeExecutor executor = new UpgradeExecutor(root, RuntimeDirectory.upgrade.getPath(),
-            RuntimeDirectory.upgrade.getPath("packages"), policy, files, packages, mappings,
+    UpgradeExecutor executor = new UpgradeExecutor(root, RuntimeDirectory.upgrade.getPath("packages"), files, packages,
             service, store, (backupId, timeout) -> backups.configured().create(backupId, timeout));
     if (!executor.execute(store.load(id))) {
       throw new IOException("升级未成功，已回滚到旧版本；请查看任务 " + id + " 的记录");

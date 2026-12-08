@@ -9,7 +9,7 @@ tasks.withType(JavaCompile).configureEach {
   options.release = 17
 }
 
-// 升级包校验、发行文件映射、升级参数和磁盘文件协议，共用 core 的文件操作。
+// 升级包校验、升级参数和磁盘文件协议，共用 core 的文件操作。
 // 不引入 JDBC 或 Web 依赖。
 dependencies {
   api project(':today-blog-core')

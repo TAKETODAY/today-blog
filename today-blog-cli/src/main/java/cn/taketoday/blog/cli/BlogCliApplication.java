@@ -21,7 +21,6 @@ import java.util.List;
 
 import cn.taketoday.blog.backup.DatabaseBackupFactory;
 import cn.taketoday.blog.config.BlogEnvironment;
-import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 import infra.aot.hint.annotation.RegisterReflection;
@@ -64,11 +63,6 @@ public class BlogCliApplication {
   }
 
   @Bean
-  ReleaseMappings releaseMappings() {
-    return new ReleaseMappings();
-  }
-
-  @Bean
   InstallWizard installWizard(UpgradeFiles files) {
     return new InstallWizard(BlogEnvironment.system().installDir(), files);
   }
@@ -94,12 +88,11 @@ public class BlogCliApplication {
   }
 
   @Bean
-  ApplicationRunner commandRunner(UpgradeFiles files, UpgradePackage packages, ReleaseMappings mappings,
+  ApplicationRunner commandRunner(UpgradeFiles files, UpgradePackage packages,
           ObjectProvider<UpgradeTaskStore> stores, DatabaseBackupFactory backups, ApiServiceControl service,
           InstallWizard wizard, DataCommands data) {
-    var environment = BlogEnvironment.system();
-    return new BlogCommands(environment.installDir(), environment.releaseMappingRootsFile(),
-            files, packages, mappings, stores, backups, service, wizard, data);
+    return new BlogCommands(BlogEnvironment.system().installDir(), files, packages,
+            stores, backups, service, wizard, data);
   }
 
 }

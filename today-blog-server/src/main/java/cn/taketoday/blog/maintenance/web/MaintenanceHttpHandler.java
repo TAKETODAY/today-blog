@@ -40,11 +40,9 @@ import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.maintenance.MaintenanceProblems;
 import cn.taketoday.blog.maintenance.MaintenanceStatus;
 import cn.taketoday.blog.maintenance.ServerStatus;
-import cn.taketoday.blog.maintenance.upgrade.ReleaseMappingService;
 import cn.taketoday.blog.maintenance.upgrade.UpgradePackageEntity;
 import cn.taketoday.blog.maintenance.upgrade.UpgradePackageService;
 import cn.taketoday.blog.maintenance.upgrade.UpgradePackageStatus;
-import cn.taketoday.blog.maintenance.upgrade.UpgradePathMappingService;
 import cn.taketoday.blog.maintenance.upgrade.UpgradeRecordEntity;
 import cn.taketoday.blog.maintenance.upgrade.UpgradeRecordService;
 import cn.taketoday.blog.maintenance.upgrade.UpgradeSettingService;
@@ -52,8 +50,6 @@ import cn.taketoday.blog.maintenance.upgrade.UpgradeStatus;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.updater.DatabaseBackupArchive;
-import cn.taketoday.blog.updater.ReleaseMapping;
-import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -74,7 +70,7 @@ import static cn.taketoday.blog.BlogConstant.upgradeLogger;
 /**
  * 管理端维护状态与升级接口。
  * <p>
- * 升级包、升级记录、文件映射和默认参数全部保存在数据库；本地文件只保存升级包和备份产物。
+ * 升级包元信息、升级记录和默认参数保存在数据库；本地文件保存升级包和备份产物。
  *
  * @author <a href="https://github.com/TAKETODAY">海子 Yang</a>
  * @since 4.0
@@ -86,11 +82,7 @@ class MaintenanceHttpHandler {
 
   public static final int DEFAULT_RETRY_AFTER_SECONDS = 120;
 
-  private final Path state;
-
   private final Path installRoot = BlogEnvironment.system().installDir();
-
-  private final Path mappingPolicy = BlogEnvironment.system().releaseMappingRootsFile();
 
   private final Path updater = BlogEnvironment.system().updaterExecutable();
 
@@ -102,32 +94,21 @@ class MaintenanceHttpHandler {
 
   private final UpgradeRecordService records;
 
-  private final UpgradePathMappingService pathMappings;
-
   private final UpgradeSettingService settings;
-
-  private final ReleaseMappingService releaseMappings;
-
-  private final ReleaseMappings mappingOperations;
 
   private final UpgradeFiles files;
 
   private final UpgradePackage upgradePackage;
 
   MaintenanceHttpHandler(ServerStatus serverStatus, UpgradePackageService packages,
-          UpgradeRecordService records, UpgradePathMappingService pathMappings,
-          UpgradeSettingService settings, ReleaseMappingService releaseMappings,
-          ReleaseMappings mappingOperations, UpgradeFiles files, UpgradePackage upgradePackage) {
+          UpgradeRecordService records, UpgradeSettingService settings,
+          UpgradeFiles files, UpgradePackage upgradePackage) {
     this.serverStatus = serverStatus;
     this.packages = packages;
     this.records = records;
-    this.pathMappings = pathMappings;
     this.settings = settings;
-    this.releaseMappings = releaseMappings;
-    this.mappingOperations = mappingOperations;
     this.files = files;
     this.upgradePackage = upgradePackage;
-    this.state = RuntimeDirectory.upgrade.getPath();
     this.packageDirectory = RuntimeDirectory.upgrade.subdirectory("packages");
   }
 
@@ -164,39 +145,6 @@ class MaintenanceHttpHandler {
     enabled();
     settings.save(options);
     return settings.get();
-  }
-
-  @GET("/upgrade/mappings")
-  public ReleaseMappingSettings mappings() {
-    List<ReleaseMapping> mappings = releaseMappings.findAll();
-    try {
-      List<Path> roots = mappingOperations.roots(mappingPolicy);
-      mappingOperations.validate(mappings, roots);
-      mappingOperations.validateTargets(mappings, installRoot, state);
-      return new ReleaseMappingSettings(mappings, roots.stream().map(Path::toString).toList(),
-              true, "映射目标目录由服务器白名单限定");
-    }
-    catch (Exception unavailable) {
-      return new ReleaseMappingSettings(mappings, List.of(), false, "映射目标根目录配置未就绪");
-    }
-  }
-
-  @PUT("/upgrade/mappings")
-  @Logging(title = "修改文件映射")
-  public synchronized ReleaseMappingSettings mappings(@RequestBody ReleaseMappingSettingsRequest request) {
-    enabled();
-    List<ReleaseMapping> mappings = request == null || request.mappings() == null
-            ? List.of() : List.copyOf(request.mappings());
-    try {
-      mappingOperations.validate(mappings, mappingOperations.roots(mappingPolicy));
-      mappingOperations.validateTargets(mappings, installRoot, state);
-    }
-    catch (Exception invalid) {
-      upgradeLogger.warn("Invalid release mappings", invalid);
-      throw new ProblemException(MaintenanceProblems.MAPPING_INVALID);
-    }
-    releaseMappings.replaceAll(mappings);
-    return mappings();
   }
 
   @GET("/upgrade/packages")
@@ -276,17 +224,6 @@ class MaintenanceHttpHandler {
       throw new ProblemException(MaintenanceProblems.PACKAGE_CONSUMED);
     }
     UpgradeOptions options = request == null || request.options() == null ? settings.get() : request.options();
-    List<ReleaseMapping> mappings = releaseMappings.findAll();
-    if (!mappings.isEmpty()) {
-      try {
-        mappingOperations.validate(mappings, mappingOperations.roots(mappingPolicy));
-        mappingOperations.validateTargets(mappings, installRoot, state);
-      }
-      catch (Exception invalid) {
-        upgradeLogger.warn("Invalid release mappings", invalid);
-        throw new ProblemException(MaintenanceProblems.MAPPING_INVALID);
-      }
-    }
     Map<String, Object> environment = environment();
     if (!Boolean.TRUE.equals(environment.get("updaterReady"))
             || (options.backupEnabled() && !Boolean.TRUE.equals(environment.get("backupReady")))) {
@@ -321,7 +258,6 @@ class MaintenanceHttpHandler {
     record.setCreatedAt(Instant.now());
     records.create(record);
     long recordId = record.getId();
-    pathMappings.replace(recordId, mappings);
     packages.markConsumed(entity.getId());
     MaintenanceStatus previousMaintenance = serverStatus.getMaintenanceStatus();
     enableMaintenance();
@@ -462,13 +398,6 @@ class MaintenanceHttpHandler {
     public boolean enabled;
     public @Nullable String message;
     public @Nullable Integer retryAfter;
-  }
-
-  public record ReleaseMappingSettings(List<ReleaseMapping> mappings, List<String> roots,
-          boolean ready, String message) {
-  }
-
-  public record ReleaseMappingSettingsRequest(List<ReleaseMapping> mappings) {
   }
 
   public record PackageView(Long id, String originalName, String displayName, String note,

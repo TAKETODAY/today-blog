@@ -25,11 +25,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Statement;
 import java.time.Instant;
-import java.util.List;
 
 import javax.sql.DataSource;
 
-import cn.taketoday.blog.updater.ReleaseMapping;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
@@ -39,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
- * 升级包、升级记录、路径映射和默认参数的数据库持久化。
+ * 升级包、升级记录和默认参数的数据库持久化。
  *
  * @author <a href="https://github.com/TAKETODAY">海子 Yang</a>
  * @since 4.0
@@ -52,9 +50,6 @@ class UpgradePersistenceTests {
 
   @Autowired
   UpgradeRecordService records;
-
-  @Autowired
-  UpgradePathMappingService pathMappings;
 
   @Autowired
   UpgradeSettingService settings;
@@ -142,20 +137,12 @@ class UpgradePersistenceTests {
   }
 
   @Test
-  void recordsSnapshotsAndPathMappings() {
+  void recordsPackageSnapshotAndTaskStatus() {
     UpgradeRecordEntity record = recordEntity();
     records.create(record);
     assertThat(records.find(record.getId()).getStatus()).isEqualTo(UpgradeStatus.STARTING);
     assertThat(records.find(record.getId()).getPackagePath()).isEqualTo("upload-id/package.zip");
     assertThat(records.running().getId()).isEqualTo(record.getId());
-
-    List<ReleaseMapping> mappings = List.of(new ReleaseMapping("console",
-            ReleaseMapping.Mode.SYMLINK, "console", temp.resolve("console").toString()));
-    pathMappings.replace(record.getId(), mappings);
-    assertThat(pathMappings.find(record.getId())).isEqualTo(mappings);
-    assertThat(entityManager.find(UpgradePathMappingEntity.class))
-            .singleElement().extracting(UpgradePathMappingEntity::getTarget)
-            .isEqualTo(temp.getRoot().relativize(temp.resolve("console")).toString());
 
     records.status(record.getId(), UpgradeStatus.INSTALLING, "准备新版本");
     assertThat(records.find(record.getId()).getStatus()).isEqualTo(UpgradeStatus.INSTALLING);

@@ -43,9 +43,6 @@ describe('SystemUpgrade', () => {
       if (url.endsWith('/records') || url.endsWith('/packages')) {
         return { data: [] };
       }
-      if (url.endsWith('/mappings')) {
-        return { data: { ready: true, roots: [], mappings: [] } };
-      }
       return { data: { updaterReady: true, backupReady: true, installFreeBytes: 10 * 1024 ** 3, backupFreeBytes: 10 * 1024 ** 3 } };
     });
     (http.put as jest.Mock).mockImplementation(async (_, values) => {
@@ -71,11 +68,13 @@ describe('SystemUpgrade', () => {
   it('loads environment and persists defaults with a read-back', async () => {
     await render();
     expect(container.textContent).toContain('3.4 / 1');
+    expect(http.get).not.toHaveBeenCalledWith('/api/console/maintenance/upgrade/mappings');
     const config = Array.from(container.querySelectorAll('button')).find(element => element.textContent === '升级配置');
     await act(async () => {
       config?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
-    const switchButton = document.querySelector('.upgrade-config-modal [role="tabpanel"][aria-hidden="false"] [role="switch"]');
+    expect(document.querySelector('.upgrade-config-modal')?.textContent).not.toContain('文件映射');
+    const switchButton = document.querySelector('.upgrade-config-modal [role="switch"]');
     await act(async () => {
       switchButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });

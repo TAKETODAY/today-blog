@@ -33,8 +33,6 @@ import java.util.Set;
 
 import cn.taketoday.blog.backup.DatabaseBackupResult;
 import cn.taketoday.blog.file.StoredPath;
-import cn.taketoday.blog.updater.ReleaseMapping;
-import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 
@@ -48,17 +46,11 @@ public final class UpgradeExecutor {
 
   private final Path root;
 
-  private final Path upgradeDirectory;
-
   private final Path packageDirectory;
-
-  private final Path mappingPolicy;
 
   private final UpgradeFiles files;
 
   private final UpgradePackage packages;
-
-  private final ReleaseMappings mappings;
 
   private final ServiceControl service;
 
@@ -66,17 +58,13 @@ public final class UpgradeExecutor {
 
   private final BackupControl backup;
 
-  public UpgradeExecutor(Path root, Path upgradeDirectory, Path packageDirectory,
-          Path mappingPolicy, UpgradeFiles files,
-          UpgradePackage packages, ReleaseMappings mappings, ServiceControl service,
+  public UpgradeExecutor(Path root, Path packageDirectory, UpgradeFiles files,
+          UpgradePackage packages, ServiceControl service,
           UpgradeTaskStore store, BackupControl backup) {
     this.root = root.toAbsolutePath().normalize();
-    this.upgradeDirectory = upgradeDirectory;
     this.packageDirectory = packageDirectory;
-    this.mappingPolicy = mappingPolicy.toAbsolutePath().normalize();
     this.files = files;
     this.packages = packages;
-    this.mappings = mappings;
     this.service = service;
     this.store = store;
     this.backup = backup;
@@ -151,18 +139,10 @@ public final class UpgradeExecutor {
           }
         }
         Files.move(unpacked, release, StandardCopyOption.ATOMIC_MOVE);
-        for (ReleaseMapping mapping : task.mappings()) {
-          if (!Files.exists(release.resolve(mapping.source()), LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("升级包缺少映射源: " + mapping.source());
-          }
-        }
         store.status(id, "RESTARTING", "切换版本并重启 API");
         switchRelease(release);
         switched = true;
         store.started(id, StoredPath.relativize(root, release));
-        if (!task.mappings().isEmpty()) {
-          mappings.publish(root, upgradeDirectory, task.mappings(), mappings.roots(mappingPolicy));
-        }
         service.restart();
         store.status(id, "HEALTH_CHECKING", "等待新版本健康检查");
         if (!service.healthy(manifest.build(), task.healthTimeoutSeconds())) {

@@ -18,7 +18,6 @@ source.proxy-config=/etc/nginx/sites-available/today-blog.conf
 # 逐项列出生效的外部文件。使用真实文件路径，不要填写符号链接。
 # source.app-yaml=/etc/today-blog/application-prod.yaml
 # source.systemd-override=/etc/systemd/system/today-blog.service.d/override.conf
-# source.mapping-roots=/etc/today-blog/release-mapping-roots
 # source.upgrade-config=/etc/today-blog/upgrade.properties
 # source.db-backup-config=/etc/today-blog/backup.cnf
 # source.data-root=/etc/today-blog/data-root

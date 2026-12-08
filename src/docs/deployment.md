@@ -2,7 +2,7 @@
 
 `today-blog` 位于独立 Gradle 模块 `today-blog-cli`，是执行完即退出的非 Web infra 应用。
 API 默认由 CLI 直接管理进程，不依赖 systemd；也可在部署时选择 systemd，CLI 的启停和升级命令不变。
-升级包校验、发行文件映射和磁盘协议位于 `today-blog-upgrade-protocol`，文件操作和运行时目录布局共用 `today-blog-core`，
+升级包校验和磁盘协议位于 `today-blog-upgrade-protocol`，文件操作和运行时目录布局共用 `today-blog-core`，
 由 `today-blog-server` 和 `today-blog-cli` 共同依赖；`today-blog-server` 不依赖 CLI 实现。
 `today-blog-backup` 提供两端共用的备份执行、就绪检查和任务状态；后台提交由独立运维进程执行。
 通用密码编码和基础工具位于 `today-blog-core`，由服务器和 CLI 复用，不引入 Web 或数据库依赖。
@@ -115,7 +115,6 @@ API 和 CLI 使用 `TODAY_BLOG_*`。下表中语义相同的旧名暂作兼容�
 | `TODAY_BLOG_UPGRADE_CONFIG_FILE` | `BLOG_UPGRADE_CONFIG` | `/etc/today-blog/upgrade.properties` |
 | `TODAY_BLOG_SITE_BACKUP_CONFIG_FILE` | `BLOG_SITE_BACKUP_CONFIG` | `/etc/today-blog/site-backup.properties` |
 | `TODAY_BLOG_DATA_POLICY_FILE` | `BLOG_DATA_POLICY` | `/etc/today-blog/data.properties` |
-| `TODAY_BLOG_RELEASE_MAPPING_ROOTS_FILE` | `BLOG_MAPPING_ROOTS` | `/etc/today-blog/release-mapping-roots` |
 | `TODAY_BLOG_SERVICE_MANAGER` | `BLOG_SERVICE_MANAGER` | `direct`；标准 CLI 包装入口从 `/etc/today-blog/service-manager` 读取 |
 | `TODAY_BLOG_HEALTH_URL` | `BLOG_HEALTH_URL` | `http://127.0.0.1:8080/api/internal/health` |
 | `TODAY_BLOG_API_LAUNCHER_EXECUTABLE` | `BLOG_API_LAUNCHER` | `/usr/local/lib/today-blog/launch-api` |
@@ -175,51 +174,14 @@ systemd 模式由 `today-blog.service` 以 `today` 身份运行 API，异常退�
 查看命令：`today-blog --help`。运维可用 `sudo today-blog upgrade --task-id <ID>` 执行已提交且仍待接管的数据库任务；
 该命令不创建任务，也不直接接受 ZIP。升级未成功时，即使回滚成功也返回非零退出码。
 
-## 前端文件映射（可选）
+## 前端静态路径
 
-反向代理可以不直接引用版本目录，而是把 `current/console`、`current/desktop` 映射到固定的
-Web 根目录。映射由管理端配置，由 root 升级器在切换版本后发布为符号链接：
+安装向导会按部署的安装目录（`TODAY_BLOG_INSTALL_DIR`，默认 `/opt/today-blog`）生成 NGINX 配置草案，
+其中 `root` 和 `alias` 直接引用 `current/desktop` 和 `current/console`。使用自定义配置模板时，
+应在部署时将安装目录替换为实际路径。升级和回滚只需切换 `current`，无需重新生成或加载 NGINX 配置。
 
-```text
-current/console  ->  /var/www/today-blog/console
-current/desktop  ->  /var/www/today-blog/desktop
-```
-
-符号链接始终经过 `current`，因此升级只需切换 `current`，nginx 自动读取新版本文件；
-升级失败回滚时，链接也随之指回旧版本，无需二次操作。nginx 默认跟随符号链接，
-若启用了 `disable_symlinks`，需要关闭或改用直接引用版本目录的方式。
-
-映射参数是具体结构而不是 `Properties`，字段为名称、方式、源和目标：
-
-| 字段   | 约束                                                                     |
-|--------|--------------------------------------------------------------------------|
-| name   | 小写字母、数字、短横线，最长 32 字符，同一配置内唯一                     |
-| mode   | 当前仅支持 `SYMLINK`                                                     |
-| source | 只能是 `console`、`desktop` 或其子路径                                   |
-| target | 规范化的绝对路径，必须位于服务器白名单目录内，不能与安装目录或状态目录重叠 |
-
-管理后台「系统升级 → 升级配置 → 文件映射」提供增删改界面，也可以直接调用
-`GET /api/console/maintenance/upgrade/mappings` 查询、`PUT` 同一路径保存。
-配置保存在数据库表 `t_release_mapping`（由 Flyway v3.6 维护表迁移创建），是该配置的唯一来源；
-启动升级任务时把当前映射快照到 `t_upgrade_path_mapping`，之后修改默认配置不影响已提交任务。
-恢复业务数据库会把默认映射一并恢复到备份时间点，已提交任务仍使用各自快照。
-升级器通过数据库读取任务快照，发布前会重新校验白名单、父目录所有权与权限。
-
-白名单由 root 管理，默认文件为 `/etc/today-blog/release-mapping-roots`，每行一个绝对目录。
-首次安装会创建 `/var/www/today-blog` 并写入该文件：
-
-```bash
-sudo install -d -m 755 /var/www/today-blog
-printf '/var/www/today-blog\n' | sudo tee /etc/today-blog/release-mapping-roots
-sudo chmod 644 /etc/today-blog/release-mapping-roots
-```
-
-目标父目录必须由 root 管理且不可被组或其他用户写入；目标已存在时只接受空目录或指向
-同一位置的符号链接，其他内容会拒绝发布并阻止本次升级。新建链接使用临时名加原子重命名。
-使用自定义映射根目录时，须预先创建目录、设置权限并同步更新白名单。
-
-当前不提供复制模式；目标在同一挂载点且 nginx 可跟随符号链接时使用上述方案即可。
-新增映射前可先在测试环境确认 nginx、SELinux/AppArmor 和文件权限允许访问链接目标。
+原先由后台发布的符号链接不会被删除；已指向 `current` 且 NGINX 可以跟随的链接仍可使用。
+若之前只在后台保存过规则、链接尚未发布，请在升级前将 NGINX 配置改为直接引用 `current`，执行 `nginx -t` 后重载。
 
 ## 后台升级
 
@@ -291,7 +253,6 @@ password=由运维安全配置
 ```sql
 GRANT SELECT, UPDATE ON today.t_upgrade_record TO 'blog_backup'@'localhost';
 GRANT SELECT ON today.t_upgrade_package TO 'blog_backup'@'localhost';
-GRANT SELECT ON today.t_upgrade_path_mapping TO 'blog_backup'@'localhost';
 GRANT INSERT, SELECT ON today.t_backup TO 'blog_backup'@'localhost';
 GRANT DELETE ON today.t_upgrade_package TO 'blog_backup'@'localhost';
 ```
@@ -334,8 +295,6 @@ SQL 临时文件仍为 0600。未设置该项时，新任务目录和归档继�
 - `t_upgrade_setting`：默认升级参数
 - `t_upgrade_package`：上传的升级包，`location` 指向本地 ZIP
 - `t_upgrade_record`：升级任务和历史记录，保存包信息与参数快照
-- `t_upgrade_path_mapping`：任务启动时的文件目录映射快照
-- `t_release_mapping`：可编辑的默认文件映射
 - `t_backup`：备份元信息，`location` 指向本地备份文件
 
 升级包接口：
@@ -350,8 +309,9 @@ GET    /api/console/maintenance/upgrade/records            升级记录
 GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 ```
 
-升级器通过 `EntityManager` 读取 `t_upgrade_record` 和 `t_upgrade_path_mapping`，
-直接更新任务状态。成功后会按 `delete_package_after_upgrade` 删除升级包文件和记录。
+升级器通过 `EntityManager` 读取 `t_upgrade_record` 并直接更新任务状态。成功后会按
+`delete_package_after_upgrade` 删除升级包文件和记录。历史表 `t_release_mapping` 和 `t_upgrade_path_mapping`
+保留以兼容旧版程序回滚；新版 API 和 CLI 不再读写这两张表。
 `t_backup_operation` 不再创建；加密备份任务状态由独立执行器写入数据根目录下由 root 管理的 `backups/jobs/`，不依赖应用数据库。
 
 管理后台「系统管理 → 系统备份」（`/system/backups`）提供备份列表和详情。配置 [后台备份权限](backup-restore.md#管理后台)后，可提交按类型选择的加密备份任务；
@@ -375,7 +335,6 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 /etc/today-blog/data-root                root 管理的运行时数据根目录记录
 /etc/today-blog/data.properties          保留策略与空间告警阈值，root 所有
 /etc/today-blog/upgrade.properties       升级器数据库和备份配置，root 所有
-/etc/today-blog/release-mapping-roots    root 所有，前端映射目标白名单
 /var/lib/today-blog/                     运行时根目录（TODAY_BLOG_RUNTIME_DIR）
   data/                                  today 写，业务数据、上传和附件
   backups/db/                            root 写，数据库备份
@@ -385,7 +344,6 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
   upgrade/updater.log                    升级进程日志，root 写
   logs/blog-api.log                      直接进程模式下的 API 日志
   tmp/                                   上传、备份解压和恢复等临时文件
-/var/www/today-blog/                     映射目标，root 管理，升级器发布链接
 ```
 
 维护状态保存在 API 进程内存中，不写入磁盘。API 重启后维护状态自动清除，因此升级器切换
@@ -406,8 +364,7 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 请先停止服务，备份并搬迁数据，再以 `TODAY_BLOG_RUNTIME_DIR` 指定新目录运行 `install-server.sh --runtime-only`，
 并更新反向代理的附件路径。未显式指定新目录时，`--runtime-only` 会保留 `/etc/today-blog/data-root` 中已有的根目录。
 数据库只保存相对文件路径：附件相对于附件目录，升级包相对于根目录下的 `upgrade/packages`，
-数据库备份相对于 `backups/db`，发行目录相对于安装根目录。映射目标在库中相对于服务器文件系统根，
-API 仍用绝对路径显示和编辑，并在发布前校验白名单。附件的公开 `/upload/...` URL 不变。
+数据库备份相对于 `backups/db`，发行目录相对于安装根目录。附件的公开 `/upload/...` URL 不变。
 Flyway v3.8 会转换旧记录中的路径，不会移动文件。只要按原目录结构搬迁升级包，修改数据根目录后无需重新上传。
 升级前请用新版 `install-server.sh --runtime-only` 更新 CLI 和启动脚本。直接启动新版 API 或 CLI 时，
 请将旧的 `TODAY_BLOG_DATA` 改为 `TODAY_BLOG_RUNTIME_DIR`；如果原值已指向统一根目录，路径无需变更。

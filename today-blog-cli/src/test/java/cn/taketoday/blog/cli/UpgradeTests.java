@@ -39,7 +39,6 @@ import java.util.zip.ZipOutputStream;
 
 import cn.taketoday.blog.backup.DatabaseBackupResult;
 import cn.taketoday.blog.file.StoredPath;
-import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 
@@ -51,8 +50,6 @@ class UpgradeTests {
   private final UpgradeFiles files = new UpgradeFiles();
 
   private final UpgradePackage packages = new UpgradePackage();
-
-  private final ReleaseMappings mappings = new ReleaseMappings();
 
   @TempDir
   Path temp;
@@ -220,7 +217,7 @@ class UpgradeTests {
     Path upload = Files.createDirectories(packageDirectory().resolve("test-upload")).resolve("package.zip");
     Files.move(archive(null, false, false), upload);
     UpgradeTask task = new UpgradeTask(1L, 10L, "test-upload/package.zip",
-            "3.4", 2, 1L, true, 600, 90, deletePackage, List.of());
+            "3.4", 2, 1L, true, 600, 90, deletePackage);
     return new Scenario(root, task);
   }
 
@@ -264,9 +261,7 @@ class UpgradeTests {
 
   private UpgradeExecutor executor(Scenario scenario, UpgradeExecutor.ServiceControl service,
           UpgradeTaskStore store, UpgradeExecutor.BackupControl backup) {
-    return new UpgradeExecutor(scenario.root, temp.resolve("upgrade"),
-            packageDirectory(), temp.resolve("mapping-policy"),
-            files, packages, mappings, service, store, backup);
+    return new UpgradeExecutor(scenario.root, packageDirectory(), files, packages, service, store, backup);
   }
 
   static class FakeStore implements UpgradeTaskStore {

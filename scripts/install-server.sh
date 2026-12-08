@@ -62,7 +62,6 @@ install -d -m 755 "$ROOT/releases" /etc/today-blog /usr/local/lib/today-blog
 # 运行时数据统一放在 DATA_ROOT 下；配置、发行版本和运维入口留在各自的安全位置。
 install -d -m 755 "$DATA_ROOT" "$DATA_ROOT/backups" "$DATA_ROOT/backups/db" \
   "$DATA_ROOT/upgrade" "$DATA_ROOT/logs"
-install -d -m 755 /var/www/today-blog
 install -d -m 755 -o root -g root "$DATA_ROOT/tmp" "$DATA_ROOT/backups/jobs"
 install -d -m 700 -o root -g root "$DATA_ROOT/backups/site"
 install -d -m 700 -o today -g today "$STATE/packages" "$DATA_ROOT/tmp/multipart" "$DATA_ROOT/tmp/files"
@@ -71,11 +70,6 @@ touch "$DATA_ROOT/data/.keep"
 chown today:today "$DATA_ROOT/data/.keep"
 # 数据根目录供 CLI 和启动脚本读取，避免同一组路径在多处硬编码。
 printf '%s\n' "$DATA_ROOT" | install -m 644 /dev/stdin "$DATA_ROOT_FILE"
-# 前端映射目标白名单由 root 管理；管理端只能在此目录内选择目标。
-if [[ ! -e /etc/today-blog/release-mapping-roots ]]; then
-  printf '/var/www/today-blog\n' > /etc/today-blog/release-mapping-roots
-  chmod 644 /etc/today-blog/release-mapping-roots
-fi
 touch "$STATE/updater.log"
 chmod 600 "$STATE/updater.log"
 install -m 644 "$2" /usr/local/lib/today-blog/cli.jar

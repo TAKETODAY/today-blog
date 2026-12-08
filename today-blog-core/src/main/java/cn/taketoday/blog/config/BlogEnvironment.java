@@ -38,7 +38,6 @@ public final class BlogEnvironment {
 
   public static final Path DEFAULT_UPGRADE_CONFIG_FILE = Path.of("/etc/today-blog/upgrade.properties");
   public static final Path DEFAULT_DATA_POLICY_FILE = Path.of("/etc/today-blog/data.properties");
-  public static final Path DEFAULT_RELEASE_MAPPING_ROOTS_FILE = Path.of("/etc/today-blog/release-mapping-roots");
 
   private static final BlogEnvironment SYSTEM = new BlogEnvironment(System::getenv);
 
@@ -89,10 +88,6 @@ public final class BlogEnvironment {
 
   public Path dataPolicyFile() {
     return path("TODAY_BLOG_DATA_POLICY_FILE", "BLOG_DATA_POLICY", DEFAULT_DATA_POLICY_FILE);
-  }
-
-  public Path releaseMappingRootsFile() {
-    return path("TODAY_BLOG_RELEASE_MAPPING_ROOTS_FILE", "BLOG_MAPPING_ROOTS", DEFAULT_RELEASE_MAPPING_ROOTS_FILE);
   }
 
   public URI healthUrl() {

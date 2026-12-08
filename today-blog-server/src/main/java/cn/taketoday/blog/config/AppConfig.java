@@ -32,7 +32,6 @@ import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.service.OptionService;
 import cn.taketoday.blog.updater.DatabaseBackupArchive;
-import cn.taketoday.blog.updater.ReleaseMappings;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
 import cn.taketoday.blog.util.BCryptPasswordEncoder;
@@ -105,11 +104,6 @@ class AppConfig implements WebMvcConfigurer {
   @Component
   static UpgradePackage upgradePackage() {
     return new UpgradePackage();
-  }
-
-  @Component
-  static ReleaseMappings releaseMappings() {
-    return new ReleaseMappings();
   }
 
   @Component

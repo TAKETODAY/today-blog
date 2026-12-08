@@ -55,7 +55,7 @@
 | `service/ArticleProblems` | 文章存在性、可见性、访问密码、置顶与必填项 |
 | `service/ContentProblems` | 分类、标签、评论、附件、邮件重试 |
 | `service/UserProblems` | 用户存在性、账号状态、密码修改 |
-| `maintenance/MaintenanceProblems` | 维护状态、升级包、记录、映射、环境及任务提交（接口常量） |
+| `maintenance/MaintenanceProblems` | 维护状态、升级包、记录、环境及任务提交（接口常量） |
 | `maintenance/backup/BackupProblems` | 备份存在性、执行器可用性 |
 
 以下为通用码及需特殊处理的代表性错误；完整列表以各领域定义为准。

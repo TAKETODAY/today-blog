@@ -25,11 +25,6 @@ type Dialog =
     | { type: 'edit'; item: UpgradePackage }
     | { type: 'start'; item: UpgradePackage };
 
-interface ConfigState {
-  visible: boolean;
-  tab: string;
-}
-
 export default function SystemUpgrade() {
   const t = useSiteTranslation();
   const [version, setVersion] = useState<VersionInfo>({ version: '' });
@@ -45,7 +40,7 @@ export default function SystemUpgrade() {
   const [needsLogin, setNeedsLogin] = useState(false);
   const [options, setOptions] = useState<Options>(() => parseOptions());
   const [dialog, setDialog] = useState<Dialog>();
-  const [config, setConfig] = useState<ConfigState>({ visible: false, tab: 'settings' });
+  const [configOpen, setConfigOpen] = useState(false);
   const maintenance = useMaintenance();
   const settings = useUpgradeSettings();
   const { apply: applySettings } = settings;
@@ -90,9 +85,8 @@ export default function SystemUpgrade() {
 
     async function load() {
       try {
-        const [settingsResponse, mappingsResponse, history] = await Promise.all([
+        const [settingsResponse, history] = await Promise.all([
           http.get('/api/console/maintenance/upgrade/settings'),
-          http.get('/api/console/maintenance/upgrade/mappings'),
           refresh(),
           reloadPackages(),
         ]);
@@ -101,7 +95,7 @@ export default function SystemUpgrade() {
         }
         const defaults = parseOptions(settingsResponse.data);
         setOptions(defaults);
-        applySettings(defaults, mappingsResponse.data);
+        applySettings(defaults);
         const active = history.find(item => !terminal.includes(item.status));
         if (active) {
           selectRecord(active);
@@ -184,20 +178,13 @@ export default function SystemUpgrade() {
     await reloadPackages();
   }, [refresh, reloadPackages, selectRecord]);
 
-  function openConfig(tabKey?: string) {
-    setConfig(prev => ({ visible: true, tab: tabKey || prev.tab }));
-  }
-
-  const mappingSettings = settings.mappingSettings;
-
   return <PageContainer className="system-update-page" title={t('upgrade.systemUpgrade')}
                         subTitle={t('upgrade.publishNewReleasesAndRetain')}
                         extra={<UpgradeHeaderExtra version={version} environment={environment}
                                                    maintenance={maintenance} busy={busy}
                                                    loaded={loaded} refreshing={refreshing}
-                                                   mappingPending={Boolean(mappingSettings && !mappingSettings.ready)}
                                                    onRefresh={() => refresh().catch(() => message.error(t('upgrade.couldNotRefreshUpgradeStatus')))}
-                                                   onOpenConfig={() => openConfig()}/>}>
+                                                   onOpenConfig={() => setConfigOpen(true)}/>}>
 
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Alert type="warning" showIcon message={t('upgrade.rollingBackTheApplicationDoes')}
@@ -223,12 +210,6 @@ export default function SystemUpgrade() {
                   label: t('upgrade.runUpgrade'),
                   children:
                       <Space direction="vertical" size="large" style={{ width: '100%' }}>
-                        {loaded && mappingSettings && !mappingSettings.ready
-                            && <Alert type="warning" showIcon
-                                      message={t('upgrade.fileMappingsAreNotReady')}
-                                      description={mappingSettings.message || t('upgrade.theUpgradeCannotPublishFrontend')}
-                                      action={<Button size="small"
-                                                      onClick={() => openConfig('mappings')}>{t('upgrade.configure')}</Button>}/>}
                         <div>
                           <UpgradePackageTable
                               packages={packages}
@@ -253,13 +234,11 @@ export default function SystemUpgrade() {
       </Card>
     </Space>
     <UpgradeConfigModal
-        open={config.visible}
-        activeTab={config.tab}
+        open={configOpen}
         loaded={loaded}
         updaterReady={environment?.updaterReady}
         settings={settings}
-        onTabChange={next => setConfig(prev => ({ ...prev, tab: next }))}
-        onClose={() => setConfig(prev => ({ ...prev, visible: false }))}/>
+        onClose={() => setConfigOpen(false)}/>
     <UploadPackageModal
         open={dialog?.type === 'upload'}
         onClose={() => setDialog(undefined)}

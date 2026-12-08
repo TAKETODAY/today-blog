@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge, Button, Space, Tag } from 'antd';
+import { Button, Space, Tag } from 'antd';
 import { ReloadOutlined, SettingOutlined, StopOutlined, ToolOutlined } from '@ant-design/icons';
 import type { Environment, VersionInfo } from './types';
 import type { MaintenanceController } from './useMaintenance';
@@ -13,13 +13,12 @@ interface Props {
   busy: boolean;
   loaded: boolean;
   refreshing: boolean;
-  mappingPending: boolean;
   onRefresh: () => void;
   onOpenConfig: () => void;
 }
 
 export default function UpgradeHeaderExtra({
-  version, environment, maintenance, busy, loaded, refreshing, mappingPending, onRefresh, onOpenConfig,
+  version, environment, maintenance, busy, loaded, refreshing, onRefresh, onOpenConfig,
 }: Props) {
   const t = useSiteTranslation();
   const { status } = maintenance;
@@ -44,9 +43,7 @@ export default function UpgradeHeaderExtra({
           : <Button loading={maintenance.saving} disabled={busy || !loaded}
                     onClick={maintenance.open} icon={<ToolOutlined/>}>{t('upgrade.startMaintenance')}</Button>}
       <Button icon={<ReloadOutlined/>} loading={refreshing} onClick={onRefresh}>{t('upgrade.refreshStatus')}</Button>
-      <Badge dot={mappingPending} offset={[-4, 4]}>
-        <Button icon={<SettingOutlined/>} onClick={onOpenConfig}>{t('upgrade.upgradeConfiguration')}</Button>
-      </Badge>
+      <Button icon={<SettingOutlined/>} onClick={onOpenConfig}>{t('upgrade.upgradeConfiguration')}</Button>
     </Space>
   </Space>;
 }
