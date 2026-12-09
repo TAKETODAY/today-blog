@@ -26,10 +26,9 @@ import infra.aot.hint.MemberCategory;
 import infra.aot.hint.annotation.RegisterReflection;
 import infra.session.Session;
 import infra.session.SessionManagerOperations;
-import infra.session.SessionRepository;
 import infra.web.HandlerInterceptor;
-import infra.web.ServerHttpExchange;
 import infra.web.InterceptorChain;
+import infra.web.ServerHttpExchange;
 import infra.web.resource.ResourceHttpRequestHandler;
 
 /**
@@ -46,15 +45,12 @@ import infra.web.resource.ResourceHttpRequestHandler;
 @RegisterReflection(memberCategories = MemberCategory.INVOKE_DECLARED_CONSTRUCTORS)
 final class BloggerInterceptor implements HandlerInterceptor {
 
-  private final SessionRepository repository;
-
   private final SessionManagerOperations sessionManagerOperations;
 
   private final UserSessionResolver identities;
 
-  BloggerInterceptor(SessionRepository repository, SessionManagerOperations sessionManagerOperations,
+  BloggerInterceptor(SessionManagerOperations sessionManagerOperations,
           UserSessionResolver identities) {
-    this.repository = repository;
     this.sessionManagerOperations = sessionManagerOperations;
     this.identities = identities;
   }
@@ -65,7 +61,7 @@ final class BloggerInterceptor implements HandlerInterceptor {
       if (!identities.usesApiKey(request)) {
         Session session = sessionManagerOperations.getSession(request, false);
         if (session != null) {
-          repository.updateLastAccessTime(session);
+          session.updateLastAccessTime();
         }
       }
       return chain.proceed(request);
