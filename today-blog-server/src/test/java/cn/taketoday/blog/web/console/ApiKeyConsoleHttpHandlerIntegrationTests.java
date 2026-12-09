@@ -72,6 +72,9 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
             .convertTo(new ParameterizedTypeReference<List<ApiKey>>() { })
             .satisfies(keys -> assertThat(keys).hasSize(1));
     mvc.get().uri("/api/auth/passkeys").header("X-API-Key", value).assertThat().hasStatus(404);
+    mvc.get().uri("/api/console/sessions").header("X-API-Key", value).assertThat().hasStatus(404);
+    mvc.delete().uri("/api/console/sessions").header("X-API-Key", value).assertThat().hasStatus(404);
+    mvc.delete().uri("/api/console/sessions/unknown").header("X-API-Key", value).assertThat().hasStatus(404);
   }
 
   @Test

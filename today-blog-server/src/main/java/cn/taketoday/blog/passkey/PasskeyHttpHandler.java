@@ -110,7 +110,7 @@ class PasskeyHttpHandler {
       throw new ProblemException(CommonProblems.INVALID_CREDENTIALS);
     }
     Blogger blogger = passkeys.finishLogin(session, origin, response);
-    loginSessions.signInBlogger(exchange);
+    loginSessions.signInBlogger(exchange, "passkey");
     return BloggerSessionView.from(blogger);
   }
 

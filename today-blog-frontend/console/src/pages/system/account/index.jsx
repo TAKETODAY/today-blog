@@ -25,6 +25,7 @@ import { GridContent } from '@ant-design/pro-layout';
 import styles from './Center.less';
 import Settings from "@/pages/system/account/settings"
 import PasskeyPanel from './PasskeyPanel';
+import LoginSessionPanel from './LoginSessionPanel';
 import { useUserSession } from "@/components/hooks"
 import Image from "@/components/Image";
 import { useSiteTranslation } from '@/utils/use-site-translation';
@@ -75,6 +76,7 @@ const Center = () => {
         {userSession && (
           <Col lg={17} md={24} xs={24}>
             <PasskeyPanel />
+            <LoginSessionPanel />
           </Col>
         )}
       </Row>

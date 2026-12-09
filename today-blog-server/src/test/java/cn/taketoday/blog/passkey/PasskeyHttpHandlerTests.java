@@ -174,6 +174,7 @@ class PasskeyHttpHandlerTests {
   @Test
   void passwordCreatesBloggerOnlySessionAndLogoutInvalidatesIt() {
     var login = mvc.post().uri("/api/auth").queryParam("v2", "").header(HEADER_AUTHENTICATION_INFO, "password-old")
+            .header("User-Agent", "Test browser")
             .contentType(MediaType.APPLICATION_JSON)
             .content("""
                     {"email":"passkey@example.test","password":"backup password"}
@@ -187,6 +188,11 @@ class PasskeyHttpHandlerTests {
     assertThat(LoginSessions.isBloggerAuthenticated(session)).isTrue();
     assertThat(session.getAttribute("userInfo")).isNull();
 
+    mvc.get().uri("/api/console/sessions").header(HEADER_AUTHENTICATION_INFO, token)
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$[0].method").isEqualTo("password");
+    mvc.get().uri("/api/console/sessions").header(HEADER_AUTHENTICATION_INFO, token)
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$[0].userAgent").isEqualTo("Test browser");
+
     mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(bloggerId);
     mvc.put().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
@@ -196,6 +202,46 @@ class PasskeyHttpHandlerTests {
     mvc.get().uri(BASE).header(HEADER_AUTHENTICATION_INFO, token).assertThat().hasStatusOk();
     mvc.delete().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token).assertThat().hasStatusOk();
     assertThat(session.isExpired()).isTrue();
+  }
+
+  @Test
+  void managesBrowserSessionsWithoutRefreshingOtherDevices() throws Exception {
+    String current = bloggerSession("session-management-current");
+    String other = bloggerSession("session-management-other");
+    var otherSession = sessions.retrieveSession(other);
+    var lastAccess = otherSession.getLastAccessTime();
+    var anonymous = sessions.retrieveSession("session-management-anonymous");
+    String endpoint = "/api/console/sessions";
+    try {
+      var response = mvc.get().uri(endpoint).header(HEADER_AUTHENTICATION_INFO, current).exchange();
+      assertThat(response).hasStatusOk();
+      var rows = JsonMapper.builder().build().readTree(response.getResponse().getContentAsByteArray());
+      assertThat(rows.get(0).path("current").asBoolean()).isTrue();
+      assertThat(otherSession.getLastAccessTime()).isEqualTo(lastAccess);
+      String otherId = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+              .digest(other.getBytes(StandardCharsets.UTF_8)));
+      assertThat(rows.toString()).contains(otherId).doesNotContain(current, other, anonymous.getId());
+      mvc.delete().uri(endpoint + "/" + rows.get(0).path("id").asString())
+              .header(HEADER_AUTHENTICATION_INFO, current).assertThat().hasStatus(400);
+      mvc.delete().uri(endpoint + "/" + otherId).header(HEADER_AUTHENTICATION_INFO, current)
+              .assertThat().hasStatus(204);
+      assertThat(otherSession.isExpired()).isTrue();
+      mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, other).assertThat().hasStatus(204);
+      mvc.get().uri(endpoint).header(HEADER_AUTHENTICATION_INFO, anonymous.getId()).assertThat().hasStatus(401);
+      mvc.delete().uri(endpoint).header(HEADER_AUTHENTICATION_INFO, anonymous.getId()).assertThat().hasStatus(401);
+      mvc.delete().uri(endpoint + "/" + rows.get(0).path("id").asString())
+              .header(HEADER_AUTHENTICATION_INFO, anonymous.getId()).assertThat().hasStatus(401);
+      var another = sessions.retrieveSession(bloggerSession("session-management-another"));
+      mvc.delete().uri(endpoint).header(HEADER_AUTHENTICATION_INFO, current).assertThat().hasStatus(204);
+      assertThat(another.isExpired()).isTrue();
+      assertThat(anonymous.isExpired()).isFalse();
+      mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, current).assertThat().hasStatusOk();
+    }
+    finally {
+      sessions.retrieveSession(current).invalidate();
+      otherSession.invalidate();
+      anonymous.invalidate();
+    }
   }
 
   @Test
