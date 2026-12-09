@@ -17,6 +17,7 @@ const ALL = '';
 const UNGROUPED = '.';
 const PASSKEY = 'auth.passkey';
 const UPGRADE_PREFIX = 'maintenance.upgrade.';
+const FRONTEND_CACHE_PRESETS = 'frontend.cache.presets';
 
 const groupRank = (group: string) => {
   if (group === UNGROUPED) {
@@ -189,6 +190,7 @@ const ConfigManagement: React.FC = () => {
           <Space size="small">
             {record.name === PASSKEY ? <Link to="/system/account">{t('settings.accountSettings')}</Link>
               : record.name.startsWith(UPGRADE_PREFIX) ? <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>
+                : record.name === FRONTEND_CACHE_PRESETS ? <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>
                 : <a onClick={() => handleEdit(record)}><EditOutlined/>{t('settings.edit')}</a>
             }
           </Space>

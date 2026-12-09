@@ -19,7 +19,12 @@ package cn.taketoday.blog.cli;
 
 import org.junit.jupiter.api.Test;
 
+import java.sql.DriverManager;
 import java.util.Map;
+import java.util.UUID;
+
+import infra.mariadb4j.DBConfigurationBuilder;
+import infra.mariadb4j.MariaDB;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -84,6 +89,40 @@ class InstallWizardTests {
     assertThatThrownBy(() -> InstallWizard.InstallationRequest.from(form).validate())
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("两次输入的博主密码不一致");
+  }
+
+  @Test
+  void migratesAnEmptyDatabaseBeforeSavingSiteSettings() throws Exception {
+    var database = MariaDB.newEmbeddedDB(DBConfigurationBuilder.newBuilder().setPort(0)
+            .setSocket("/tmp/blog-install-" + UUID.randomUUID() + ".sock").build());
+    try {
+      database.start();
+      database.createDB("install_wizard_test");
+      var form = validForm();
+      form.put("databasePort", Integer.toString(database.getConfiguration().getPort()));
+      form.put("databaseName", "install_wizard_test");
+      form.put("databaseUser", "root");
+      form.put("databasePassword", "");
+      form.put("siteName", "新站点");
+      var request = InstallWizard.InstallationRequest.from(form);
+      var installer = new InstallWizard.DatabaseInstaller(request);
+      installer.initialize();
+
+      try (var connection = DriverManager.getConnection(request.jdbcUrl(), request.databaseUser(), request.databasePassword());
+              var statement = connection.createStatement();
+              var settings = statement.executeQuery("select name, value from t_setting where name in ('site.name', 'site.host') order by name")) {
+        assertThat(settings.next()).isTrue();
+        assertThat(settings.getString("name")).isEqualTo("site.host");
+        assertThat(settings.getString("value")).isEqualTo(request.siteHost());
+        assertThat(settings.next()).isTrue();
+        assertThat(settings.getString("name")).isEqualTo("site.name");
+        assertThat(settings.getString("value")).isEqualTo("新站点");
+      }
+      assertThatThrownBy(installer::initialize).isInstanceOf(IllegalStateException.class).hasMessageContaining("不是空库");
+    }
+    finally {
+      database.stop();
+    }
   }
 
   private Map<String, String> validForm() {

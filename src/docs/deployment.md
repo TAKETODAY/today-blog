@@ -75,7 +75,7 @@ Gradle 在 `common`、`console`、`desktop` 下分别按各自的 `pnpm-lock.yam
 Linux 服务器需要 JDK、sudo >= 1.9.10、Bash 和 rsync。直接进程模式还需要 util-linux（`setsid`、`setpriv`）；
 systemd 模式要求服务器运行 systemd（支持 `Type=exec` 和 `ExecCondition`）。
 部署用户需要 SSH 和首次安装 sudo 权限。数据库需自行创建并备份。安装向导只连接已经创建的空库，
-自动导入发行包内的初始化脚本；已有博客不要导入初始化脚本。
+通过 Flyway 执行发行包内的全部迁移，然后写入博主账号和站点设置。
 `TODAY_BLOG_RUNTIME_DIR` 统一指定运行时根目录（绝对路径，默认 `/var/lib/today-blog`），可用 `today-blog data` 管理。
 
 ```bash

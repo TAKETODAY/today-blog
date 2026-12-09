@@ -159,6 +159,19 @@
       }
     ]
   },
+  "frontend": {
+    "name": "前端设置",
+    "description": "管理内嵌源站的页面、静态资源和本地附件缓存。",
+    "keys": [
+      {
+        "name": "cache.presets",
+        "defaultValue": "{}",
+        "public": false,
+        "valueType": "string",
+        "description": "内嵌源站缓存预设，由前端缓存页面管理。"
+      }
+    ]
+  },
   "auth": {
     "name": "认证与安全",
     "description": "认证配置：Passkey 登录及其相关安全设置，由账号设置页面管理。",

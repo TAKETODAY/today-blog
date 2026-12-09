@@ -24,10 +24,11 @@ import java.util.Map;
 
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.setting.Setting;
+import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.util.ObjectUtils;
 import infra.core.env.Environment;
 import infra.core.env.PropertySource;
-import infra.jdbc.core.JdbcOperations;
 import tools.jackson.core.type.TypeReference;
 
 /**
@@ -36,9 +37,11 @@ import tools.jackson.core.type.TypeReference;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/11/26
  */
-public final class FrontendCacheSettings extends PropertySource<JdbcOperations> {
+public final class FrontendCacheSettings extends PropertySource<SettingService> {
 
   private static final String PREFIX = "frontend.cache.";
+
+  private static final String PRESETS_SETTING = PREFIX + "presets";
 
   private static final String NO_CACHE = "no-cache";
 
@@ -62,11 +65,15 @@ public final class FrontendCacheSettings extends PropertySource<JdbcOperations> 
 
   private volatile Snapshot snapshot;
 
-  FrontendCacheSettings(Environment environment, JdbcOperations jdbc) {
-    super("frontendCacheSettings", jdbc);
+  FrontendCacheSettings(Environment environment, SettingService settings) {
+    super("frontendCacheSettings", settings);
     this.environment = environment;
-    String stored = jdbc.queryForObject("select policies from t_frontend_cache where id = 1", String.class);
-    this.snapshot = resolve(ObjectUtils.getSharedMapper().readValue(stored, STORED_PRESETS_TYPE));
+    String stored = settings.getSettingValue(PRESETS_SETTING);
+    this.snapshot = resolve(stored == null ? Map.of() : ObjectUtils.getSharedMapper().readValue(stored, STORED_PRESETS_TYPE));
+  }
+
+  public static boolean isManagedSetting(@Nullable String name) {
+    return PRESETS_SETTING.equals(name);
   }
 
   @Override
@@ -83,7 +90,9 @@ public final class FrontendCacheSettings extends PropertySource<JdbcOperations> 
   public synchronized View update(Map<String, String> presets) {
     Snapshot next = resolve(presets);
     String serialized = ObjectUtils.getSharedMapper().writeValueAsString(next.presets());
-    source.update("update t_frontend_cache set policies = ? where id = 1", serialized);
+    var setting = new Setting(PRESETS_SETTING, serialized);
+    setting.setOpen(false);
+    source.update(setting);
     snapshot = next;
     return settings();
   }

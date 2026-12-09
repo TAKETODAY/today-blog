@@ -223,17 +223,6 @@ create table t_backup
     restore_verified_at datetime      null
 );
 
-create table t_release_mapping
-(
-    id         bigint unsigned not null auto_increment primary key,
-    name       varchar(32)  not null,
-    mode       varchar(16)  not null,
-    source     varchar(255) not null,
-    target     varchar(512) not null,
-    created_at datetime     not null,
-    updated_at datetime     not null
-);
-
 create table t_upgrade_package
 (
     id            bigint unsigned not null auto_increment primary key,
@@ -278,25 +267,3 @@ create table t_upgrade_record
     started_at                   datetime      null,
     finished_at                  datetime      null
 );
-
-create table t_upgrade_path_mapping
-(
-    id        bigint unsigned not null auto_increment primary key,
-    record_id bigint unsigned not null,
-    name      varchar(32)  not null,
-    mode      varchar(16)  not null,
-    source    varchar(255) not null,
-    target    varchar(512) not null
-);
-
-create table t_upgrade_setting
-(
-    id                     tinyint      not null primary key,
-    backup_enabled         boolean      not null,
-    backup_timeout_seconds int          not null,
-    health_timeout_seconds int          not null,
-    note                   varchar(500) not null
-);
-
-insert into t_upgrade_setting (id, backup_enabled, backup_timeout_seconds, health_timeout_seconds, note)
-values (1, true, 600, 90, '');

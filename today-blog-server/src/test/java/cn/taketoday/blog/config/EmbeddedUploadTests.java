@@ -31,13 +31,13 @@ import java.util.Map;
 import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
 import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.service.AttachmentService;
+import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.util.FileUtils;
 import cn.taketoday.blog.util.OssOperations;
 import infra.context.annotation.AnnotationConfigApplicationContext;
 import infra.context.annotation.Configuration;
 import infra.core.env.MapPropertySource;
 import infra.http.HttpHeaders;
-import infra.jdbc.core.JdbcOperations;
 import infra.persistence.EntityManager;
 import infra.test.classpath.ClassPathExclusions;
 import infra.test.web.mock.assertj.MockMvcTester;
@@ -174,11 +174,10 @@ class EmbeddedUploadTests {
     var context = new AnnotationConfigApplicationContext();
     context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("upload-test", properties));
     context.registerBean(EntityManager.class, () -> mock(EntityManager.class));
-    context.registerBean(JdbcOperations.class, () -> {
-      var jdbc = mock(JdbcOperations.class);
-      when(jdbc.queryForObject("select policies from t_frontend_cache where id = 1", String.class)).thenReturn("{}");
-      when(jdbc.update(any(String.class), any(String.class))).thenReturn(1);
-      return jdbc;
+    context.registerBean(SettingService.class, () -> {
+      var settingService = mock(SettingService.class);
+      when(settingService.getSettingValue("frontend.cache.presets")).thenReturn("{}");
+      return settingService;
     });
     context.registerBean(OssOperations.class, () -> mock(OssOperations.class));
     context.registerBean(TransactionOperations.class, () -> mock(TransactionOperations.class));

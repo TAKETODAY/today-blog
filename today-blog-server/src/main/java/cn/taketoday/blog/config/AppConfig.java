@@ -141,7 +141,6 @@ class AppConfig implements WebMvcConfigurer {
   static FlywayMigrationStrategy flywayMigrationStrategy() {
     return flyway -> {
       flyway.repair();
-      flyway.baseline();
       flyway.migrate();
     };
   }

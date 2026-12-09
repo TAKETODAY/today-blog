@@ -61,19 +61,7 @@ today-blog-opensource
 CREATE DATABASE IF NOT EXISTS today DEFAULT CHARACTER SET utf8mb4;
 ```
 
-执行初始化脚本（建库 + 全量建表）：
-
-```bash
-mysql -uroot -ppassword today < today-blog-server/src/main/resources/db/schema.sql
-```
-
-可选：导入演示数据：
-
-```bash
-mysql -uroot -ppassword today < today-blog-server/src/main/resources/db/data.sql
-```
-
-启动后端时 Flyway 会自动完成增量迁移（`repair → baseline(3.1.0) → migrate`），无需手动处理后续版本。
+使用空数据库启动后端，Flyway 会从 `v1.0` 开始建表并执行后续迁移。已有数据库按 Flyway 历史记录执行增量迁移；没有历史记录的非空旧库仍按配置使用 `3.1.0` 基线。站点设置的默认值会在迁移完成后自动补齐。
 
 ### 2. 启动后端
 

@@ -20,6 +20,7 @@ package cn.taketoday.blog.cli;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
+import org.flywaydb.core.Flyway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,10 +40,8 @@ import java.nio.file.attribute.UserPrincipalNotFoundException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
@@ -568,20 +567,26 @@ final class InstallWizard {
     }
   }
 
-  private static final class DatabaseInstaller {
+  static final class DatabaseInstaller {
 
     private final InstallationRequest request;
 
-    private DatabaseInstaller(InstallationRequest request) {
+    DatabaseInstaller(InstallationRequest request) {
       this.request = request;
     }
 
-    private void initialize() throws Exception {
+    void initialize() throws Exception {
       // HttpServer 的工作线程看不到 APP-INF/lib，需要显式注册随包提供的 JDBC 驱动。
       Class.forName("com.mysql.cj.jdbc.Driver");
       RepositoryManager repository = new RepositoryManager(request.jdbcUrl(), request.databaseUser(), request.databasePassword());
       ensureEmpty(repository);
-      executeSchema(repository);
+      Flyway.configure(InstallWizard.class.getClassLoader())
+              .dataSource(request.jdbcUrl(), request.databaseUser(), request.databasePassword())
+              .locations("classpath:db/migration")
+              .table("schema_history")
+              .sqlMigrationPrefix("v")
+              .failOnMissingLocations(true)
+              .load().migrate();
       var entities = new DefaultEntityManager(repository, Platform.mysql());
       seed(entities);
     }
@@ -600,21 +605,6 @@ final class InstallWizard {
       }
       catch (RuntimeException failure) {
         throw new IllegalStateException("无法连接数据库：" + rootMessage(failure), failure);
-      }
-    }
-
-    private void executeSchema(RepositoryManager repository) throws IOException {
-      String sql;
-      try (var input = InstallWizard.class.getResourceAsStream("/db/migration/v1.0__init.sql")) {
-        if (input == null) {
-          throw new IOException("安装包缺少数据库初始化脚本");
-        }
-        sql = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-      }
-      for (String statement : statements(stripComments(sql))) {
-        try (Query query = repository.createQuery(statement)) {
-          query.executeUpdate();
-        }
       }
     }
 
@@ -641,9 +631,9 @@ final class InstallWizard {
     }
 
     private void seedSetting(DefaultEntityManager entities, String name, String value) {
-      InitialSettingRow current = entities.findById(InitialSettingRow.class, name);
+      SettingRow current = entities.findById(SettingRow.class, name);
       if (current == null) {
-        InitialSettingRow setting = new InitialSettingRow();
+        SettingRow setting = new SettingRow();
         setting.name = name;
         setting.value = value;
         setting.open = true;
@@ -652,50 +642,6 @@ final class InstallWizard {
       else {
         current.value = value;
         entities.updateById(current);
-      }
-    }
-
-    private static List<String> statements(String sql) {
-      List<String> result = new ArrayList<>();
-      StringBuilder statement = new StringBuilder();
-      boolean quoted = false;
-      char quote = 0;
-      for (int i = 0; i < sql.length(); i++) {
-        char current = sql.charAt(i);
-        if ((current == '\'' || current == '"') && (i == 0 || sql.charAt(i - 1) != '\\')) {
-          if (!quoted) {
-            quoted = true;
-            quote = current;
-          }
-          else if (quote == current) {
-            quoted = false;
-          }
-        }
-        if (current == ';' && !quoted) {
-          addStatement(result, statement);
-          statement.setLength(0);
-        }
-        else {
-          statement.append(current);
-        }
-      }
-      addStatement(result, statement);
-      return result;
-    }
-
-    private static String stripComments(String sql) {
-      return sql.lines()
-              .filter(line -> {
-                String value = line.stripLeading();
-                return !value.startsWith("#") && !value.startsWith("--");
-              })
-              .collect(java.util.stream.Collectors.joining("\n"));
-    }
-
-    private static void addStatement(List<String> result, StringBuilder value) {
-      String statement = value.toString().strip();
-      if (!statement.isEmpty() && !statement.startsWith("#") && !statement.startsWith("--")) {
-        result.add(statement);
       }
     }
   }
@@ -722,9 +668,8 @@ final class InstallWizard {
     public Boolean notification;
   }
 
-  // 安装时只执行基线脚本，后续 Flyway 迁移再将此表重命名为 t_setting。
-  @Table("t_option")
-  static class InitialSettingRow {
+  @Table("t_setting")
+  static class SettingRow {
     @Id
     public String name;
     public String value;

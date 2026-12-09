@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 import cn.taketoday.blog.file.RuntimeDirectory;
+import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.util.FileUtils;
 import infra.context.annotation.Bean;
 import infra.context.annotation.Configuration;
@@ -33,7 +34,6 @@ import infra.core.env.Environment;
 import infra.core.io.FileSystemResource;
 import infra.core.io.Resource;
 import infra.http.HttpHeaders;
-import infra.jdbc.core.JdbcOperations;
 import infra.web.handler.function.RouterFunction;
 import infra.web.handler.function.RouterFunctions;
 import infra.web.handler.function.ServerResponse;
@@ -50,8 +50,8 @@ import infra.web.util.UriUtils;
 class EmbeddedUploadConfiguration {
 
   @Bean
-  FrontendCacheSettings frontendCacheSettings(ConfigurableEnvironment environment, JdbcOperations jdbc) {
-    var settings = new FrontendCacheSettings(environment, jdbc);
+  FrontendCacheSettings frontendCacheSettings(ConfigurableEnvironment environment, SettingService settingService) {
+    var settings = new FrontendCacheSettings(environment, settingService);
     environment.getPropertySources().addFirst(settings);
     return settings;
   }

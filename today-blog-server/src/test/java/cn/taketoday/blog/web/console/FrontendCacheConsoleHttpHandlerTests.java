@@ -23,6 +23,7 @@ import java.util.Map;
 
 import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.util.ObjectUtils;
 import cn.taketoday.blog.web.LoginInfo;
 import cn.taketoday.blog.web.WebAPITest;
@@ -30,7 +31,7 @@ import infra.beans.factory.annotation.Autowired;
 import infra.beans.factory.ObjectProvider;
 import infra.http.HttpHeaders;
 import infra.http.MediaType;
-import infra.jdbc.core.JdbcOperations;
+import infra.persistence.EntityManager;
 import infra.test.web.mock.assertj.MockMvcTester;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,7 +51,7 @@ class FrontendCacheConsoleHttpHandlerTests {
   MockMvcTester mvc;
 
   @Autowired
-  JdbcOperations jdbc;
+  EntityManager entities;
 
   @Test
   void savesPresetsAndImmediatelyUsesThemForStaticResponses() throws Exception {
@@ -63,8 +64,14 @@ class FrontendCacheConsoleHttpHandlerTests {
               {"console.index":"no-store", "desktop.index":"5m", "desktop.hashed-assets":"1y", "upload":"1h"}
               """).assertThat().hasStatusOk().bodyJson()
               .extractingPath("$.effective['desktop.hashed-assets']").isEqualTo("public, max-age=31536000, immutable");
-      var persisted = ObjectUtils.toMap(jdbc.queryForObject("select policies from t_frontend_cache where id = 1", String.class));
+      Setting setting = entities.findById(Setting.class, "frontend.cache.presets");
+      var persisted = ObjectUtils.toMap(setting.getValue());
       assertThat(persisted).hasSize(4).containsEntry("console.index", "no-store").containsEntry("upload", "1h");
+      assertThat(setting.getOpen()).isFalse();
+      mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
+              .content("""
+                      {"name":"frontend.cache.presets","value":"{}","open":true}
+                      """).assertThat().hasStatus(400);
 
       update("""
               {"console.index":"1h", "upload":"public, max-age=123"}

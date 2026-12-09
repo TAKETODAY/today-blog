@@ -29,6 +29,7 @@ export default {
   'settings.accountSettings': '账号设置',
   'settings.managedInAccount': '在账号设置中管理',
   'settings.upgradeSettings': '升级设置',
+  'settings.frontendCache': '前端缓存',
   'settings.group.all': '全部设置',
   'settings.group.site': '网站设置',
   'settings.group.article': '文章设置',

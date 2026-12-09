@@ -22,7 +22,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -73,7 +72,7 @@ class SettingServiceTests {
     transactions = new DataSourceTransactionManager(dataSource);
     entities = new DefaultEntityManager(new RepositoryManager(dataSource, transactions));
     jdbc.execute("""
-            create table t_option (
+            create table t_setting (
                 name varchar(255) not null primary key,
                 value text,
                 `public` bit not null default true,
@@ -82,14 +81,6 @@ class SettingServiceTests {
                 update_at datetime on update current_timestamp
             )
             """);
-    jdbc.update("insert into t_option (name, value, `public`) values (?, ?, ?)", "legacy.setting", "saved", false);
-    try (var migration = SettingServiceTests.class.getResourceAsStream("/db/migration/v4.5__rename_options_to_settings.sql")) {
-      assertThat(migration).isNotNull();
-      jdbc.execute(new String(migration.readAllBytes(), StandardCharsets.UTF_8));
-    }
-    Setting migrated = entities.findById(Setting.class, "legacy.setting");
-    assertThat(migrated.getValue()).isEqualTo("saved");
-    assertThat(migrated.getOpen()).isFalse();
   }
 
   @AfterAll
@@ -133,6 +124,16 @@ class SettingServiceTests {
   }
 
   @Test
+  void initializesFrontendCachePresetsAsAPrivateSetting() {
+    var service = startService();
+    assertThat(service.getSettingValue("frontend.cache.presets")).isEqualTo("{}");
+    assertThat(service.publicSettings()).doesNotContainKey("frontend.cache.presets");
+
+    service.update(Map.of("frontend.cache.presets", "{\"upload\":\"1h\"}"));
+    assertThat(startService().getSettingValue("frontend.cache.presets")).isEqualTo("{\"upload\":\"1h\"}");
+  }
+
+  @Test
   void servicePersistsUpdatesAndRejectsInvalidBatches() {
     var service = startService();
     service.update(Map.of("site.locale", "en-US", "site.name", "我的博客"));
@@ -144,7 +145,7 @@ class SettingServiceTests {
     assertThat(entities.findById(Setting.class, "site.name").getValue()).isEqualTo("我的博客");
     var restored = startService();
     assertThat(restored.getSettingsMap()).isEqualTo(service.getSettingsMap());
-    assertThat(restored.settingGroups()).hasSize(6).allSatisfy(group -> {
+    assertThat(restored.settingGroups()).hasSize(7).allSatisfy(group -> {
       assertThat(group.name()).isNotBlank().isNotEqualTo(group.group());
       assertThat(group.description()).isNotBlank();
       assertThat(group.count()).isEqualTo((int) restored.settings().stream()

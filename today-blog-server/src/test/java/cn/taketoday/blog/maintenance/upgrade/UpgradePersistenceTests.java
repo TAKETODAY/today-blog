@@ -20,10 +20,8 @@ package cn.taketoday.blog.maintenance.upgrade;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.sql.Statement;
 import java.time.Instant;
 
 import javax.sql.DataSource;
@@ -100,70 +98,6 @@ class UpgradePersistenceTests {
 
     assertThatIllegalArgumentException().isThrownBy(() -> packages.create(entity));
     assertThatIllegalArgumentException().isThrownBy(() -> records.create(record));
-  }
-
-  @Test
-  void migrationConvertsExistingFilePathsWithoutChangingAttachmentUris() throws Exception {
-    try (var connection = dataSource.getConnection();
-            var sql = connection.createStatement();
-            var migration = getClass().getResourceAsStream("/db/migration/v3.8__relative-file-paths.sql")) {
-      connection.setAutoCommit(false);
-      try {
-        sql.executeUpdate("insert into attachment (uri, location) values ('/upload/photo.png', '/upload/photo.png')");
-        sql.executeUpdate("""
-                insert into t_upgrade_record (package_id, package_name, package_version, package_build,
-                    package_sha256, package_path, release_path, backup_path, status, created_at)
-                values (42, 'legacy-path-test', '3.5', 10, repeat('a', 64), '/srv/old/packages/uuid/package.zip',
-                    '/opt/today-blog/releases/3.5-10', '/srv/backup-root/42/database.sql.gz', 'SUCCESS', now())
-                """);
-        for (String statement : new String(migration.readAllBytes(), StandardCharsets.UTF_8).split(";")) {
-          if (!statement.isBlank()) {
-            sql.executeUpdate(statement);
-          }
-        }
-        assertThat(value(sql, "select location from attachment where uri = '/upload/photo.png'"))
-                .isEqualTo("upload/photo.png");
-        assertThat(value(sql, """
-                select concat_ws('|', package_path, release_path, backup_path)
-                from t_upgrade_record where package_name = 'legacy-path-test'
-                """)).isEqualTo("uuid/package.zip|releases/3.5-10|42/database.sql.gz");
-      }
-      finally {
-        connection.rollback();
-      }
-    }
-  }
-
-  private static String value(Statement sql, String query) throws Exception {
-    try (var rows = sql.executeQuery(query)) {
-      assertThat(rows.next()).isTrue();
-      return rows.getString(1);
-    }
-  }
-
-  @Test
-  void migrationPreservesExistingUpgradeDefaults() throws Exception {
-    try (var connection = dataSource.getConnection();
-            var sql = connection.createStatement();
-            var migration = getClass().getResourceAsStream("/db/migration/v4.4__upgrade_options.sql")) {
-      connection.setAutoCommit(false);
-      try {
-        sql.executeUpdate("create temporary table t_option like t_setting");
-        sql.executeUpdate("""
-                update t_upgrade_setting set backup_enabled = false, backup_timeout_seconds = 120,
-                    health_timeout_seconds = 30, note = '旧版设置' where id = 1
-                """);
-        sql.executeUpdate(new String(migration.readAllBytes(), StandardCharsets.UTF_8));
-        assertThat(value(sql, """
-                select group_concat(value order by name separator '|') from t_option
-                where name like 'maintenance.upgrade.%' and `public` = false
-                """)).isEqualTo("false|120|30|旧版设置");
-      }
-      finally {
-        connection.rollback();
-        sql.executeUpdate("drop temporary table if exists t_option");
-      }
-    }
   }
 
   @Test

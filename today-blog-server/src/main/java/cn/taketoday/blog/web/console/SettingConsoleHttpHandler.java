@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
+import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.maintenance.upgrade.UpgradeSettingService;
 import cn.taketoday.blog.passkey.PasskeySettings;
@@ -77,6 +78,7 @@ class SettingConsoleHttpHandler {
     // 专用配置只能通过对应的设置接口修改。
     if (PasskeySettings.isManagedSetting(setting.getName())
             || UpgradeSettingService.isManagedSetting(setting.getName())
+            || FrontendCacheSettings.isManagedSetting(setting.getName())
             || !settingService.getSettingsMap().containsKey(setting.getName())) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }

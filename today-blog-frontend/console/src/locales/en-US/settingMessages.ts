@@ -29,6 +29,7 @@ export default {
   'settings.accountSettings': 'Account settings',
   'settings.managedInAccount': 'Managed in account settings',
   'settings.upgradeSettings': 'Upgrade settings',
+  'settings.frontendCache': 'Frontend cache',
   'settings.group.all': 'All settings',
   'settings.group.site': 'Website',
   'settings.group.article': 'Articles',

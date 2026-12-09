@@ -141,8 +141,7 @@ CREATE DATABASE IF NOT EXISTS today DEFAULT CHARACTER SET utf8mb4;
 ```
 
 开发环境配置（`application-dev.yaml`）要求 MySQL 在 `localhost:3306`，用户 `root`，密码 `88888888`，数据库 `today`。
-Flyway 在启动时按顺序执行：`repair()` → `baseline()` → `migrate()`（在 `AppConfig` 中通过 `FlywayMigrationStrategy` Bean 配置）。
-Flyway 迁移文件位于 `src/main/resources/db/migration/`，基线版本 `3.1.0`。
+Flyway 在启动时执行 `repair()` → `migrate()`。空库从 `src/main/resources/db/migration/` 中的首个版本开始迁移；无迁移历史的非空旧库使用 `3.1.0` 基线。
 
 ## 主题色规则
 
