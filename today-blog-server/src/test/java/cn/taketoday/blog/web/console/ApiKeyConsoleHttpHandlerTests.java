@@ -24,7 +24,6 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 
 import cn.taketoday.blog.model.ApiKey;
-import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.service.ApiKeyService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,40 +40,37 @@ class ApiKeyConsoleHttpHandlerTests {
 
   private final ApiKeyConsoleHttpHandler handler = new ApiKeyConsoleHttpHandler(service);
 
-  private final Blogger blogger = new Blogger(21);
-
   @Test
   void createReturnsSecretFromService() {
     ApiKey key = new ApiKey();
     ApiKeyConsoleHttpHandler.CreateApiKeyRequest request = new ApiKeyConsoleHttpHandler.CreateApiKeyRequest();
     request.name = "automation";
-    when(service.createForBlogger("automation", 21)).thenReturn(new ApiKeyService.CreatedApiKey(key, "tbk_secret"));
+    when(service.create("automation")).thenReturn(new ApiKeyService.CreatedApiKey(key, "tbk_secret"));
 
-    ApiKeyConsoleHttpHandler.CreatedApiKey response = handler.create(request, blogger);
+    ApiKeyConsoleHttpHandler.CreatedApiKey response = handler.create(request);
 
     assertThat(response.apiKey()).isSameAs(key);
     assertThat(response.value()).isEqualTo("tbk_secret");
-    verify(service).createForBlogger("automation", 21);
+    verify(service).create("automation");
   }
 
   @Test
-  void listUsesCurrentBloggerId() {
+  void listsSiteKeys() {
     List<ApiKey> keys = List.of(new ApiKey());
-    when(service.findByBloggerId(21)).thenReturn(keys);
-    assertThat(handler.list(blogger)).isSameAs(keys);
-    verify(service).findByBloggerId(21);
+    when(service.list()).thenReturn(keys);
+    assertThat(handler.list()).isSameAs(keys);
   }
 
   @Test
-  void deleteUsesCurrentBloggerId() {
-    handler.delete(7L, blogger);
-    verify(service).removeForBlogger(7L, 21, true);
+  void deletesKey() {
+    handler.delete(7L);
+    verify(service).remove(7L, true);
   }
 
   @Test
-  void revokeUsesCurrentBloggerId() {
-    handler.revoke(7L, blogger);
-    verify(service).removeForBlogger(7L, 21, false);
+  void revokesKey() {
+    handler.revoke(7L);
+    verify(service).remove(7L, false);
   }
 
   @Test

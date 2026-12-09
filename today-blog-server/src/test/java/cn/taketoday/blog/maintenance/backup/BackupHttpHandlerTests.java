@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.zip.GZIPOutputStream;
 
-import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.updater.DatabaseBackupArchive;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
@@ -37,7 +36,6 @@ import infra.http.HttpHeaders;
 import infra.http.HttpMethod;
 import infra.persistence.EntityManager;
 import infra.session.HeaderSessionIdResolver;
-import infra.session.SessionRepository;
 import infra.test.context.bean.override.mockito.MockitoBean;
 import infra.test.web.mock.assertj.MockMvcTester;
 import infra.transaction.annotation.Transactional;
@@ -61,9 +59,6 @@ class BackupHttpHandlerTests {
 
   @Autowired
   private EntityManager entityManager;
-
-  @Autowired
-  private SessionRepository sessions;
 
   @MockitoBean
   private DatabaseBackupArchive archives;
@@ -100,7 +95,6 @@ class BackupHttpHandlerTests {
             .with((request, context) -> request.removeHeader(HeaderSessionIdResolver.HEADER_AUTHENTICATION_INFO))
             .assertThat().hasStatus(401);
 
-    Blogger.unbind(sessions.retrieveSession("backup-download-reader"));
     mvc.get().uri(route, backup.getId())
             .header(HeaderSessionIdResolver.HEADER_AUTHENTICATION_INFO, "backup-download-reader")
             .assertThat().hasStatus(401);

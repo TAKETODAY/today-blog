@@ -50,11 +50,10 @@ class ApiKeyServiceTests {
 
   @Test
   void createStoresDigestAndReturnsDistinctSecrets() throws Exception {
-    ApiKeyService.CreatedApiKey first = service.createForBlogger("automation", 42);
-    ApiKeyService.CreatedApiKey second = service.createForBlogger("automation", 42);
+    ApiKeyService.CreatedApiKey first = service.create("automation");
+    ApiKeyService.CreatedApiKey second = service.create("automation");
 
     assertThat(first.value()).startsWith("tbk_").isNotEqualTo(second.value());
-    assertThat(first.apiKey().getBloggerId()).isEqualTo(42);
     assertThat(first.apiKey().getName()).isEqualTo("automation");
     assertThat(first.apiKey().getCreatedAt()).isNotNull();
     assertThat(first.apiKey().getKeyHash()).isEqualTo(digest(first.value()))
@@ -66,12 +65,11 @@ class ApiKeyServiceTests {
   }
 
   @Test
-  void listIsRestrictedToOwner() {
+  void listsSiteKeys() {
     List<ApiKey> keys = List.of(key());
-    when(entities.find(ApiKey.class, Map.of("bloggerId", 42))).thenReturn(keys);
+    when(entities.find(ApiKey.class)).thenReturn(keys);
 
-    assertThat(service.findByBloggerId(42)).isSameAs(keys);
-    verify(entities).find(ApiKey.class, Map.of("bloggerId", 42));
+    assertThat(service.list()).isSameAs(keys);
   }
 
   @ParameterizedTest
@@ -114,20 +112,9 @@ class ApiKeyServiceTests {
     stubKey(key);
     when(entities.findById(ApiKey.class, 7L)).thenReturn(key);
     assertThat(service.findActive("tbk_secret")).isSameAs(key);
-    service.removeForBlogger(7L, 42, false);
+    service.remove(7L, false);
     assertThat(key.getRevokedAt()).isNotNull();
     assertThat(service.findActive("tbk_secret")).isNull();
-  }
-
-  @Test
-  void otherBloggerCannotRevokeKey() {
-    ApiKey key = key();
-    when(entities.findById(ApiKey.class, 7L)).thenReturn(key);
-
-    service.removeForBlogger(7L, 99, false);
-
-    assertThat(key.revoked()).isFalse();
-    verify(entities, never()).updateById(any(ApiKey.class));
   }
 
   @Test
@@ -137,7 +124,7 @@ class ApiKeyServiceTests {
     key.setRevokedAt(revokedAt);
     when(entities.findById(ApiKey.class, 7L)).thenReturn(key);
 
-    service.removeForBlogger(7L, 42, false);
+    service.remove(7L, false);
 
     assertThat(key.getRevokedAt()).isEqualTo(revokedAt);
     verify(entities, never()).updateById(any(ApiKey.class));
@@ -145,26 +132,23 @@ class ApiKeyServiceTests {
 
   @Test
   void missingKeyRevocationIsNoOp() {
-    service.removeForBlogger(7L, 42, false);
+    service.remove(7L, false);
     verify(entities, never()).updateById(any(ApiKey.class));
   }
 
   @Test
-  void deleteRemovesOwnedKey() {
+  void deleteRemovesKey() {
     ApiKey key = key();
     when(entities.findById(ApiKey.class, 7L)).thenReturn(key);
 
-    service.removeForBlogger(7L, 42, true);
+    service.remove(7L, true);
 
     verify(entities).delete(ApiKey.class, 7L);
   }
 
   @Test
-  void otherBloggerCannotDeleteKey() {
-    ApiKey key = key();
-    when(entities.findById(ApiKey.class, 7L)).thenReturn(key);
-
-    service.removeForBlogger(7L, 99, true);
+  void missingKeyDeletionIsNoOp() {
+    service.remove(7L, true);
 
     verify(entities, never()).delete(ApiKey.class, 7L);
   }
@@ -185,7 +169,6 @@ class ApiKeyServiceTests {
   private static ApiKey key() {
     ApiKey key = new ApiKey();
     key.setId(7L);
-    key.setBloggerId(42);
     return key;
   }
 

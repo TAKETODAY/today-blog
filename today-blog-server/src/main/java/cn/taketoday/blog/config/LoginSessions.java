@@ -17,7 +17,8 @@
 
 package cn.taketoday.blog.config;
 
-import cn.taketoday.blog.model.Blogger;
+import org.jspecify.annotations.Nullable;
+
 import infra.session.Session;
 import infra.session.SessionManagerOperations;
 import infra.stereotype.Component;
@@ -32,16 +33,21 @@ import infra.web.ServerHttpExchange;
 @Component
 public class LoginSessions {
 
+  public static final String BLOGGER_AUTHENTICATED = "bloggerAuthenticated";
+
   private final SessionManagerOperations sessions;
 
   public LoginSessions(SessionManagerOperations sessions) {
     this.sessions = sessions;
   }
 
-  public void signInBlogger(ServerHttpExchange exchange, Blogger blogger) {
-    Session session = renew(exchange);
-    Blogger.unbind(session);
-    session.setAttribute(Blogger.AccountIdAttribute, blogger.getId());
+  public void signInBlogger(ServerHttpExchange exchange) {
+    renew(exchange).setAttribute(BLOGGER_AUTHENTICATED, Boolean.TRUE);
+  }
+
+  public static boolean isBloggerAuthenticated(@Nullable Session session) {
+    return session != null && !session.isExpired()
+            && Boolean.TRUE.equals(session.getAttribute(BLOGGER_AUTHENTICATED));
   }
 
   private Session renew(ServerHttpExchange exchange) {

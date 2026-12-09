@@ -17,6 +17,7 @@
 
 package cn.taketoday.blog.cli;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 
 import java.sql.DriverManager;
@@ -119,6 +120,46 @@ class InstallWizardTests {
         assertThat(settings.getString("value")).isEqualTo("新站点");
       }
       assertThatThrownBy(installer::initialize).isInstanceOf(IllegalStateException.class).hasMessageContaining("不是空库");
+    }
+    finally {
+      database.stop();
+    }
+  }
+
+  @Test
+  void upgradingRevokesLegacyUserKeysBeforeRemovingTheirOwner() throws Exception {
+    var database = MariaDB.newEmbeddedDB(DBConfigurationBuilder.newBuilder().setPort(0)
+            .setSocket("/tmp/blog-keys-" + UUID.randomUUID() + ".sock").build());
+    try {
+      database.start();
+      database.createDB("legacy_keys_test");
+      String url = "jdbc:mysql://127.0.0.1:" + database.getConfiguration().getPort() + "/legacy_keys_test";
+      var flyway = Flyway.configure().dataSource(url, "root", "")
+              .locations("classpath:db/migration").sqlMigrationPrefix("v");
+      flyway.target("3.5").load().migrate();
+
+      try (var connection = DriverManager.getConnection(url, "root", ""); var statement = connection.createStatement()) {
+        statement.executeUpdate("insert into blogger (email) values ('admin@example.test')");
+        statement.executeUpdate("insert into `user` (id, email) values (10, 'admin@example.test'), (11, 'reader@example.test')");
+        statement.executeUpdate("""
+                insert into t_api_key (user_id, name, key_hash)
+                values (10, 'Old admin key', repeat('a', 64)), (11, 'Reader key', repeat('b', 64))
+                """);
+        flyway.target("4.0").load().migrate();
+
+        try (var keys = statement.executeQuery("select count(*) from t_api_key where revoked_at is not null")) {
+          assertThat(keys.next()).isTrue();
+          assertThat(keys.getInt(1)).isEqualTo(2);
+        }
+        try (var columns = statement.executeQuery("""
+                select count(*) from information_schema.columns
+                where table_schema = database() and table_name in ('t_api_key', 't_passkey')
+                and column_name in ('user_id', 'blogger_id')
+                """)) {
+          assertThat(columns.next()).isTrue();
+          assertThat(columns.getInt(1)).isZero();
+        }
+      }
     }
     finally {
       database.stop();

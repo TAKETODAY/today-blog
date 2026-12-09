@@ -67,10 +67,10 @@ public class UserSessionResolver {
     if (usesApiKey(exchange)) {
       String value = ApiKeyService.extractValue(exchange.getHeader("Authorization"), exchange.getHeader("X-API-Key"));
       ApiKey key = apiKeyService.findActive(value);
-      if (key == null || key.getBloggerId() == null) {
+      if (key == null) {
         throw new UnauthorizedException("auth.invalid_api_key");
       }
-      Blogger blogger = bloggers.activeAccount(key.getBloggerId());
+      Blogger blogger = bloggers.activeAccount();
       if (blogger == null) {
         throw new UnauthorizedException("auth.invalid_api_key");
       }
@@ -80,23 +80,17 @@ public class UserSessionResolver {
     else {
       Session session = sessionManagerOperations.getSession(exchange, false);
       if (session != null) {
-        if (session.getAttribute(Blogger.AccountIdAttribute) instanceof Integer id) {
-          Blogger blogger = bloggers.activeAccount(id);
+        if (LoginSessions.isBloggerAuthenticated(session)) {
+          Blogger blogger = bloggers.activeAccount();
           if (blogger == null) {
             session.invalidate();
           }
           info.setBlogger(blogger);
         }
-        else {
-          Blogger legacy = Blogger.find(session);
-          Blogger blogger = legacy == null || legacy.getId() == null ? legacy : bloggers.activeAccount(legacy.getId());
-          if (blogger != null) {
-            info.setBlogger(blogger);
-          }
-          else if (legacy != null || session.getAttribute("userInfo") != null) {
-            // Discard sessions that still hold only the removed User identity.
-            session.invalidate();
-          }
+        else if (session.getAttribute("bloggerAccountId") != null || session.getAttribute("bloggerInfo") != null
+                || session.getAttribute("userInfo") != null) {
+          // 会话升级后重新认证，不将旧身份自动提升为站点管理员。
+          session.invalidate();
         }
       }
     }

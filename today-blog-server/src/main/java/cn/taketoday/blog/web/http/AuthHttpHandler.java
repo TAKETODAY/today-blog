@@ -100,7 +100,7 @@ class AuthHttpHandler {
     if (account == null || !passwords.matches(form.password, account.getPasswd()) || !form.email.equalsIgnoreCase(account.getEmail())) {
       throw new ProblemException(CommonProblems.INVALID_CREDENTIALS);
     }
-    sessions.signInBlogger(exchange, account);
+    sessions.signInBlogger(exchange);
     return BloggerSessionView.from(account);
   }
 

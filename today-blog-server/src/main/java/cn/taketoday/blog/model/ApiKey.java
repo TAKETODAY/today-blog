@@ -19,8 +19,6 @@ package cn.taketoday.blog.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
-import org.jspecify.annotations.Nullable;
-
 import java.time.Instant;
 
 import infra.persistence.annotation.Column;
@@ -39,9 +37,6 @@ public class ApiKey {
 
   @GeneratedId
   private Long id;
-
-  @Column("blogger_id")
-  private @Nullable Integer bloggerId;
 
   private String name;
 

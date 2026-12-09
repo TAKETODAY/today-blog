@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
+import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.BloggerService;
@@ -95,6 +96,9 @@ class PasskeyHttpHandlerTests {
   PasskeyRepository credentials;
 
   @Autowired
+  BloggerService bloggers;
+
+  @Autowired
   PasskeySettings settings;
 
   @Autowired
@@ -105,14 +109,14 @@ class PasskeyHttpHandlerTests {
   private int bloggerId;
 
   @BeforeEach
-  void createBloggerWithoutUser() {
+  void configureSiteBlogger() {
     originalSettings = settingService.settings().stream().filter(setting -> SETTING_NAMES.contains(setting.getName())).toList();
     settings.save(true, "localhost", ORIGIN);
-    Blogger blogger = new Blogger();
+    Blogger blogger = bloggers.activeAccount();
     blogger.setName("Passkey owner");
     blogger.setEmail("passkey@example.test");
     blogger.setPasswd(encoder.encode("backup password"));
-    entities.persist(blogger);
+    entities.updateById(blogger);
     bloggerId = blogger.getId();
   }
 
@@ -125,7 +129,6 @@ class PasskeyHttpHandlerTests {
   void persistsPasskeySettingsAndAppliesChangesImmediately() {
     settings.save(false, "", "");
     var anonymous = sessions.retrieveSession("anonymous-settings");
-    Blogger.unbind(anonymous);
     mvc.get().uri(BASE + "/settings").header(HEADER_AUTHENTICATION_INFO, anonymous.getId())
             .assertThat().hasStatus(401);
 
@@ -181,7 +184,7 @@ class PasskeyHttpHandlerTests {
     String token = login.getResponse().getHeader(HEADER_AUTHENTICATION_INFO);
     assertThat(token).isNotBlank().isNotEqualTo("password-old");
     var session = sessions.retrieveSession(token);
-    assertThat(session.getAttribute(Blogger.AccountIdAttribute)).isEqualTo(bloggerId);
+    assertThat(LoginSessions.isBloggerAuthenticated(session)).isTrue();
     assertThat(session.getAttribute("userInfo")).isNull();
 
     mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
@@ -198,7 +201,6 @@ class PasskeyHttpHandlerTests {
   @Test
   void rejectsOrdinaryUserPasswordAndInvalidatesAnExistingUserOnlySession() {
     var session = sessions.retrieveSession("ordinary-password");
-    Blogger.unbind(session);
     session.setAttribute("userInfo", 123L);
     var login = mvc.post().uri("/api/auth").queryParam("v2", "")
             .header(HEADER_AUTHENTICATION_INFO, session.getId()).contentType(MediaType.APPLICATION_JSON)
@@ -216,10 +218,10 @@ class PasskeyHttpHandlerTests {
   void advertisesOnlyActivePasskeysForLoginAndKeepsRegistrationEnabled() {
     mvc.get().uri(BASE + "/status").assertThat().hasStatusOk().bodyJson()
             .extractingPath("$.loginAvailable").isEqualTo(false);
-    credentials.getOrCreateHandle(bloggerId);
-    credentials.insert(bloggerId, "Revoked key", new PasskeyRepository.Credential(new byte[] { 1 }, new byte[] { 1 }, 0, false, false));
-    credentials.insert(bloggerId, "Remaining key", new PasskeyRepository.Credential(new byte[] { 2 }, new byte[] { 1 }, 0, false, false));
-    var keys = credentials.list(bloggerId);
+    bloggers.getOrCreatePasskeyAccountId();
+    credentials.insert("Revoked key", new PasskeyRepository.Credential(new byte[] { 1 }, new byte[] { 1 }, 0, false, false));
+    credentials.insert("Remaining key", new PasskeyRepository.Credential(new byte[] { 2 }, new byte[] { 1 }, 0, false, false));
+    var keys = credentials.list();
     String owner = bloggerSession("revoke-owner");
     mvc.post().uri(BASE + "/" + keys.get(1).id() + "/revoke").header("Origin", ORIGIN)
             .header(HEADER_AUTHENTICATION_INFO, owner).contentType(MediaType.APPLICATION_JSON)
@@ -245,21 +247,20 @@ class PasskeyHttpHandlerTests {
 
   @Test
   void requiresTrustedOriginBloggerSessionAndFreshPassword() {
-    credentials.getOrCreateHandle(bloggerId);
-    credentials.insert(bloggerId, "Active key", new PasskeyRepository.Credential(new byte[] { 1 }, new byte[] { 1 }, 0, false, false));
+    bloggers.getOrCreatePasskeyAccountId();
+    credentials.insert("Active key", new PasskeyRepository.Credential(new byte[] { 1 }, new byte[] { 1 }, 0, false, false));
     mvc.post().uri(BASE + "/login/options").header("Origin", "https://other.example.test")
             .assertThat().hasStatus(400);
     mvc.post().uri(BASE + "/login/options").header("Origin", ORIGIN)
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.publicKey.userVerification").isEqualTo("required");
 
     var ordinary = sessions.retrieveSession("ordinary-passkey");
-    Blogger.unbind(ordinary);
     mvc.post().uri(BASE + "/registration/options").header("Origin", ORIGIN)
             .header(HEADER_AUTHENTICATION_INFO, ordinary.getId()).contentType(MediaType.APPLICATION_JSON)
             .content("{\"password\":\"backup password\"}").assertThat().hasStatus(401);
 
     var blogger = sessions.retrieveSession("blogger-passkey");
-    blogger.setAttribute(Blogger.AccountIdAttribute, bloggerId);
+    blogger.setAttribute(LoginSessions.BLOGGER_AUTHENTICATED, Boolean.TRUE);
     mvc.post().uri(BASE + "/registration/options").header("Origin", ORIGIN)
             .header(HEADER_AUTHENTICATION_INFO, blogger.getId()).contentType(MediaType.APPLICATION_JSON)
             .content("{\"password\":\"wrong password\"}").assertThat().hasStatus(400);
@@ -270,12 +271,11 @@ class PasskeyHttpHandlerTests {
     assertThat(options).hasStatusOk().bodyJson()
             .extractingPath("$.publicKey.authenticatorSelection.residentKey").isEqualTo("required");
     assertThat(options).bodyJson().extractingPath("$.publicKey.user.name").isEqualTo("passkey@example.test");
-    var handle = credentials.getOrCreateHandle(bloggerId);
+    var handle = bloggers.getOrCreatePasskeyAccountId();
     assertThat(options).bodyJson().extractingPath("$.publicKey.user.id")
             .isEqualTo(Base64.getUrlEncoder().withoutPadding().encodeToString(handle));
     assertThat(handle).hasSize(32);
-    assertThat(credentials.getOrCreateHandle(bloggerId)).isEqualTo(handle);
-    assertThat(credentials.findBloggerId(handle)).contains(bloggerId);
+    assertThat(bloggers.activeAccount().getPasskeyAccountId()).isEqualTo(handle);
   }
 
   @Test
@@ -284,7 +284,7 @@ class PasskeyHttpHandlerTests {
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"automation\"}").exchange();
     assertThat(key).hasStatus(201);
     var json = JsonMapper.builder().build().readTree(key.getResponse().getContentAsByteArray());
-    assertThat(json.path("apiKey").path("bloggerId").asInt()).isEqualTo(bloggerId);
+    assertThat(json.path("apiKey").has("bloggerId")).isFalse();
     String token = json.path("value").asString();
     mvc.get().uri("/api/console/api-keys").header("X-API-Key", token).assertThat().hasStatusOk();
     mvc.get().uri(BASE).header("X-API-Key", token).assertThat().hasStatus(404);
@@ -302,31 +302,29 @@ class PasskeyHttpHandlerTests {
 
   @Test
   void countersAllowSyncedCredentialsAndRevocationWinsOverUsage() {
-    credentials.getOrCreateHandle(bloggerId);
     byte[] credential = { 3, 7, 9 };
     byte[] synced = { 3, 7, 10 };
-    credentials.insert(bloggerId, "Security key", new PasskeyRepository.Credential(credential, new byte[] { 1 }, 8, false, false));
-    credentials.insert(bloggerId, "Synced key", new PasskeyRepository.Credential(synced, new byte[] { 1 }, 8, true, false));
-    var summaries = credentials.list(bloggerId);
+    credentials.insert("Security key", new PasskeyRepository.Credential(credential, new byte[] { 1 }, 8, false, false));
+    credentials.insert("Synced key", new PasskeyRepository.Credential(synced, new byte[] { 1 }, 8, true, false));
+    var summaries = credentials.list();
     assertThat(summaries).extracting(PasskeyRepository.Summary::name).containsExactly("Synced key", "Security key");
     long id = summaries.get(1).id();
-    assertThat(credentials.recordUse(bloggerId, credential, 8, false)).isFalse();
-    assertThat(credentials.recordUse(bloggerId, credential, 9, false)).isTrue();
-    assertThat(credentials.recordUse(bloggerId, synced, 7, true)).isTrue();
-    assertThat(credentials.lookup(bloggerId, synced)).get().satisfies(stored -> {
+    assertThat(credentials.recordUse(credential, 8, false)).isFalse();
+    assertThat(credentials.recordUse(credential, 9, false)).isTrue();
+    assertThat(credentials.recordUse(synced, 7, true)).isTrue();
+    assertThat(credentials.lookup(synced)).get().satisfies(stored -> {
       assertThat(stored.signatureCount()).isEqualTo(8);
       assertThat(stored.backedUp()).isTrue();
     });
-    assertThat(credentials.revoke(bloggerId + 1, id)).isFalse();
-    assertThat(credentials.deleteRevoked(bloggerId, id)).isFalse();
-    assertThat(credentials.revoke(bloggerId, id)).isTrue();
-    assertThat(credentials.lookup(bloggerId, credential)).isEmpty();
+    assertThat(credentials.deleteRevoked(id)).isFalse();
+    assertThat(credentials.revoke(id)).isTrue();
+    assertThat(credentials.lookup(credential)).isEmpty();
     assertThat(credentials.exists(credential)).isTrue();
-    assertThat(credentials.activeCredentialIds(bloggerId)).singleElement().satisfies(idBytes -> {
+    assertThat(credentials.activeCredentialIds()).singleElement().satisfies(idBytes -> {
       assertThat(idBytes).containsExactly(synced);
     });
-    assertThat(credentials.recordUse(bloggerId, credential, 10, true)).isFalse();
-    assertThat(credentials.deleteRevoked(bloggerId, id)).isTrue();
+    assertThat(credentials.recordUse(credential, 10, true)).isFalse();
+    assertThat(credentials.deleteRevoked(id)).isTrue();
   }
 
   @ParameterizedTest
@@ -341,8 +339,8 @@ class PasskeyHttpHandlerTests {
     byte[] publicKey = hex.parseHex("a5010203262001215820%064x225820%064x"
             .formatted(point.getAffineX(), point.getAffineY()));
     byte[] credentialId = { 3, 7, 11 };
-    byte[] handle = credentials.getOrCreateHandle(bloggerId);
-    credentials.insert(bloggerId, "Existing key", new PasskeyRepository.Credential(credentialId, publicKey, 3, false, false));
+    byte[] handle = bloggers.getOrCreatePasskeyAccountId();
+    credentials.insert("Existing key", new PasskeyRepository.Credential(credentialId, publicKey, 3, false, false));
 
     String session = "existing-passkey";
     var options = mvc.post().uri(BASE + "/login/options").header("Origin", ORIGIN)
@@ -372,7 +370,7 @@ class PasskeyHttpHandlerTests {
     mvc.post().uri(BASE + "/login").header("Origin", ORIGIN).header(HEADER_AUTHENTICATION_INFO, session)
             .contentType(MediaType.APPLICATION_JSON).content(assertion.toString())
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(bloggerId);
-    assertThat(credentials.lookup(bloggerId, credentialId)).get().extracting(PasskeyRepository.Credential::signatureCount)
+    assertThat(credentials.lookup(credentialId)).get().extracting(PasskeyRepository.Credential::signatureCount)
             .isEqualTo(4L);
   }
 
@@ -381,8 +379,10 @@ class PasskeyHttpHandlerTests {
     AtomicLong time = new AtomicLong();
     var repository = mock(PasskeyRepository.class);
     var bloggers = mock(BloggerService.class);
-    when(bloggers.activeAccount()).thenReturn(new Blogger(bloggerId));
-    when(repository.activeCredentialIds(bloggerId)).thenReturn(List.of(new byte[] { 1 }));
+    Blogger account = new Blogger(bloggerId);
+    account.setPasskeyAccountId(new byte[32]);
+    when(bloggers.activeAccount()).thenReturn(account);
+    when(repository.activeCredentialIds()).thenReturn(List.of(new byte[] { 1 }));
     var settings = mock(PasskeySettings.class);
     var policy = new PasskeySettings.Policy(true, "localhost", Set.of(ORIGIN), "test");
     when(settings.current()).thenReturn(policy);
@@ -400,8 +400,7 @@ class PasskeyHttpHandlerTests {
 
   private String bloggerSession(String id) {
     var session = sessions.retrieveSession(id);
-    Blogger.unbind(session);
-    session.setAttribute(Blogger.AccountIdAttribute, bloggerId);
+    session.setAttribute(LoginSessions.BLOGGER_AUTHENTICATED, Boolean.TRUE);
     return session.getId();
   }
 }

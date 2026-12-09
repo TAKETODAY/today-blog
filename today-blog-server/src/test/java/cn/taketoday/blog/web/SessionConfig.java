@@ -17,9 +17,12 @@
 
 package cn.taketoday.blog.web;
 
+import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.Blogger;
+import cn.taketoday.blog.service.BloggerService;
 import infra.context.annotation.Bean;
 import infra.context.annotation.Configuration;
+import infra.persistence.EntityManager;
 import infra.session.HeaderSessionIdResolver;
 import infra.session.InMemorySessionRepository;
 import infra.session.Session;
@@ -28,6 +31,7 @@ import infra.session.SessionIdGenerator;
 import infra.session.SessionIdResolver;
 import infra.session.SessionListener;
 import infra.session.SessionRepository;
+import infra.sql.init.dependency.DependsOnDatabaseInitialization;
 import infra.stereotype.Component;
 import infra.test.web.mock.setup.ConfigurableMockMvcBuilder;
 import infra.webmvc.test.config.MockMvcBuilderCustomizer;
@@ -52,13 +56,23 @@ public class SessionConfig implements MockMvcBuilderCustomizer {
 
       @Override
       public void sessionCreated(Session session) {
-        new Blogger().bindTo(session);
+        if ("key".equals(session.getId())) {
+          session.setAttribute(LoginSessions.BLOGGER_AUTHENTICATED, Boolean.TRUE);
+        }
       }
     };
   }
 
   @Bean
-  public SessionRepository sessionRepository(SessionEventDispatcher eventDispatcher, SessionIdGenerator idGenerator) {
+  @DependsOnDatabaseInitialization
+  public SessionRepository sessionRepository(SessionEventDispatcher eventDispatcher, SessionIdGenerator idGenerator,
+          BloggerService bloggers, EntityManager entities) {
+    if (bloggers.activeAccount() == null) {
+      Blogger blogger = new Blogger();
+      blogger.setName("Test blogger");
+      blogger.setEmail("blogger@example.test");
+      entities.persist(blogger);
+    }
     return new InMemorySessionRepository(eventDispatcher, idGenerator) {
 
       @Override

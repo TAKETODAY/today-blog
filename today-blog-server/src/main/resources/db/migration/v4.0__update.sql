@@ -60,22 +60,18 @@ create table t_upgrade_record
     finished_at                  datetime        null
 );
 
-create table t_api_key
-(
-    id           bigint unsigned auto_increment primary key,
-    user_id      bigint unsigned not null,
-    name         varchar(100)    not null,
-    key_hash     char(64)        not null,
-    created_at   datetime        not null default CURRENT_TIMESTAMP,
-    last_used_at datetime        null,
-    revoked_at   datetime        null,
-    constraint t_api_key_hash_idx unique (key_hash)
-);
+-- 3.x 的 Key 属于普通用户。保留已撤销的记录，但不将旧 Key 提升为站点管理员凭据。
+update t_api_key set revoked_at = current_timestamp where revoked_at is null;
+
+alter table t_api_key
+    drop foreign key api_key_user_fk;
+
+alter table t_api_key
+    drop column user_id;
 
 create table t_passkey
 (
     id              bigint unsigned not null auto_increment primary key,
-    blogger_id      int             not null,
     credential_id   varbinary(1023) not null unique,
     public_key_cose blob            not null,
     name            varchar(80)     not null,
@@ -84,8 +80,7 @@ create table t_passkey
     backed_up       boolean         not null,
     created_at      datetime(6)     not null,
     last_used_at    datetime(6)     null,
-    revoked_at      datetime(6)     null,
-    foreign key (blogger_id) references t_passkey_account (blogger_id) on delete cascade
+    revoked_at      datetime(6)     null
 ) engine = InnoDB
   default charset = utf8mb4;
 

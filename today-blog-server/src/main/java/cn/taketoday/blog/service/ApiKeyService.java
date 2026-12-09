@@ -27,7 +27,6 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 import cn.taketoday.blog.model.ApiKey;
@@ -52,9 +51,8 @@ public class ApiKeyService {
   }
 
   @Transactional
-  public CreatedApiKey createForBlogger(String name, int bloggerId) {
+  public CreatedApiKey create(String name) {
     ApiKey apiKey = new ApiKey();
-    apiKey.setBloggerId(bloggerId);
     String value = PREFIX + UUID.randomUUID().toString().replace("-", "")
             + Long.toUnsignedString(RANDOM.nextLong(), 36);
 
@@ -85,14 +83,14 @@ public class ApiKeyService {
     apiKey.setLastUsedAt(now);
   }
 
-  public List<ApiKey> findByBloggerId(int bloggerId) {
-    return entityManager.find(ApiKey.class, Map.of("bloggerId", bloggerId));
+  public List<ApiKey> list() {
+    return entityManager.find(ApiKey.class);
   }
 
   @Transactional
-  public void removeForBlogger(long id, int bloggerId, boolean delete) {
+  public void remove(long id, boolean delete) {
     ApiKey key = entityManager.findById(ApiKey.class, id);
-    if (key != null && Objects.equals(key.getBloggerId(), bloggerId)) {
+    if (key != null) {
       if (delete) {
         entityManager.delete(ApiKey.class, id);
       }

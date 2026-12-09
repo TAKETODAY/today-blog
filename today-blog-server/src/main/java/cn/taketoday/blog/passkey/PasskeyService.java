@@ -59,6 +59,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
@@ -141,17 +142,18 @@ public class PasskeyService {
 
   boolean hasActivePasskeys() {
     Blogger blogger = bloggers.activeAccount();
-    return blogger != null && credentials.hasActiveCredentials(blogger.getId());
+    return blogger != null && blogger.getPasskeyAccountId() != null && credentials.hasActiveCredentials();
   }
 
   @Nullable String startLogin(Session session, String origin, PasskeySettings.Policy policy) {
     Blogger blogger = bloggers.activeAccount();
-    List<byte[]> allowed = blogger == null ? List.of() : credentials.activeCredentialIds(blogger.getId());
-    if (allowed.isEmpty()) {
+    byte[] handle = blogger == null ? null : blogger.getPasskeyAccountId();
+    List<byte[]> allowed = handle == null ? List.of() : credentials.activeCredentialIds();
+    if (handle == null || allowed.isEmpty()) {
       assertions.invalidate(session.getId());
       return null;
     }
-    Ceremony pending = start(assertions, session, origin, allowed, policy);
+    Ceremony pending = start(assertions, session, origin, handle, allowed, policy);
     return options(Map.of("challenge", encode(pending.challenge.getValue()), "rpId", policy.rpId(),
             "allowCredentials", allowed.stream().map(id -> Map.of("id", encode(id), "type", "public-key")).toList(),
             "userVerification", "required", "timeout", CHALLENGE_TTL.toMillis()));
@@ -174,16 +176,11 @@ public class PasskeyService {
     if (credentialId == null) {
       throw failure;
     }
-    Blogger blogger = bloggers.activeAccount();
-    if (blogger == null) {
-      throw failure;
-    }
-    int bloggerId = blogger.getId();
     // WebAuthn permits an omitted user handle when allowCredentials is supplied.
-    if (userHandle != null && (userHandle.length != 32 || credentials.findBloggerId(userHandle).orElse(-1) != bloggerId)) {
+    if (userHandle != null && !Arrays.equals(userHandle, pending.userHandle)) {
       throw failure;
     }
-    PasskeyRepository.Credential credential = credentials.lookup(bloggerId, credentialId).orElseThrow(() -> failure);
+    PasskeyRepository.Credential credential = credentials.lookup(credentialId).orElseThrow(() -> failure);
     try {
       COSEKey key = converter.getCborMapper().readValue(credential.publicKeyCose(), COSEKey.class);
       if (key == null) {
@@ -198,9 +195,10 @@ public class PasskeyService {
       throw failure;
     }
     var authenticator = Objects.requireNonNull(response.getAuthenticatorData());
-    Blogger current = bloggers.activeAccount(bloggerId);
-    if (current == null || !pending.policy.equals(settings.current())
-            || !credentials.recordUse(bloggerId, credentialId, authenticator.getSignCount(), authenticator.isFlagBS())) {
+    Blogger current = bloggers.activeAccount();
+    if (current == null || !Arrays.equals(pending.userHandle, current.getPasskeyAccountId())
+            || !pending.policy.equals(settings.current())
+            || !credentials.recordUse(credentialId, authenticator.getSignCount(), authenticator.isFlagBS())) {
       throw failure;
     }
     return current;
@@ -209,17 +207,16 @@ public class PasskeyService {
   String startRegistration(Session session, String origin, String password, PasskeySettings.Policy policy) {
     registrations.invalidate(session.getId());
     Blogger account = confirmPassword(session, password);
-    int bloggerId = account.getId();
-    String handle = encode(credentials.getOrCreateHandle(bloggerId));
-    Ceremony pending = start(registrations, session, origin, List.of(), policy);
+    byte[] handle = bloggers.getOrCreatePasskeyAccountId();
+    Ceremony pending = start(registrations, session, origin, handle, List.of(), policy);
     return options(Map.of(
             "challenge", encode(pending.challenge.getValue()),
             "rp", Map.of("id", policy.rpId(), "name", "TODAY BLOG"),
-            "user", Map.of("id", handle, "name", account.getEmail(), "displayName", "TODAY BLOG"),
+            "user", Map.of("id", encode(handle), "name", account.getEmail(), "displayName", "TODAY BLOG"),
             "pubKeyCredParams", ALGORITHMS.stream()
                     .map(algorithm -> Map.of("type", "public-key", "alg", algorithm.getAlg().getValue())).toList(),
             "authenticatorSelection", Map.of("residentKey", "required", "requireResidentKey", true, "userVerification", "required"),
-            "excludeCredentials", credentials.activeCredentialIds(bloggerId).stream()
+            "excludeCredentials", credentials.activeCredentialIds().stream()
                     .map(id -> Map.of("id", encode(id), "type", "public-key")).toList(),
             "extensions", Map.of("credProps", true),
             "attestation", "none",
@@ -254,14 +251,14 @@ public class PasskeyService {
     catch (WebAuthnException | JacksonException | IllegalArgumentException ex) {
       throw failure;
     }
-    if (!pending.policy.equals(settings.current())) {
+    if (!pending.policy.equals(settings.current()) || !Arrays.equals(pending.userHandle, account.getPasskeyAccountId())) {
       throw failure;
     }
     if (credentials.exists(credential.id())) {
       throw new ProblemException(PasskeyProblems.ALREADY_REGISTERED);
     }
     try {
-      credentials.insert(account.getId(), name.strip(), credential);
+      credentials.insert(name.strip(), credential);
     }
     catch (DuplicateKeyException ex) {
       throw new ProblemException(PasskeyProblems.ALREADY_REGISTERED);
@@ -269,13 +266,14 @@ public class PasskeyService {
   }
 
   List<PasskeyRepository.Summary> list(Session session) {
-    return credentials.list(requireBlogger(session).getId());
+    requireBlogger(session);
+    return credentials.list();
   }
 
   void remove(Session session, long id, String password, boolean delete) {
     // Verifying the current password keeps a tested recovery method available even for the last Passkey.
-    Blogger account = confirmPassword(session, password);
-    boolean changed = delete ? credentials.deleteRevoked(account.getId(), id) : credentials.revoke(account.getId(), id);
+    confirmPassword(session, password);
+    boolean changed = delete ? credentials.deleteRevoked(id) : credentials.revoke(id);
     if (!changed) {
       throw new ProblemException(CommonProblems.NOT_FOUND);
     }
@@ -293,25 +291,25 @@ public class PasskeyService {
   }
 
   private Blogger requireBlogger(Session session) {
-    Integer bloggerId = sessionBloggerId(session);
-    if (bloggerId == null) {
+    if (!LoginSessions.isBloggerAuthenticated(session)) {
       throw new ProblemException(CommonProblems.AUTH_REQUIRED);
     }
-    Blogger blogger = bloggers.activeAccount(bloggerId);
+    Blogger blogger = bloggers.activeAccount();
     if (blogger == null) {
       throw new ProblemException(CommonProblems.NOT_FOUND);
     }
     return blogger;
   }
 
-  private Ceremony start(Cache<String, Ceremony> cache, Session session, String origin, List<byte[]> allowedCredentials,
-          PasskeySettings.Policy policy) {
+  private Ceremony start(Cache<String, Ceremony> cache, Session session, String origin, byte[] userHandle,
+          List<byte[]> allowedCredentials, PasskeySettings.Policy policy) {
     if (!policy.permits(origin)) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
     byte[] bytes = new byte[32];
     random.nextBytes(bytes);
-    Ceremony pending = new Ceremony(origin, sessionBloggerId(session), new DefaultChallenge(bytes), allowedCredentials, policy);
+    Ceremony pending = new Ceremony(origin, LoginSessions.isBloggerAuthenticated(session), userHandle,
+            new DefaultChallenge(bytes), allowedCredentials, policy);
     cache.put(session.getId(), pending);
     return pending;
   }
@@ -339,18 +337,10 @@ public class PasskeyService {
     return jsonMapper.writeValueAsString(Map.of("publicKey", publicKey));
   }
 
-  private static @Nullable Integer sessionBloggerId(Session session) {
-    if (session.getAttribute(Blogger.AccountIdAttribute) instanceof Integer id) {
-      return id;
-    }
-    Blogger legacy = Blogger.find(session);
-    return legacy == null ? null : legacy.getId();
-  }
-
   private Ceremony consume(Cache<String, Ceremony> cache, Session session, String origin, ProblemException failure) {
     Ceremony pending = cache.asMap().remove(session.getId());
     if (pending == null || !pending.origin.equals(origin) || !pending.policy.equals(settings.current())
-            || !Objects.equals(pending.bloggerId, sessionBloggerId(session))) {
+            || pending.bloggerAuthenticated != LoginSessions.isBloggerAuthenticated(session)) {
       throw failure;
     }
     return pending;
@@ -395,7 +385,7 @@ public class PasskeyService {
     return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
   }
 
-  private record Ceremony(String origin, @Nullable Integer bloggerId, DefaultChallenge challenge, List<byte[]> allowedCredentials,
-          PasskeySettings.Policy policy) {
+  private record Ceremony(String origin, boolean bloggerAuthenticated, byte[] userHandle, DefaultChallenge challenge,
+          List<byte[]> allowedCredentials, PasskeySettings.Policy policy) {
   }
 }

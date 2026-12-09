@@ -19,7 +19,6 @@ package cn.taketoday.blog.passkey;
 
 import org.jspecify.annotations.Nullable;
 
-import java.security.SecureRandom;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -27,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import cn.taketoday.blog.model.Blogger;
 import infra.persistence.EntityManager;
 import infra.persistence.EntityMetadata;
 import infra.persistence.annotation.Column;
@@ -51,49 +49,24 @@ import infra.transaction.annotation.Transactional;
 @Repository
 public class PasskeyRepository {
 
-  private static final SecureRandom random = new SecureRandom();
-
   private final EntityManager entities;
 
   public PasskeyRepository(EntityManager entities) {
     this.entities = entities;
   }
 
-  @Transactional
-  public byte[] getOrCreateHandle(int bloggerId) {
-    // Serialize first enrollment on the blogger row.
-    Blogger account = entities.findUnique(Blogger.class, new LockedRow("id", bloggerId));
-    if (account == null) {
-      throw new IllegalStateException("Cannot create a Passkey handle without a blogger account");
-    }
-    byte[] handle = account.getPasskeyUserHandle();
-    if (handle == null) {
-      handle = new byte[32];
-      random.nextBytes(handle);
-      account.setPasskeyUserHandle(handle);
-      entities.updateById(account, (entity, property) -> property.getName().equals("passkeyUserHandle"));
-    }
-    return handle;
+  boolean hasActiveCredentials() {
+    return entities.count(CredentialRow.class, new ActiveCredentials()).longValue() != 0;
   }
 
-  boolean hasActiveCredentials(int bloggerId) {
-    return entities.count(CredentialRow.class, new ActiveCredentials(bloggerId)).longValue() != 0;
-  }
-
-  List<byte[]> activeCredentialIds(int bloggerId) {
-    return entities.find(CredentialRow.class, new ActiveCredentials(bloggerId)).stream()
+  List<byte[]> activeCredentialIds() {
+    return entities.find(CredentialRow.class, new ActiveCredentials()).stream()
             .map(row -> row.credentialId)
             .toList();
   }
 
-  Optional<Integer> findBloggerId(byte[] userHandle) {
-    return Optional.ofNullable(entities.findUnique(Blogger.class, Map.of("passkeyUserHandle", userHandle)))
-            .map(Blogger::getId);
-  }
-
-  Optional<Credential> lookup(int bloggerId, byte[] credentialId) {
-    return Optional.ofNullable(entities.findUnique(CredentialRow.class,
-                    Map.of("credentialId", credentialId, "bloggerId", bloggerId)))
+  Optional<Credential> lookup(byte[] credentialId) {
+    return Optional.ofNullable(entities.findUnique(CredentialRow.class, Map.of("credentialId", credentialId)))
             .filter(row -> row.revokedAt == null)
             .map(row -> new Credential(row.credentialId, row.publicKeyCose,
                     row.signatureCount, row.backupEligible, row.backedUp));
@@ -103,9 +76,8 @@ public class PasskeyRepository {
     return entities.count(CredentialRow.class, Map.of("credentialId", credentialId)).longValue() != 0;
   }
 
-  void insert(int bloggerId, String name, Credential credential) {
+  void insert(String name, Credential credential) {
     CredentialRow row = new CredentialRow();
-    row.bloggerId = bloggerId;
     row.name = name;
     row.credentialId = credential.id();
     row.publicKeyCose = credential.publicKeyCose();
@@ -117,10 +89,10 @@ public class PasskeyRepository {
   }
 
   @Transactional
-  public boolean recordUse(int bloggerId, byte[] credentialId, long count, boolean backedUp) {
+  public boolean recordUse(byte[] credentialId, long count, boolean backedUp) {
     // Lock the current credential before rechecking revocation and its counter.
     CredentialRow row = entities.findUnique(CredentialRow.class, new LockedRow("credential_id", credentialId));
-    if (row == null || row.bloggerId != bloggerId || row.revokedAt != null) {
+    if (row == null || row.revokedAt != null) {
       return false;
     }
     if (!row.backupEligible && count <= row.signatureCount && (count != 0 || row.signatureCount != 0)) {
@@ -135,15 +107,15 @@ public class PasskeyRepository {
     }) == 1;
   }
 
-  List<Summary> list(int bloggerId) {
-    return entities.find(SummaryRow.class, new BloggerCredentials(bloggerId)).stream()
+  List<Summary> list() {
+    return entities.find(SummaryRow.class).stream()
             .map(row -> new Summary(row.id, row.name, row.createdAt, row.lastUsedAt, row.revokedAt))
             .toList();
   }
 
   @Transactional
-  public boolean revoke(int bloggerId, long id) {
-    CredentialRow row = lockOwnedCredential(bloggerId, id);
+  public boolean revoke(long id) {
+    CredentialRow row = entities.findUnique(CredentialRow.class, new LockedRow("id", id));
     if (row == null || row.revokedAt != null) {
       return false;
     }
@@ -152,14 +124,9 @@ public class PasskeyRepository {
   }
 
   @Transactional
-  public boolean deleteRevoked(int bloggerId, long id) {
-    CredentialRow row = lockOwnedCredential(bloggerId, id);
-    return row != null && row.revokedAt != null && entities.delete(CredentialRow.class, id) == 1;
-  }
-
-  private @Nullable CredentialRow lockOwnedCredential(int bloggerId, long id) {
+  public boolean deleteRevoked(long id) {
     CredentialRow row = entities.findUnique(CredentialRow.class, new LockedRow("id", id));
-    return row != null && row.bloggerId == bloggerId ? row : null;
+    return row != null && row.revokedAt != null && entities.delete(CredentialRow.class, id) == 1;
   }
 
   @Table("t_passkey")
@@ -167,9 +134,6 @@ public class PasskeyRepository {
 
     @GeneratedId
     public Long id;
-
-    @Column("blogger_id")
-    public int bloggerId;
 
     @Column("credential_id")
     public byte[] credentialId;
@@ -201,17 +165,12 @@ public class PasskeyRepository {
   @EntityRef(CredentialRow.class)
   static class ActiveCredentials {
 
-    public final int bloggerId;
-
     @WhereIsNull
     public final @Nullable Instant revokedAt = null;
-
-    ActiveCredentials(int bloggerId) {
-      this.bloggerId = bloggerId;
-    }
   }
 
   @EntityRef(CredentialRow.class)
+  @OrderByClause("id DESC")
   static class SummaryRow {
 
     public long id;
@@ -223,17 +182,6 @@ public class PasskeyRepository {
     public @Nullable Instant lastUsedAt;
 
     public @Nullable Instant revokedAt;
-  }
-
-  @EntityRef(CredentialRow.class)
-  @OrderByClause("id DESC")
-  static class BloggerCredentials {
-
-    public final int bloggerId;
-
-    BloggerCredentials(int bloggerId) {
-      this.bloggerId = bloggerId;
-    }
   }
 
   private static class LockedRow extends SimpleSelectQueryStatement {

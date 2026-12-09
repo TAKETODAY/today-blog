@@ -25,8 +25,6 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.Objects;
 
-import cn.taketoday.blog.UnauthorizedException;
-import infra.core.AttributeAccessor;
 import infra.core.style.ToStringBuilder;
 import infra.persistence.annotation.Column;
 import infra.persistence.annotation.GeneratedId;
@@ -44,10 +42,6 @@ import lombok.Setter;
 @Table("blogger")
 @NoArgsConstructor
 public class Blogger implements Serializable {
-  public static final String AttributeKey = "bloggerInfo";
-
-  public static final String AccountIdAttribute = "bloggerAccountId";
-
   @Serial
   private static final long serialVersionUID = 1L;
 
@@ -65,7 +59,7 @@ public class Blogger implements Serializable {
 
   @JsonIgnore
   @Column("passkey_user_handle")
-  private byte @Nullable [] passkeyUserHandle;
+  private byte @Nullable [] passkeyAccountId;
 
   private String introduce;
   private String image;
@@ -109,45 +103,6 @@ public class Blogger implements Serializable {
   @Override
   public int hashCode() {
     return Objects.hash(id, age, sex, name, email, passwd, introduce, image, address);
-  }
-
-  /**
-   * Bind this instance to AttributeAccessor
-   *
-   * @param accessor session or request
-   */
-  public void bindTo(AttributeAccessor accessor) {
-    accessor.setAttribute(AttributeKey, this);
-  }
-
-  // Static
-
-  @Nullable
-  public static Blogger find(AttributeAccessor accessor) {
-    Object attribute = accessor.getAttribute(AttributeKey);
-    if (attribute instanceof Blogger blogger) {
-      return blogger;
-    }
-    return null;
-  }
-
-  public static Blogger obtain(AttributeAccessor accessor) {
-    Blogger blogger = find(accessor);
-    if (blogger == null) {
-      throw new UnauthorizedException();
-    }
-    return blogger;
-  }
-
-  public static void unbind(AttributeAccessor accessor) {
-    accessor.removeAttribute(AttributeKey);
-  }
-
-  /**
-   * Is blogger logged in
-   */
-  public static boolean isPresent(@Nullable AttributeAccessor accessor) {
-    return accessor != null && find(accessor) != null;
   }
 
 }

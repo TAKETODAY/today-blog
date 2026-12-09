@@ -20,7 +20,6 @@ package cn.taketoday.blog.web.console;
 import java.util.List;
 
 import cn.taketoday.blog.model.ApiKey;
-import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.service.ApiKeyService;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.http.HttpStatus;
@@ -48,27 +47,27 @@ class ApiKeyConsoleHttpHandler {
   private final ApiKeyService apiKeyService;
 
   @GET
-  public List<ApiKey> list(Blogger blogger) {
-    return apiKeyService.findByBloggerId(blogger.getId());
+  public List<ApiKey> list() {
+    return apiKeyService.list();
   }
 
   @POST
   @ResponseStatus(HttpStatus.CREATED)
-  public CreatedApiKey create(@Valid @RequestBody CreateApiKeyRequest request, Blogger blogger) {
-    ApiKeyService.CreatedApiKey created = apiKeyService.createForBlogger(request.name, blogger.getId());
+  public CreatedApiKey create(@Valid @RequestBody CreateApiKeyRequest request) {
+    ApiKeyService.CreatedApiKey created = apiKeyService.create(request.name);
     return new CreatedApiKey(created.apiKey(), created.value());
   }
 
   @DELETE("/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void delete(@PathVariable long id, Blogger blogger) {
-    apiKeyService.removeForBlogger(id, blogger.getId(), true);
+  public void delete(@PathVariable long id) {
+    apiKeyService.remove(id, true);
   }
 
   @POST("/{id}/revoke")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void revoke(@PathVariable long id, Blogger blogger) {
-    apiKeyService.removeForBlogger(id, blogger.getId(), false);
+  public void revoke(@PathVariable long id) {
+    apiKeyService.remove(id, false);
   }
 
   static class CreateApiKeyRequest {
