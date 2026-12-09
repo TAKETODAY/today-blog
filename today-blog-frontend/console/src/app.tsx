@@ -25,7 +25,7 @@ import type { Settings as LayoutSettings } from '@ant-design/pro-layout';
 import Footer from '@/components/Footer';
 import RightContent from '@/components/RightContent';
 import { extractData, http } from "@/utils";
-import { applySiteOptions, getSiteLocale } from '@/utils/site-display';
+import { applySiteSettings, getSiteLocale } from '@/utils/site-display';
 import { currentUser as queryCurrentUser } from './services/ant-design-pro/api';
 import Forbidden from "@/pages/403";
 import defaultSettings from '../config/defaultSettings';
@@ -37,7 +37,7 @@ import { loadLayoutSettings } from '@/utils/layout-settings';
 export const locale = { getLocale: getSiteLocale };
 
 export async function getInitialState(): Promise<{
-  options?: { [key: string]: any }
+  siteSettings?: Record<string, string>
   settings?: Partial<LayoutSettings>
   currentUser?: API.CurrentUser
   fetchUserInfo?: () => Promise<API.CurrentUser | undefined>
@@ -46,24 +46,24 @@ export async function getInitialState(): Promise<{
     return queryCurrentUser().then(extractData);
   }
 
-  const options = await http.get("/api/options").then(extractData).catch(() => ({
+  const siteSettings = await http.get("/api/settings").then(extractData).catch(() => ({
     'site.icp': '',
     'site.copyright': 'TODAY & 2017 - 2024 All Rights Reserved.',
     'site.otherFooter': ''
   }))
-  applySiteOptions(options);
+  applySiteSettings(siteSettings);
   // 如果是登录页面，不执行
   if (history.location.pathname !== '/user/login') {
     const currentUser = await fetchUserInfo();
     return {
-      options,
+      siteSettings,
       currentUser,
       settings: loadLayoutSettings(),
       fetchUserInfo,
     };
   }
   return {
-    options,
+    siteSettings,
     settings: loadLayoutSettings(),
     fetchUserInfo,
   };

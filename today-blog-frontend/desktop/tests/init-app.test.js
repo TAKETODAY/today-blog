@@ -36,7 +36,7 @@ describe('initStore', () => {
     http.get.mockResolvedValue({ data: { id: 1, name: '访客' } })
     getCacheable.mockImplementation((url) => {
       const data = {
-        '/api/options': options,
+        '/api/settings': options,
         '/api/categories': categories,
         '/api/tags': labels,
       }[url]
@@ -55,7 +55,7 @@ describe('initStore', () => {
 
     expect(localStorage.getItem('session')).toBe(JSON.stringify({ id: 1, name: '访客' }))
     expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-user-session', data: { id: 1, name: '访客' } })
-    expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-options', data: options })
+    expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-settings', data: options })
     expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-categories', data: categories })
     expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-labels', data: labels })
     expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-popular', data: popularArticles })
@@ -96,7 +96,7 @@ describe('initStore', () => {
   test('dispatches an error for each failed content request', async () => {
     const store = { dispatch: vi.fn() }
     const errors = {
-      '/api/options': Object.assign(new Error('options unavailable'), { response: { status: 503 } }),
+      '/api/settings': Object.assign(new Error('settings unavailable'), { response: { status: 503 } }),
       '/api/categories': new Error('categories unavailable'),
       '/api/tags': new Error('tags unavailable'),
     }
@@ -109,7 +109,7 @@ describe('initStore', () => {
 
     expect(store.dispatch).toHaveBeenCalledWith({
       type: 'updateHttpErrorMessage',
-      data: { options: { status: 503, subTitle: 'options unavailable' } },
+      data: { settings: { status: 503, subTitle: 'settings unavailable' } },
     })
     expect(store.dispatch).toHaveBeenCalledWith({
       type: 'updateHttpErrorMessage',

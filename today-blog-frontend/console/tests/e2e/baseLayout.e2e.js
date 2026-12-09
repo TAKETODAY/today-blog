@@ -18,7 +18,9 @@ beforeEach(async () => {
     const url = new URL(request.url());
     if (url.pathname.startsWith('/api/')) {
       let data;
-      if (url.pathname === '/api/options') data = { 'site.copyright': 'E2E Copyright' };
+      if (url.pathname === '/api/settings') {
+        data = { 'site.copyright': 'E2E Copyright' };
+      }
       else if (url.pathname === '/api/auth/passkeys/status') data = { enabled: false };
       else if (url.pathname === '/api/auth/passkeys/settings' && request.method() === 'GET') {
         data = { enabled: false, rpId: '', origins: '' };

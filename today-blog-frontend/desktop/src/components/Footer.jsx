@@ -18,7 +18,7 @@ function buildOptions(options) {
 }
 
 function Footer() {
-  const options = useSelector(state => state.options)
+  const options = useSelector(state => state.settings)
   const icp = options['site.icp']?.trim();
   const policeFiling = options['site.policeFiling']?.trim();
   const policeFilingCode = policeFiling?.match(/([0-9]+)\s*号?$/)?.[1];

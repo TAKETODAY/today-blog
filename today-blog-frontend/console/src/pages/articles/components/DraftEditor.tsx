@@ -6,7 +6,7 @@ import { FolderOpenOutlined, SaveOutlined } from '@ant-design/icons';
 import MarkdownEditor from '@/components/Editor';
 import ImageChooserModal from '@/components/ImageChooserModal';
 import { Attachment } from '@/components/Attachment/data';
-import { useOptions } from '@/components/hooks';
+import { useSiteSettings } from '@/components/hooks';
 import { showHttpErrorMessage } from '@/utils';
 import { articleMessage as t } from '@/utils/article-i18n';
 import articleService from '@/services/ArticleService';
@@ -60,8 +60,8 @@ function EditorSession({ userId, id, mode, articleId, onSelect }: {
   onSelect: (draft: Pick<ArticleDraft, 'id' | 'mode' | 'articleId'>) => void;
 }) {
   const { post, restored, initialize, change, flush, complete, discard, status, savedAt } = useDraft(userId, id, mode, articleId);
-  const [options] = useOptions();
-  const siteHost = options['site.host'];
+  const [siteSettings] = useSiteSettings();
+  const siteHost = siteSettings['site.host'];
   const [editor, setEditor] = useState<any>();
   const [modalVisible, setModalVisible] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
@@ -100,7 +100,7 @@ function EditorSession({ userId, id, mode, articleId, onSelect }: {
   function imageCallback(attachment: Attachment) {
     const cm = editor.codemirror;
     const image = document.createElement('img');
-    image.setAttribute('src', `${options['site.cdn'] || ''}${attachment.uri}`);
+    image.setAttribute('src', `${siteSettings['site.cdn'] || ''}${attachment.uri}`);
     image.setAttribute('alt', attachment.name);
     cm.replaceSelection(image.outerHTML);
     cm.focus();

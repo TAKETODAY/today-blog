@@ -19,13 +19,13 @@ import { store } from "../redux/store";
 
 
 export function getSiteName() {
-  return store.getState().options["site.name"] || "TODAY BLOG"
+  return store.getState().settings["site.name"] || "TODAY BLOG"
 }
 
 export function setTitle(title, subTitle = true) {
   let titleToUse = title
   if (title === undefined) {
-    titleToUse = store.getState().options["site.subTitle"]
+    titleToUse = store.getState().settings["site.subTitle"]
   }
 
   titleToUse += " - " + getSiteName()

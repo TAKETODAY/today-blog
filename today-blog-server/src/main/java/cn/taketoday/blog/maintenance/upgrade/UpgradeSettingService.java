@@ -17,13 +17,17 @@
 
 package cn.taketoday.blog.maintenance.upgrade;
 
+import org.jspecify.annotations.Nullable;
+
+import java.util.List;
+
+import cn.taketoday.blog.setting.Setting;
+import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.updater.UpgradeOptions;
-import infra.persistence.EntityManager;
 import infra.stereotype.Service;
-import infra.transaction.annotation.Transactional;
 
 /**
- * 升级默认参数。
+ * 保存在站点设置中的升级默认参数。
  *
  * @author <a href="https://github.com/TAKETODAY">海子 Yang</a>
  * @since 4.0
@@ -31,41 +35,53 @@ import infra.transaction.annotation.Transactional;
 @Service
 public class UpgradeSettingService {
 
-  private static final Integer DEFAULT_ID = 1;
+  private static final String PREFIX = "maintenance.upgrade.";
 
-  private final EntityManager entityManager;
+  private static final String BACKUP_ENABLED = PREFIX + "backupEnabled";
 
-  public UpgradeSettingService(EntityManager entityManager) {
-    this.entityManager = entityManager;
+  private static final String BACKUP_TIMEOUT = PREFIX + "backupTimeoutSeconds";
+
+  private static final String HEALTH_TIMEOUT = PREFIX + "healthTimeoutSeconds";
+
+  private static final String NOTE = PREFIX + "note";
+
+  private final SettingService settingService;
+
+  public UpgradeSettingService(SettingService settingService) {
+    this.settingService = settingService;
+  }
+
+  public static boolean isManagedSetting(@Nullable String name) {
+    return name != null && name.startsWith(PREFIX);
   }
 
   public UpgradeOptions get() {
-    UpgradeSettingEntity entity = entityManager.findById(UpgradeSettingEntity.class, DEFAULT_ID);
-    if (entity == null) {
+    var snapshot = settingService.getSettingsMap();
+    String backupEnabled = snapshot.get(BACKUP_ENABLED);
+    if (!"true".equals(backupEnabled) && !"false".equals(backupEnabled)) {
       return UpgradeOptions.defaults();
     }
-    return new UpgradeOptions(entity.isBackupEnabled(), entity.getBackupTimeoutSeconds(),
-            entity.getHealthTimeoutSeconds(), entity.getNote() == null ? "" : entity.getNote());
+    try {
+      return new UpgradeOptions(Boolean.parseBoolean(backupEnabled), Integer.parseInt(snapshot.get(BACKUP_TIMEOUT)),
+              Integer.parseInt(snapshot.get(HEALTH_TIMEOUT)), snapshot.get(NOTE));
+    }
+    catch (IllegalArgumentException ignored) {
+      return UpgradeOptions.defaults();
+    }
   }
 
-  @Transactional
-  public void save(UpgradeOptions options) {
-    UpgradeSettingEntity entity = entityManager.findById(UpgradeSettingEntity.class, DEFAULT_ID);
-    if (entity == null) {
-      entity = new UpgradeSettingEntity();
-      entity.setId(DEFAULT_ID);
-      entity.setBackupEnabled(options.backupEnabled());
-      entity.setBackupTimeoutSeconds(options.backupTimeoutSeconds());
-      entity.setHealthTimeoutSeconds(options.healthTimeoutSeconds());
-      entity.setNote(options.note());
-      entityManager.persist(entity);
-      return;
-    }
-    entity.setBackupEnabled(options.backupEnabled());
-    entity.setBackupTimeoutSeconds(options.backupTimeoutSeconds());
-    entity.setHealthTimeoutSeconds(options.healthTimeoutSeconds());
-    entity.setNote(options.note());
-    entityManager.updateById(entity);
+  public void save(UpgradeOptions settings) {
+    settingService.update(List.of(
+            privateSetting(BACKUP_ENABLED, Boolean.toString(settings.backupEnabled())),
+            privateSetting(BACKUP_TIMEOUT, Integer.toString(settings.backupTimeoutSeconds())),
+            privateSetting(HEALTH_TIMEOUT, Integer.toString(settings.healthTimeoutSeconds())),
+            privateSetting(NOTE, settings.note())));
+  }
+
+  private static Setting privateSetting(String name, String value) {
+    Setting setting = new Setting(name, value);
+    setting.setOpen(false);
+    return setting;
   }
 
 }

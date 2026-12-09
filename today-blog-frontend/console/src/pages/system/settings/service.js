@@ -14,33 +14,27 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
-package cn.taketoday.blog;
 
-import java.lang.annotation.ElementType;
-import java.lang.annotation.Retention;
-import java.lang.annotation.RetentionPolicy;
-import java.lang.annotation.Target;
+import { extractData, http } from '@/utils'
 
-import infra.beans.aot.RegisterBeanMetadata;
-import infra.lang.Constant;
+export async function queryGroups() {
+  return http.get('/api/console/settings/groups').then(extractData)
+}
 
-/**
- * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
- * @since 2019-04-10 16:59
- */
-@RegisterBeanMetadata
-@Retention(RetentionPolicy.RUNTIME)
-@Target({ ElementType.FIELD, ElementType.METHOD, ElementType.TYPE })
-public @interface ConfigBinding {
+export async function query(params, sort) {
+  const { pageSize, current, ...rest } = params
+  params = { ...rest, sort, size: pageSize, page: current }
+  return http.get('/api/console/settings', { params }).then(extractData).then(data => {
+    return {
+      ...data,
+      success: true,
+      pageSize: data.size,
+      current: data.current
+    }
+  })
+}
 
-  /**
-   * binding key
-   */
-  String value() default Constant.BLANK;
 
-  /**
-   * combine key on class
-   */
-  boolean combine() default true;
-
+export async function updateSetting(setting) {
+  return http.put('/api/console/settings', setting)
 }

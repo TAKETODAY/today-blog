@@ -5,7 +5,7 @@ import {
   UPDATE_CATEGORIES,
   UPDATE_LABELS,
   UPDATE_NAVIGATION,
-  UPDATE_OPTIONS,
+  UPDATE_SETTINGS,
   UPDATE_POPULAR,
   UPDATE_USER_SESSION,
   UPDATE_WINDOW_RESIZE,
@@ -46,20 +46,20 @@ export const userReducer = (state = {}, action) => {
   }
 }
 
-const options = {
+const defaultSettings = {
   'site.icp': '',
   'site.copyright': 'Copyright © TODAY & 2017 - 2023 All Rights Reserved.',
   'site.otherFooter': '',
   'site.image.server': ''
 };
 
-export const optionsReducer = (state = options, action) => {
+export const settingsReducer = (state = defaultSettings, action) => {
 
   switch (action.type) {
-    case UPDATE_OPTIONS:
+    case UPDATE_SETTINGS:
       return { ...state, ...action.data }
     case APP_INIT:
-      return { ...state, ...options }
+      return { ...state, ...defaultSettings }
     case UPDATE_WINDOW_RESIZE:
       return { ...state, windowWidth: action.data }
     default:
@@ -114,7 +114,7 @@ export const httpReducer = (state = {}, action) => {
 export default combineReducers({
   user: userReducer,
   http: httpReducer,
-  options: optionsReducer,
+  settings: settingsReducer,
   article: articleReducer,
   navigation: navigationReducer
 })

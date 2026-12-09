@@ -129,10 +129,10 @@ export default [
         component: './system/logging',
       },
       {
-        name: 'options',
+        name: 'settings',
         icon: 'options',
-        path: '/system/options',
-        component: './system/options',
+        path: '/system/settings',
+        component: './system/settings',
       },
       {
         name: 'frontend-cache',

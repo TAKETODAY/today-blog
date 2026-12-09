@@ -30,7 +30,7 @@ export default {
   'workplace.quickLinks': 'Quick links',
   'workplace.recentComments': 'Recent comments',
   'workplace.recentLogs': 'Recent logs',
-  'workplace.siteOptions': 'Site options',
+  'workplace.siteSettings': 'Site settings',
   'workplace.startDate': 'Start date',
   'workplace.statisticsEmpty': 'No visits in the selected date range',
   'workplace.statisticsLoadError': 'Could not load analytics',

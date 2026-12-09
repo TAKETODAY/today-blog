@@ -1,0 +1,173 @@
+/*
+ * Copyright 2017 - 2026 the original author or authors.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
+ */
+
+package cn.taketoday.blog.setting;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.web.Pageable;
+import infra.beans.factory.BeanFactory;
+import infra.context.ApplicationEventPublisher;
+import infra.core.env.ConfigurableEnvironment;
+import infra.core.env.PropertySources;
+import infra.jdbc.RepositoryManager;
+import infra.jdbc.core.JdbcTemplate;
+import infra.jdbc.datasource.DataSourceTransactionManager;
+import infra.jdbc.datasource.DriverManagerDataSource;
+import infra.mariadb4j.DBConfigurationBuilder;
+import infra.mariadb4j.MariaDB;
+import infra.persistence.support.DefaultEntityManager;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 4.0 2026/12/09
+ */
+class SettingServiceTests {
+
+  static MariaDB database;
+
+  static JdbcTemplate jdbc;
+
+  static DataSourceTransactionManager transactions;
+
+  static DefaultEntityManager entities;
+
+  @BeforeAll
+  static void startDatabase() throws Exception {
+    database = MariaDB.newEmbeddedDB(DBConfigurationBuilder.newBuilder().setPort(0)
+            .setSocket("/tmp/blog-settings-" + UUID.randomUUID() + ".sock").build());
+    database.start();
+    database.createDB("setting_test");
+    String url = "jdbc:mysql://localhost:" + database.getConfiguration().getPort() + "/setting_test?serverTimezone=UTC";
+    var dataSource = new DriverManagerDataSource(url, "root", "");
+    jdbc = new JdbcTemplate(dataSource);
+    transactions = new DataSourceTransactionManager(dataSource);
+    entities = new DefaultEntityManager(new RepositoryManager(dataSource, transactions));
+    jdbc.execute("""
+            create table t_option (
+                name varchar(255) not null primary key,
+                value text,
+                `public` bit not null default true,
+                description text,
+                value_type varchar(255) not null default 'string',
+                update_at datetime on update current_timestamp
+            )
+            """);
+    jdbc.update("insert into t_option (name, value, `public`) values (?, ?, ?)", "legacy.setting", "saved", false);
+    try (var migration = SettingServiceTests.class.getResourceAsStream("/db/migration/v4.5__rename_options_to_settings.sql")) {
+      assertThat(migration).isNotNull();
+      jdbc.execute(new String(migration.readAllBytes(), StandardCharsets.UTF_8));
+    }
+    Setting migrated = entities.findById(Setting.class, "legacy.setting");
+    assertThat(migrated.getValue()).isEqualTo("saved");
+    assertThat(migrated.getOpen()).isFalse();
+  }
+
+  @AfterAll
+  static void stopDatabase() throws Exception {
+    if (database != null) {
+      database.stop();
+    }
+  }
+
+  @BeforeEach
+  void clearSettings() {
+    jdbc.update("delete from t_setting");
+  }
+
+  @Test
+  void startupInsertsMissingDefaultsAndOnlyRefreshesExistingMetadata() {
+    jdbc.update("""
+            insert into t_setting (name, value, `public`, description, update_at)
+            values ('comment.check', 'false', false, '旧描述', '2026-12-08 00:00:00'),
+                   ('site.locale', 'en-US', true, '旧语言描述', null),
+                   ('legacy', '保留', false, '旧配置', null)
+            """);
+    Instant originalTimestamp = entities.findById(Setting.class, "comment.check").getUpdateAt();
+
+    var service = startService();
+    assertThat(service.getSettingsMap()).containsEntry("site.locale", "en-US")
+            .containsEntry("maintenance.upgrade.backupTimeoutSeconds", "600")
+            .containsEntry("legacy", "保留")
+            .doesNotContainKey("site._description");
+    assertThat(entities.findById(Setting.class, "site.locale").getDescription()).isEqualTo("站点默认语言（zh-CN 或 en-US）");
+    assertThat(entities.findById(Setting.class, "site.timezone").getValue()).isEqualTo("Asia/Shanghai");
+    assertThat(entities.findById(Setting.class, "maintenance.upgrade.backupEnabled").getOpen()).isFalse();
+    var saved = entities.findById(Setting.class, "comment.check");
+    assertThat(saved.getValue()).isEqualTo("false");
+    assertThat(saved.getOpen()).isFalse();
+    assertThat(saved.getUpdateAt()).isNotNull().isEqualTo(originalTimestamp);
+    assertThat(saved.getDescription()).isNull();
+    assertThat(saved.getValueType()).isEqualTo(SettingValueType.bool);
+    assertThat(service.publicSettings()).doesNotContainKey("comment.check");
+    assertThat(startService().getSettingsMap()).isEqualTo(service.getSettingsMap());
+  }
+
+  @Test
+  void servicePersistsUpdatesAndRejectsInvalidBatches() {
+    var service = startService();
+    service.update(Map.of("site.locale", "en-US", "site.name", "我的博客"));
+    assertThat(service.publicSettings()).containsEntry("site.name", "我的博客");
+    assertThat(service.publicSettings()).doesNotContainKey("auth.passkey.enabled");
+    assertThatThrownBy(() -> service.update(List.of(new Setting("site.name", "invalid"),
+            new Setting("site.locale", "fr-FR")))).isInstanceOf(ProblemException.class);
+    assertThat(service.getSettingsMap()).containsEntry("site.name", "我的博客");
+    assertThat(entities.findById(Setting.class, "site.name").getValue()).isEqualTo("我的博客");
+    var restored = startService();
+    assertThat(restored.getSettingsMap()).isEqualTo(service.getSettingsMap());
+    assertThat(restored.settingGroups()).hasSize(6).allSatisfy(group -> {
+      assertThat(group.name()).isNotBlank().isNotEqualTo(group.group());
+      assertThat(group.description()).isNotBlank();
+      assertThat(group.count()).isEqualTo((int) restored.settings().stream()
+              .filter(setting -> SettingService.settingGroup(setting.getName()).equals(group.group())).count());
+    });
+
+    Pageable pageable = mock(Pageable.class);
+    when(pageable.pageNumber()).thenReturn(1);
+    when(pageable.pageSize()).thenReturn(1);
+    var page = restored.querySettings("TIMEZONE", "site", pageable);
+    assertThat(page.getTotal()).isEqualTo(1);
+    assertThat(page.getData()).extracting(Setting::getName).containsExactly("site.timezone");
+    assertThat(restored.querySettings("TIMEZONE", "comment", pageable).getTotal()).isZero();
+    when(pageable.pageNumber()).thenReturn(Integer.MAX_VALUE);
+    assertThat(restored.querySettings(null, "site", pageable).getData()).isEmpty();
+  }
+
+  private SettingService startService() {
+    BeanFactory beans = mock(BeanFactory.class);
+    when(beans.getAnnotatedBeans(SettingBinding.class)).thenReturn(List.of());
+    ConfigurableEnvironment environment = mock(ConfigurableEnvironment.class);
+    when(environment.getPropertySources()).thenReturn(mock(PropertySources.class));
+    ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+    return new SettingService(beans, environment, publisher, entities, transactions);
+  }
+}

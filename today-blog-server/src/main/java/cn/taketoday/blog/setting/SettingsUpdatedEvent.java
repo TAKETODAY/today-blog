@@ -15,25 +15,27 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.event;
+package cn.taketoday.blog.setting;
+
+import cn.taketoday.blog.event.BlogApplicationEvent;
 
 /**
- * 博客选项更新事件。
+ * 博客设置更新事件。
  * <p>
- * 当系统配置或博客选项发生更改时发布此事件，以便监听器可以做出相应的反应，
+ * 加载或更新博客设置后发布此事件，以便监听器可以做出相应的反应，
  * 例如刷新缓存或重新加载配置。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 3.2 2025/1/12 15:51
  */
-public class OptionsUpdateEvent extends BlogApplicationEvent {
+public class SettingsUpdatedEvent extends BlogApplicationEvent {
 
   /**
-   * 构造一个新的 {@code OptionsUpdateEvent} 实例。
+   * 构造一个新的 {@code SettingsUpdatedEvent} 实例。
    *
    * @param source 事件源对象
    */
-  public OptionsUpdateEvent(Object source) {
+  public SettingsUpdatedEvent(Object source) {
     super(source);
   }
 

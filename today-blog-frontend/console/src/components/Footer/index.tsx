@@ -1,10 +1,10 @@
-import { useOptions } from "@/components/hooks";
+import { useSiteSettings } from "@/components/hooks";
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
 export default () => {
   const t = useSiteTranslation();
   // @ts-ignore
-  const [options] = useOptions()
+  const [siteSettings] = useSiteSettings()
   return (
       <footer className="ant-layout-footer" style={{ padding: 0, textAlign: 'center' }}>
         <div className="ant-pro-global-footer">
@@ -12,7 +12,7 @@ export default () => {
             <a title="Harry Yang" target="_blank" href="https://taketoday.cn" rel="noreferrer">{t('interface.poweredByHarryYang')}</a>
           </div>
           <div className="ant-pro-global-footer-copyright">
-            {options['site.copyright']}
+            {siteSettings['site.copyright']}
           </div>
         </div>
       </footer>
@@ -20,10 +20,10 @@ export default () => {
 }
 //
 // export default () => {
-//   const [options] = useOptions()
+//   const [siteSettings] = useSiteSettings()
 //   return (
 //       <DefaultFooter
-//           copyright={options['site.copyright']}
+//           copyright={siteSettings['site.copyright']}
 //           links={[
 //             {
 //               key: 'TODAY BLOG',
@@ -41,7 +41,7 @@ export default () => {
 //   //           <a title="Harry Yang" target="_blank" href="https://taketoday.cn" rel="noreferrer">由 Harry Yang 提供技术支持</a>
 //   //         </div>
 //   //         <div className="ant-pro-global-footer-copyright">
-//   //           {options['site.copyright']}
+//   //           {siteSettings['site.copyright']}
 //   //         </div>
 //   //       </div>
 //   //     </footer>

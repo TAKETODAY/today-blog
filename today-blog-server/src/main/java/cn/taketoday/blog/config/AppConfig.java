@@ -30,7 +30,7 @@ import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.BloggerService;
-import cn.taketoday.blog.service.OptionService;
+import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.updater.DatabaseBackupArchive;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.updater.UpgradePackage;
@@ -79,7 +79,7 @@ import static infra.aot.hint.MemberCategory.INVOKE_DECLARED_CONSTRUCTORS;
 @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
 class AppConfig implements WebMvcConfigurer {
 
-  private final OptionService optionService;
+  private final SettingService settingService;
 
   private final BloggerService bloggerService;
 
@@ -175,7 +175,7 @@ class AppConfig implements WebMvcConfigurer {
             "sitemap", articleService.getSitemap(),
             "rss", articleService.getRss(),
             "atom", articleService.getAtom(),
-            "opt", optionService.getOptionsMap(),
+            "settings", settingService.getSettingsMap(),
             "author", bloggerService.getBlogger()
     );
   }

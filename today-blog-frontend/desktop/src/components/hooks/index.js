@@ -15,7 +15,7 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-import { updateOptions } from "src/redux/actions";
+import { updateSettings } from "src/redux/actions";
 import { store } from 'src/redux/store';
 import { useCallback } from "react";
 import { updateNavigations, updateUserSession } from "../../redux/actions";
@@ -32,17 +32,17 @@ export function useUserSession() {
   return [session, setUserSession]
 }
 
-export function useOptions() {
-  const { options } = store.getState()
-  const setOptions = useCallback(options => {
-    store.dispatch(updateOptions(options))
+export function useSettings() {
+  const { settings } = store.getState()
+  const setSettings = useCallback(settings => {
+    store.dispatch(updateSettings(settings))
   }, [])
-  return [options, setOptions]
+  return [settings, setSettings]
 }
 
 export function useCDN() {
-  const [options] = useOptions()
-  return options['site.cdn']
+  const [settings] = useSettings()
+  return settings['site.cdn']
 }
 
 export function useQueryParams() {

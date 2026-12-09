@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Locale;
 
-import cn.taketoday.blog.service.OptionService;
+import cn.taketoday.blog.setting.SettingService;
 import infra.beans.factory.annotation.Autowired;
 import infra.http.HttpHeaders;
 import infra.stereotype.Component;
@@ -43,11 +43,11 @@ public final class BlogLocaleResolver implements LocaleResolver {
 
   private static final Locale DEFAULT_LOCALE = Locale.SIMPLIFIED_CHINESE;
 
-  private @Nullable OptionService optionService;
+  private @Nullable SettingService settingService;
 
   @Autowired(required = false)
-  public void setOptionService(OptionService optionService) {
-    this.optionService = optionService;
+  public void setSettingService(SettingService settingService) {
+    this.settingService = settingService;
   }
 
   @Override
@@ -94,8 +94,8 @@ public final class BlogLocaleResolver implements LocaleResolver {
   }
 
   private Locale defaultLocale() {
-    Locale locale = optionService == null ? null
-            : supportedLocale(optionService.getOptionValue(OptionService.SITE_LOCALE));
+    Locale locale = settingService == null ? null
+            : supportedLocale(settingService.getSettingValue(SettingService.SITE_LOCALE));
     return locale != null ? locale : DEFAULT_LOCALE;
   }
 

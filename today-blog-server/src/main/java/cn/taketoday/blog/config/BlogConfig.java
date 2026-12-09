@@ -18,7 +18,7 @@
 package cn.taketoday.blog.config;
 
 import cn.taketoday.blog.BlogConstant;
-import cn.taketoday.blog.ConfigBinding;
+import cn.taketoday.blog.setting.SettingBinding;
 import infra.context.properties.ConfigurationProperties;
 import infra.stereotype.Component;
 
@@ -27,7 +27,7 @@ import infra.stereotype.Component;
  * @since 2018-09-16 21:08
  */
 @Component
-@ConfigBinding("site.")
+@SettingBinding("site.")
 @ConfigurationProperties(prefix = "site")
 public class BlogConfig {
 
@@ -51,18 +51,18 @@ public class BlogConfig {
 
   public String otherFooter;
 
-  @ConfigBinding("author.email")
+  @SettingBinding("author.email")
   public String email;
 
   public final long startupTimeMillis = System.currentTimeMillis();
 
-  @ConfigBinding(value = "article.feed.list.size", combine = false)
+  @SettingBinding(value = "article.feed.list.size", combine = false)
   public int articleFeedListSize = 10;
 
-  @ConfigBinding("list.size")
+  @SettingBinding("list.size")
   public int listSize = BlogConstant.DEFAULT_LIST_SIZE; // articles list size
 
-  @ConfigBinding("max.list.size")
+  @SettingBinding("max.list.size")
   public int maxPageSize = BlogConstant.DEFAULT_MAX_PAGE_SIZE;
 
 }

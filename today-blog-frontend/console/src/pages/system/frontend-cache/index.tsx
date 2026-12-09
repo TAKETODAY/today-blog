@@ -82,7 +82,7 @@ function CacheForm({ settings, onSaved }: { settings: CacheSettings; onSaved: (s
     try {
       const { data } = await http.put(endpoint, presets);
       onSaved(data);
-      message.success(t('options.saved'));
+      message.success(t('settings.saved'));
     }
     catch {
       // The shared HTTP handler displays the error; keep the selections for retry.

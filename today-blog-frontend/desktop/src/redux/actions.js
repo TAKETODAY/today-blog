@@ -1,5 +1,5 @@
 import {
-  UPDATE_CATEGORIES, UPDATE_LABELS, UPDATE_NAVIGATION, UPDATE_OPTIONS, UPDATE_POPULAR,
+  UPDATE_CATEGORIES, UPDATE_LABELS, UPDATE_NAVIGATION, UPDATE_SETTINGS, UPDATE_POPULAR,
   UPDATE_USER_SESSION, UPDATE_WINDOW_RESIZE, UPDATE_HTTP_ERROR_MESSAGE, CLEAR_HTTP_ERROR_MESSAGE
 } from './action-types';
 
@@ -11,8 +11,8 @@ export const updateUserSession = (user) => ({
   type: UPDATE_USER_SESSION, data: user
 })
 
-export const updateOptions = (options) => ({
-  type: UPDATE_OPTIONS, data: options
+export const updateSettings = (settings) => ({
+  type: UPDATE_SETTINGS, data: settings
 })
 
 export const updateCategories = (categories) => ({

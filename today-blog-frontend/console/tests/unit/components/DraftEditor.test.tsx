@@ -14,7 +14,7 @@ jest.mock('@umijs/max', () => ({
 }));
 jest.mock('@/utils/article-i18n', () => ({ articleMessage: key => key }));
 jest.mock('@/utils', () => ({ showHttpErrorMessage: jest.fn() }));
-jest.mock('@/components/hooks', () => ({ useOptions: () => [{ 'site.host': 'https://blog.example' }] }));
+jest.mock('@/components/hooks', () => ({ useSiteSettings: () => [{ 'site.host': 'https://blog.example' }] }));
 jest.mock('@/services/ArticleService', () => ({ getById: jest.fn(), create: jest.fn(), updateById: jest.fn() }));
 jest.mock('@/components/Editor', () => ({ value, onChange, options }) => <>
   <textarea aria-label="markdown" value={value || ''} onChange={e => onChange(e.target.value, options.renderMarkdown(e.target.value))}/>

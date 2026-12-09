@@ -20,23 +20,23 @@ import { useCallback } from "react";
 
 // model
 // error: undefined
-// initialState: {options: {…}, currentUser: {…}, settings: {…}, fetchUserInfo: ƒ}
+// initialState: {siteSettings: {…}, currentUser: {…}, settings: {…}, fetchUserInfo: ƒ}
 // loading: false
 // refresh: ƒ ()
 // setInitialState: ƒ (_x)
 
-export function useOptions() {
+export function useSiteSettings() {
   const { initialState, setInitialState } = useModel("@@initialState")
 
-  const setOptions = useCallback(async options => {
-    await setInitialState({ ...initialState, options })
+  const setSiteSettings = useCallback(async siteSettings => {
+    await setInitialState({ ...initialState, siteSettings })
   }, [initialState])
 
-  const options = (initialState && initialState.options) || {}
-  return [options, setOptions]
+  const siteSettings = initialState?.siteSettings || {}
+  return [siteSettings, setSiteSettings]
 }
 
 export function useCDN() {
-  const [options] = useOptions()
-  return options['site.cdn']
+  const [siteSettings] = useSiteSettings()
+  return siteSettings['site.cdn']
 }

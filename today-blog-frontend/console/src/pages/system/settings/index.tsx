@@ -4,18 +4,19 @@ import { Alert, Button, Input, Space, Spin, Switch, Tag, Tooltip, Typography } f
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
 import { query, queryGroups } from "./service";
-import OptionEditModal from "./OptionEditModal";
+import SettingEditModal from "./SettingEditModal";
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
 import { format } from "@/utils";
-import { OptionGroup, OptionItem } from './types';
-import { applySiteOptions } from '@/utils/site-display';
+import { SettingGroup, SettingItem } from './types';
+import { applySiteSettings } from '@/utils/site-display';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 import { SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
 
-const groupOrder = ['site', 'article', 'comment', 'auth', 'mail', 'upload', 'frontend'];
+const groupOrder = ['site', 'article', 'comment', 'auth', 'mail', 'upload', 'frontend', 'maintenance'];
 const ALL = '';
 const UNGROUPED = '.';
 const PASSKEY = 'auth.passkey';
+const UPGRADE_PREFIX = 'maintenance.upgrade.';
 
 const groupRank = (group: string) => {
   if (group === UNGROUPED) {
@@ -25,7 +26,7 @@ const groupRank = (group: string) => {
   return index < 0 ? groupOrder.length : index;
 };
 
-const renderConfigValue = (record: OptionItem): React.ReactNode => {
+const renderConfigValue = (record: SettingItem): React.ReactNode => {
   if (record.valueType === 'bool') {
     return (
         <Switch disabled checked={record.value === 'true'} checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}/>
@@ -37,8 +38,8 @@ const renderConfigValue = (record: OptionItem): React.ReactNode => {
 const ConfigManagement: React.FC = () => {
   const actionRef = useRef<ActionType>()
   const [editModalVisible, setEditModalVisible] = useState(false);
-  const [currentOption, setCurrentOption] = useState<OptionItem | null>(null);
-  const [groups, setGroups] = useState<OptionGroup[]>([]);
+  const [currentSetting, setCurrentSetting] = useState<SettingItem | null>(null);
+  const [groups, setGroups] = useState<SettingGroup[]>([]);
   const { pathname, search, hash } = useLocation();
   const requestedGroup = new URLSearchParams(search).get('group') || ALL;
   const [name, setName] = useState('');
@@ -71,7 +72,7 @@ const ConfigManagement: React.FC = () => {
     setGroupsLoading(true);
     setGroupsFailed(false);
     try {
-      const result: OptionGroup[] = await queryGroups();
+      const result: SettingGroup[] = await queryGroups();
       setGroups([...result].sort((a, b) => groupRank(a.group) - groupRank(b.group) || a.group.localeCompare(b.group)));
     }
     catch {
@@ -94,17 +95,20 @@ const ConfigManagement: React.FC = () => {
 
   const groupTitle = (key: string) => {
     if (key === ALL) {
-      return t('options.group.all');
+      return t('settings.group.all');
     }
     if (key === UNGROUPED) {
-      return t('options.group.other');
+      return t('settings.group.other');
     }
-    return groupOrder.includes(key) ? t(`options.group.${key}`) : key;
+    if (groupOrder.includes(key)) {
+      return t(`settings.group.${key}`);
+    }
+    return groups.find(item => item.group === key)?.name || key;
   };
 
   const groupDescription = group === ALL || group === UNGROUPED || groupOrder.includes(group)
-    ? t(`options.groupDescription.${group === ALL ? 'all' : group === UNGROUPED ? 'other' : group}`)
-    : `${group}.*`;
+    ? t(`settings.groupDescription.${group === ALL ? 'all' : group === UNGROUPED ? 'other' : group}`)
+    : groups.find(item => item.group === group)?.description || `${group}.*`;
 
   const tabList = [{ group: ALL, count: groups.reduce((total, item) => total + item.count, 0) }, ...groups]
     .map(item => ({
@@ -119,15 +123,15 @@ const ConfigManagement: React.FC = () => {
     await actionRef.current?.reload()
   }, [])
 
-  const handleEdit = (record: OptionItem) => {
-    setCurrentOption(record);
+  const handleEdit = (record: SettingItem) => {
+    setCurrentSetting(record);
     setEditModalVisible(true);
   }
 
-  const columns: ProColumns<OptionItem>[] = [
+  const columns: ProColumns<SettingItem>[] = [
     {
       fixed: 'left',
-      title: t('options.name'),
+      title: t('settings.name'),
       key: 'name',
       width: 220,
       ellipsis: true,
@@ -138,53 +142,54 @@ const ConfigManagement: React.FC = () => {
       ),
     },
     {
-      title: t('options.value'),
+      title: t('settings.value'),
       key: 'value',
       width: 220,
       ellipsis: true,
       hideInSearch: true,
       render: (_, record) => {
-        return record.name === PASSKEY ? <Typography.Text type="secondary">{t('options.managedInAccount')}</Typography.Text> : renderConfigValue(record)
+        return record.name === PASSKEY ? <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text> : renderConfigValue(record)
       },
     },
     {
-      title: t('options.description'),
+      title: t('settings.description'),
       dataIndex: 'description',
       key: 'description',
       width: 240,
       ellipsis: true,
       hideInSearch: true,
       render: (_, record) => {
-        const description = record.name === SITE_LOCALE ? t('options.defaultSiteLanguageZhCN')
-          : record.name === SITE_TIME_ZONE ? t('options.defaultDisplayTimeZoneIANA')
+        const description = record.name === SITE_LOCALE ? t('settings.defaultSiteLanguageZhCN')
+          : record.name === SITE_TIME_ZONE ? t('settings.defaultDisplayTimeZoneIANA')
           : record.description;
         return description || <Tag>N/A</Tag>;
       },
     },
     {
-      title: t('options.visibility'),
+      title: t('settings.visibility'),
       width: 100,
       align: 'center',
       hideInSearch: true,
-      render: (_, record) => (record.open ? <Tag color="success">{t('options.public')}</Tag> : <Tag>{t('options.internal')}</Tag>)
+      render: (_, record) => (record.open ? <Tag color="success">{t('settings.public')}</Tag> : <Tag>{t('settings.internal')}</Tag>)
     },
     {
-      title: t('options.updated'),
+      title: t('settings.updated'),
       width: 180,
       hideInSearch: true,
-      render: (_, record: OptionItem) => (record.updateAt ? format(record.updateAt)
+      render: (_, record: SettingItem) => (record.updateAt ? format(record.updateAt)
           : <Tag>N/A</Tag>)
     },
     {
-      title: t('options.actions'),
+      title: t('settings.actions'),
       key: 'action',
       width: 130,
       align: 'center',
       hideInSearch: true,
       render: (_, record) => (
           <Space size="small">
-            {record.name === PASSKEY ? <Link to="/system/account">{t('options.accountSettings')}</Link> :
-            <a onClick={() => handleEdit(record)}><EditOutlined/>{t('options.edit')}</a>
+            {record.name === PASSKEY ? <Link to="/system/account">{t('settings.accountSettings')}</Link>
+              : record.name.startsWith(UPGRADE_PREFIX) ? <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>
+                : <a onClick={() => handleEdit(record)}><EditOutlined/>{t('settings.edit')}</a>
             }
           </Space>
       ),
@@ -192,15 +197,15 @@ const ConfigManagement: React.FC = () => {
   ];
 
   return (
-      <PageContainer header={{ title: t('options.systemSettings') }}
+      <PageContainer header={{ title: t('settings.systemSettings') }}
                      tabList={tabList}
                      tabActiveKey={`group:${group}`}
                      onTabChange={key => selectGroup(key.slice('group:'.length))}
                      tabBarExtraContent={groupsLoading ? <Spin size="small"/> : undefined}>
-        {groupsFailed && <Alert type="error" showIcon message={t('options.groupsLoadFailed')}
+        {groupsFailed && <Alert type="error" showIcon message={t('settings.groupsLoadFailed')}
                                 style={{ marginBottom: 16 }}
-                                action={<Button size="small" onClick={loadGroups}>{t('options.retry')}</Button>}/>}
-        <ProTable<OptionItem>
+                                action={<Button size="small" onClick={loadGroups}>{t('settings.retry')}</Button>}/>}
+        <ProTable<SettingItem>
             key={JSON.stringify([group, name])}
             rowKey="name"
             headerTitle={<div>
@@ -212,7 +217,7 @@ const ConfigManagement: React.FC = () => {
             params={{ group: group || undefined, name: name || undefined }}
             search={false}
             toolBarRender={() => [<Input.Search key="search" allowClear defaultValue={name}
-                placeholder={t('options.search')} onSearch={value => setName(value.trim())}
+                placeholder={t('settings.search')} onSearch={value => setName(value.trim())}
                 onChange={event => {
                   if (!event.target.value) {
                     setName('');
@@ -222,9 +227,9 @@ const ConfigManagement: React.FC = () => {
             scroll={{ x: 1090 }}
         />
 
-        <OptionEditModal option={currentOption} visible={editModalVisible} onSuccess={({ name, value }) => {
+        <SettingEditModal setting={currentSetting} visible={editModalVisible} onSuccess={({ name, value }) => {
           if (name === SITE_LOCALE || name === SITE_TIME_ZONE) {
-            applySiteOptions({ [name]: value });
+            applySiteSettings({ [name]: value });
           }
           setEditModalVisible(false);
           void reload();

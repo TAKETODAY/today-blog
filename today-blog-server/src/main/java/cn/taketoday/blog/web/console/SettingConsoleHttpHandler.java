@@ -22,11 +22,12 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 import cn.taketoday.blog.log.Logging;
-import cn.taketoday.blog.model.Option;
+import cn.taketoday.blog.maintenance.upgrade.UpgradeSettingService;
 import cn.taketoday.blog.passkey.PasskeySettings;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.service.OptionService;
+import cn.taketoday.blog.setting.Setting;
+import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
@@ -37,48 +38,49 @@ import infra.web.annotation.RequestMapping;
 import infra.web.annotation.RestController;
 
 /**
- * 博客系统选项控制台处理器。
+ * 博客系统设置控制台处理器。
  * <p>
- * 提供对系统选项（配置项）的增删改查接口，仅限博主访问。
+ * 提供系统设置查询和更新，仅限博主访问。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 3.2 2025/1/11 22:09
  */
 @RequiresBlogger
 @RestController
-@RequestMapping("/api/console/options")
-class OptionConsoleHttpHandler {
+@RequestMapping("/api/console/settings")
+class SettingConsoleHttpHandler {
 
-  private final OptionService optionsService;
+  private final SettingService settingService;
 
-  public OptionConsoleHttpHandler(OptionService optionsService) {
-    this.optionsService = optionsService;
+  public SettingConsoleHttpHandler(SettingService settingService) {
+    this.settingService = settingService;
   }
 
   /**
-   * 获取所有系统选项列表。
+   * 查询系统设置项。
    *
-   * @return 系统选项列表
+   * @return 设置项列表
    */
   @GET
-  public Pagination<Option> listOptions(@Nullable String name, @Nullable String group, Pageable pageable) {
-    return optionsService.queryOptions(name, group, pageable);
+  public Pagination<Setting> listSettings(@Nullable String name, @Nullable String group, Pageable pageable) {
+    return settingService.querySettings(name, group, pageable);
   }
 
   @GET("/groups")
-  public List<OptionService.OptionGroup> groups() {
-    return optionsService.optionGroups();
+  public List<SettingService.SettingGroup> groups() {
+    return settingService.settingGroups();
   }
 
   @PUT
-  @Logging(title = "更新系统变量", content = "更新: #{#option.name} = #{#option.value}")
-  public void update(@RequestBody Option option) {
-    // Match the exact stored name before letting the database compare identifiers with its collation.
-    if (PasskeySettings.isManagedOption(option.getName())
-            || !optionsService.getOptionsMap().containsKey(option.getName())) {
+  @Logging(title = "更新系统设置", content = "更新: #{#setting.name} = #{#setting.value}")
+  public void update(@RequestBody Setting setting) {
+    // 专用配置只能通过对应的设置接口修改。
+    if (PasskeySettings.isManagedSetting(setting.getName())
+            || UpgradeSettingService.isManagedSetting(setting.getName())
+            || !settingService.getSettingsMap().containsKey(setting.getName())) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
-    optionsService.update(option);
+    settingService.update(setting);
   }
 
 }

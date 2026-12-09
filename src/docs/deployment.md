@@ -294,7 +294,7 @@ SQL 临时文件仍为 0600。未设置该项时，新任务目录和归档继�
 
 升级相关数据全部保存在数据库：
 
-- `t_upgrade_setting`：默认升级参数
+- `t_setting` 中的 `maintenance.upgrade.*`：默认升级参数
 - `t_upgrade_package`：上传的升级包，`location` 指向本地 ZIP
 - `t_upgrade_record`：升级任务和历史记录，保存包信息与参数快照
 - `t_backup`：备份元信息，`location` 指向本地备份文件

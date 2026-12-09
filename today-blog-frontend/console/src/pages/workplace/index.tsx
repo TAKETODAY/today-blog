@@ -60,8 +60,8 @@ const links = (t: Translate): EditableLink[] => [
     href: '/attachment/list',
   },
   {
-    title: t('workplace.siteOptions'),
-    href: '/system/options',
+    title: t('workplace.siteSettings'),
+    href: '/system/settings',
   },
 ];
 

@@ -82,6 +82,7 @@ dependencies {
   testImplementation 'cn.infra-tech:infra-starter-webmvc-test'
   testImplementation 'cn.infra-tech:infra-starter-restclient-test'
   testImplementation 'cn.infra-tech:infra-mariadb4j'
+  testImplementation 'ch.vorburger.exec:exec:3.3.2'
   testRuntimeOnly project(':today-blog-frontend')
 
   testImplementation 'org.projectlombok:lombok'

@@ -15,7 +15,7 @@ import apiKeysMessages from './en-US/apiKeysMessages';
 import backupsMessages from './en-US/backupsMessages';
 import logsMessages from './en-US/logsMessages';
 import mailMessages from './en-US/mailMessages';
-import optionsMessages from './en-US/optionsMessages';
+import settingMessages from './en-US/settingMessages';
 import upgradeMessages from './en-US/upgradeMessages';
 import usersMessages from './en-US/usersMessages';
 import loginMessages from './en-US/loginMessages';
@@ -28,7 +28,7 @@ export default {
   ...loginMessages,
   ...usersMessages,
   ...upgradeMessages,
-  ...optionsMessages,
+  ...settingMessages,
   ...mailMessages,
   ...logsMessages,
   ...backupsMessages,

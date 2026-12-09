@@ -6,8 +6,8 @@ import Footer from '../src/components/Footer';
 
 afterEach(cleanup);
 
-function renderFooter(options) {
-  const store = createStore((state = { options }) => state);
+function renderFooter(settings) {
+  const store = createStore((state = { settings }) => state);
   return render(<Provider store={store}><Footer/></Provider>);
 }
 

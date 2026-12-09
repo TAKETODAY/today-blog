@@ -15,41 +15,24 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.web.http;
+package cn.taketoday.blog.setting;
 
-import java.util.Map;
-
-import cn.taketoday.blog.service.OptionService;
-import infra.web.annotation.GET;
-import infra.web.annotation.RequestMapping;
-import infra.web.annotation.RestController;
+import org.jspecify.annotations.Nullable;
 
 /**
- * 博客选项 HTTP 处理器。
- * <p>
- * 提供与博客系统配置选项相关的公开接口。
+ * 模块声明的设置项定义，包含默认值和元数据。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
- * @since 2020-04-11 10:57
+ * @since 4.0 2026/12/09
  */
-@RestController
-@RequestMapping("/api/options")
-class OptionHttpHandler {
+record SettingDefinition(String name, @Nullable String defaultValue, boolean defaultOpen,
+        @Nullable String description, SettingValueType valueType) {
 
-  private final OptionService optionsService;
-
-  public OptionHttpHandler(OptionService optionsService) {
-    this.optionsService = optionsService;
+  Setting initialSetting() {
+    Setting setting = new Setting(name, defaultValue);
+    setting.setOpen(defaultOpen);
+    setting.setDescription(description);
+    setting.setValueType(valueType);
+    return setting;
   }
-
-  /**
-   * 获取公开的选项列表。
-   *
-   * @return 包含公开选项的键值对映射
-   */
-  @GET
-  public Map<String, String> publicOptions() {
-    return optionsService.publicOptions();
-  }
-
 }

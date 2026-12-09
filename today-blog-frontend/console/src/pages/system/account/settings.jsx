@@ -20,7 +20,7 @@ import React, { useState } from 'react';
 import ImageCropper from './cropper/ImageCropper';
 import UserService from "./service"
 import { extractData, handleValidationError, showHttpErrorMessageVoid } from "@/utils"
-import { useOptions, useUserSession } from "@/components/hooks";
+import { useSiteSettings, useUserSession } from "@/components/hooks";
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
 const FormItem = Form.Item
@@ -171,10 +171,10 @@ const AvatarSettings = ({ updating, setUpdating, userSession, setUserSession }) 
 
 export default props => {
   const t = useSiteTranslation();
-  const [options] = useOptions()
+  const [siteSettings] = useSiteSettings()
   const [userSession, setUserSession] = useUserSession()
   const [updating, setUpdating] = useState(false)
-  const newProps = { ...props, userSession, options, setUserSession, updating, setUpdating }
+  const newProps = { ...props, userSession, siteSettings, setUserSession, updating, setUpdating }
 
   return (<>
     <Spin spinning={updating}>

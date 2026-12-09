@@ -15,7 +15,7 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.model;
+package cn.taketoday.blog.setting;
 
 import org.jspecify.annotations.Nullable;
 
@@ -34,8 +34,8 @@ import lombok.Setter;
  */
 @Setter
 @Getter
-@Table(name = "t_option")
-public class Option {
+@Table(name = "t_setting")
+public class Setting {
 
   @Id
   private String name;
@@ -49,27 +49,29 @@ public class Option {
 
   private Instant updateAt;
 
-  private OptionValueType valueType;
+  private SettingValueType valueType;
 
-  public Option() {
+  public Setting() {
   }
 
-  public Option(String name, @Nullable String value) {
+  public Setting(String name, @Nullable String value) {
     this.name = name;
     this.value = value;
   }
 
   @Override
   public boolean equals(Object o) {
-    if (this == o)
+    if (this == o) {
       return true;
-    if (!(o instanceof final Option option))
+    }
+    if (!(o instanceof Setting setting)) {
       return false;
-    return Objects.equals(name, option.name)
-            && Objects.equals(open, option.open)
-            && Objects.equals(value, option.value)
-            && Objects.equals(description, option.description)
-            && Objects.equals(updateAt, option.updateAt);
+    }
+    return Objects.equals(name, setting.name)
+            && Objects.equals(open, setting.open)
+            && Objects.equals(value, setting.value)
+            && Objects.equals(description, setting.description)
+            && Objects.equals(updateAt, setting.updateAt);
   }
 
   @Override

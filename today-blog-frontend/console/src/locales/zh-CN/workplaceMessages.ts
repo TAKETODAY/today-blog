@@ -30,7 +30,7 @@ export default {
   'workplace.quickLinks': '快速开始 / 便捷导航',
   'workplace.recentComments': '最近评论',
   'workplace.recentLogs': '最近日志',
-  'workplace.siteOptions': '变量管理',
+  'workplace.siteSettings': '站点设置',
   'workplace.startDate': '开始日期',
   'workplace.statisticsEmpty': '所选日期范围内暂无访问数据',
   'workplace.statisticsLoadError': '加载统计数据失败',

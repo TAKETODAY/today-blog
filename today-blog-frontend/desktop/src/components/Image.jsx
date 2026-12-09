@@ -28,12 +28,12 @@ import { connect } from "react-redux";
 
 // const imageServer = 'http://localhost:8080'
 
-function getSource(src, options) {
+function getSource(src, settings) {
   if (src) {
     if (src.startsWith('//') || src.startsWith('http://') || src.startsWith('https://')) {
       return src
     }
-    const imageServer = options['site.cdn']
+    const imageServer = settings['site.cdn']
     return `${imageServer}${src}`
   }
   return src
@@ -47,21 +47,21 @@ class ImageComponent extends React.Component {
       onCreate,
       alt = 'pic',
       original = true,
-      options,
+      settings,
       ...rest
     } = this.props
 
     if (isTrue(original)) {
       return <img {...rest}
                   alt={alt}
-                  src={getSource(src, options)}
+                  src={getSource(src, settings)}
                   ref={onCreate}
       />
     }
     return (<>
       <Image {...rest}
              alt={alt}
-             src={getSource(src, options)}
+             src={getSource(src, settings)}
              ref={onCreate}
              placeholder={<img src={loading} alt='加载中'/>}
              fallback={fallback}
@@ -74,7 +74,7 @@ class ImageComponent extends React.Component {
 export default connect(
   (state) => {
     return {
-      options: state.options,
+      settings: state.settings,
     }
   },
   {}

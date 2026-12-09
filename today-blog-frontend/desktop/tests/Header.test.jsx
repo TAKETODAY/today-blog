@@ -20,7 +20,7 @@ afterEach(() => {
 
 function renderHeader(session = null) {
   const store = createStore((state = {
-    user: { session }, options: {},
+     user: { session }, settings: {},
     article: { categories: [{ name: '后端', articleCount: 3 }], labels: [{ name: 'Java' }] },
   }) => state);
   return render(<Provider store={store}><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Header/></MemoryRouter></Provider>);

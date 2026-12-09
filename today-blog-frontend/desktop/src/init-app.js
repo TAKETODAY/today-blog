@@ -23,7 +23,7 @@ import {
   updateCategories,
   updateHttpErrorMessage,
   updateLabels,
-  updateOptions,
+  updateSettings,
   updatePopularArticles,
   updateUserSession
 } from "./redux/actions";
@@ -67,18 +67,18 @@ const initStore = (store) => {
     store.dispatch(updateUserSession(null))
   })
 
-  getCacheable("/api/options").then(res => {
-    const options = res.data
-    consoleLog(options)
+  getCacheable("/api/settings").then(res => {
+    const settings = res.data
+    consoleLog(settings)
 
-    setDefaultSiteSettings(options)
-    store.dispatch(updateOptions(options))
-    setDefaultSEOKeywords(options['site.keywords'])
-    setDefaultSEODescription(options['site.description'])
+    setDefaultSiteSettings(settings)
+    store.dispatch(updateSettings(settings))
+    setDefaultSEOKeywords(settings['site.keywords'])
+    setDefaultSEODescription(settings['site.description'])
 
     applySEO()
   }).catch(err => {
-    dispatchHttpError(store, 'options', err)
+    dispatchHttpError(store, 'settings', err)
   })
 
   getCacheable("/api/categories").then(res => {
@@ -101,8 +101,8 @@ const initStore = (store) => {
 
 }
 
-const consoleLog = (options) => {
-  globalThis.console.log(`%cTODAY BLOG%c\n代码是我心中的一首诗\n\n${options['site.copyright']}\n`,
+const consoleLog = (settings) => {
+  globalThis.console.log(`%cTODAY BLOG%c\n代码是我心中的一首诗\n\n${settings['site.copyright']}\n`,
       "font-size:96px;text-shadow: 1px 1px 1px rgba(0,0,0,.2);",
       "font-size:12px;color:rgba(0,0,0,.38);")
 }

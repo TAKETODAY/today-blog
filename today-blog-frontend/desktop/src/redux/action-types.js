@@ -1,5 +1,5 @@
 export const APP_INIT = '@@INIT'
-export const UPDATE_OPTIONS = 'update-options'
+export const UPDATE_SETTINGS = 'update-settings'
 export const UPDATE_NAVIGATION = 'update-navigation'
 export const UPDATE_USER_SESSION = 'update-user-session'
 export const UPDATE_CATEGORIES = 'update-categories'
@@ -22,16 +22,16 @@ export function navigationsUserSessionMapStateToProps(state) {
   return { navigations: state.navigation, userSession: state.user.session }
 }
 
-export function optionsMapStateToProps(state) {
-  return { options: state.options }
+export function settingsMapStateToProps(state) {
+  return { settings: state.settings }
 }
 
-export function userSessionOptionsMapStateToProps(state) {
-  return { userSession: state.user.session, options: state.options }
+export function userSessionSettingsMapStateToProps(state) {
+  return { userSession: state.user.session, settings: state.settings }
 }
 
-export function navigationsUserSessionOptionsMapStateToProps(state) {
-  return { navigations: state.navigation, userSession: state.user.session, options: state.options }
+export function navigationsUserSessionSettingsMapStateToProps(state) {
+  return { navigations: state.navigation, userSession: state.user.session, settings: state.settings }
 }
 
 

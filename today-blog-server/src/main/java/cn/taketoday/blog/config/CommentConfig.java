@@ -22,7 +22,7 @@ package cn.taketoday.blog.config;
 
 import java.io.Serializable;
 
-import cn.taketoday.blog.ConfigBinding;
+import cn.taketoday.blog.setting.SettingBinding;
 import infra.stereotype.Component;
 import lombok.Getter;
 import lombok.Setter;
@@ -34,16 +34,16 @@ import lombok.Setter;
 @Setter
 @Getter
 @Component
-@ConfigBinding("comment.")
+@SettingBinding("comment.")
 public class CommentConfig implements Serializable {
 
-  @ConfigBinding("send.mail")
+  @SettingBinding("send.mail")
   private boolean sendMail = true;
 
-  @ConfigBinding("list.size")
+  @SettingBinding("list.size")
   private int listSize = 10;
 
-  @ConfigBinding("content.length")
+  @SettingBinding("content.length")
   private int contentLength = 10240;
 
   /**

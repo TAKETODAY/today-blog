@@ -636,18 +636,18 @@ final class InstallWizard {
       user.notification = true;
       entities.persist(user);
 
-      option(entities, "site.name", request.siteName());
-      option(entities, "site.host", request.siteHost());
+      seedSetting(entities, "site.name", request.siteName());
+      seedSetting(entities, "site.host", request.siteHost());
     }
 
-    private void option(DefaultEntityManager entities, String name, String value) {
-      OptionRow current = entities.findById(OptionRow.class, name);
+    private void seedSetting(DefaultEntityManager entities, String name, String value) {
+      InitialSettingRow current = entities.findById(InitialSettingRow.class, name);
       if (current == null) {
-        OptionRow option = new OptionRow();
-        option.name = name;
-        option.value = value;
-        option.open = true;
-        entities.persist(option);
+        InitialSettingRow setting = new InitialSettingRow();
+        setting.name = name;
+        setting.value = value;
+        setting.open = true;
+        entities.persist(setting);
       }
       else {
         current.value = value;
@@ -722,8 +722,9 @@ final class InstallWizard {
     public Boolean notification;
   }
 
+  // 安装时只执行基线脚本，后续 Flyway 迁移再将此表重命名为 t_setting。
   @Table("t_option")
-  static class OptionRow {
+  static class InitialSettingRow {
     @Id
     public String name;
     public String value;

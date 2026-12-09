@@ -15,33 +15,20 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.maintenance.upgrade;
+package cn.taketoday.blog.setting;
 
-import infra.persistence.annotation.Id;
-import infra.persistence.annotation.Table;
-import lombok.Getter;
-import lombok.Setter;
+import infra.jdbc.type.EnumType;
+import infra.jdbc.type.Enumerated;
 
 /**
- * 升级默认参数，单行表。
- *
- * @author <a href="https://github.com/TAKETODAY">海子 Yang</a>
- * @since 4.0
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 3.3 2026/4/2 12:58
  */
-@Getter
-@Setter
-@Table("t_upgrade_setting")
-public class UpgradeSettingEntity {
+@Enumerated(EnumType.NAME)
+public enum SettingValueType {
+  bool,
 
-  @Id
-  private Integer id;
+  string,
 
-  private boolean backupEnabled;
-
-  private int backupTimeoutSeconds;
-
-  private int healthTimeoutSeconds;
-
-  private String note;
-
+  number,
 }

@@ -36,8 +36,8 @@ tags:
     description: 公开评论接口
   - name: 标签
     description: 公开标签查询接口
-  - name: 站点选项
-    description: 公开的站点配置选项
+  - name: 站点设置
+    description: 公开的站点设置
   - name: 页面访问
     description: 页面浏览量（PV）记录
   - name: 后台-文章
@@ -56,8 +56,8 @@ tags:
     description: 操作日志查询与删除接口（需博主权限）
   - name: 后台-邮件
     description: 邮件队列管理接口（需博主权限）
-  - name: 后台-选项
-    description: 管理后台选项（配置项）管理接口（需博主权限）
+  - name: 后台-设置
+    description: 管理后台设置接口（需博主权限）
   - name: 后台-页面访问
     description: 页面访问记录查询接口（需博主权限）
   - name: 统计
@@ -505,15 +505,15 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  # ----------------------------- 站点选项 ------------------------------
-  /api/options:
+  # ----------------------------- 站点设置 ------------------------------
+  /api/settings:
     get:
       tags:
-        - 站点选项
-      summary: 获取公开的站点选项
+        - 站点设置
+      summary: 获取公开的站点设置
       responses:
         '200':
-          description: 公开选项键值对（key=选项名，value=选项值）
+          description: 公开设置项的键值对
           content:
             application/json:
               schema:
@@ -1529,30 +1529,35 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  # ----------------------------- 后台-选项 ------------------------------
-  /api/console/options:
+  # ----------------------------- 后台-设置 ------------------------------
+  /api/console/settings:
     get:
       tags:
-        - 后台-选项
-      summary: 分页查询系统选项
+        - 后台-设置
+      summary: 分页查询系统设置
       security:
         - BloggerAuth: []
       parameters:
         - name: name
           in: query
           required: false
-          description: 按选项名过滤
+          description: 按设置项名称过滤
+          schema:
+            type: string
+        - name: group
+          in: query
+          description: 分组标识
           schema:
             type: string
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
         '200':
-          description: 选项分页列表
+          description: 设置项分页列表
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OptionPage'
+                $ref: '#/components/schemas/SettingPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1560,8 +1565,8 @@ paths:
 
     put:
       tags:
-        - 后台-选项
-      summary: 更新系统选项
+        - 后台-设置
+      summary: 更新系统设置
       security:
         - BloggerAuth: []
       requestBody:
@@ -1569,12 +1574,33 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Option'
+              $ref: '#/components/schemas/Setting'
       responses:
         '200':
           description: 更新成功
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/console/settings/groups:
+    get:
+      tags:
+        - 后台-设置
+      summary: 列出设置分组
+      security:
+        - BloggerAuth: []
+      responses:
+        '200':
+          description: 分组列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SettingGroup'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2281,7 +2307,7 @@ components:
           description: 附件 CDN 地址（可能为空）
 
     # ------------------------------------------------------------------
-    # 日志 / 邮件 / 选项 / 页面访问
+    # 日志 / 邮件 / 设置 / 页面访问
     # ------------------------------------------------------------------
     LoggingType:
       type: string
@@ -2377,21 +2403,21 @@ components:
           type: string
           nullable: true
 
-    OptionValueType:
+    SettingValueType:
       type: string
-      description: 选项值类型
+      description: 设置项值类型
       enum:
         - bool
         - string
         - number
 
-    Option:
+    Setting:
       type: object
-      description: 系统选项（配置项）
+      description: 系统设置项
       properties:
         name:
           type: string
-          description: 选项名（同时作为唯一的 ID）
+          description: 设置项名称（同时作为唯一标识）
         value:
           type: string
           nullable: true
@@ -2407,8 +2433,20 @@ components:
           format: date-time
           nullable: true
         valueType:
-          $ref: '#/components/schemas/OptionValueType'
+          $ref: '#/components/schemas/SettingValueType'
           nullable: true
+
+    SettingGroup:
+      type: object
+      properties:
+        group:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        count:
+          type: integer
 
     PageView:
       type: object
@@ -2622,7 +2660,7 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/Mail'
-    OptionPage:
+    SettingPage:
       allOf:
         - $ref: '#/components/schemas/Pagination'
         - type: object
@@ -2630,4 +2668,4 @@ components:
             data:
               type: array
               items:
-                $ref: '#/components/schemas/Option'
+                $ref: '#/components/schemas/Setting'

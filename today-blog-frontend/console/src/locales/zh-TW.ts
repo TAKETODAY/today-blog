@@ -15,7 +15,7 @@ import apiKeysMessages from './zh-CN/apiKeysMessages';
 import backupsMessages from './zh-CN/backupsMessages';
 import logsMessages from './zh-CN/logsMessages';
 import mailMessages from './zh-CN/mailMessages';
-import optionsMessages from './zh-CN/optionsMessages';
+import settingMessages from './zh-CN/settingMessages';
 import upgradeMessages from './zh-CN/upgradeMessages';
 import usersMessages from './zh-CN/usersMessages';
 import loginMessages from './zh-CN/loginMessages';
@@ -33,7 +33,7 @@ export default {
   ...backupsMessages,
   ...logsMessages,
   ...mailMessages,
-  ...optionsMessages,
+  ...settingMessages,
   ...upgradeMessages,
   ...usersMessages,
   ...loginMessages,

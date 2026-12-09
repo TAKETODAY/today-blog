@@ -5,7 +5,7 @@ import Footer from '@/components/Footer';
 jest.mock('@umijs/max', () => ({ useIntl: require('../../site-intl').getTestIntl }));
 
 jest.mock('@/components/hooks', () => ({
-  useOptions: () => [{ 'site.copyright': 'Copyright © TODAY & 2017 - 2026 All Rights Reserved.' }],
+  useSiteSettings: () => [{ 'site.copyright': 'Copyright © TODAY & 2017 - 2026 All Rights Reserved.' }],
 }));
 
 it('centers the footer without relying on asynchronously loaded ProLayout styles', () => {

@@ -1,0 +1,196 @@
+{
+  "article": {
+    "name": "文章设置",
+    "description": "文章配置：RSS、Atom 等文章订阅源的输出设置。",
+    "keys": [
+      {
+        "name": "feed.list.size",
+        "defaultValue": "10",
+        "public": true,
+        "description": "文章配置：RSS、Atom 等文章订阅源的输出设置。",
+        "valueType": "number"
+      }
+    ]
+  },
+  "comment": {
+    "name": "评论设置",
+    "description": "评论配置：评论审核、内容长度、分页、输入提示和邮件通知。",
+    "keys": [
+      {
+        "name": "check",
+        "defaultValue": "true",
+        "public": true,
+        "valueType": "bool"
+      },
+      {
+        "name": "content.length",
+        "defaultValue": "10240",
+        "public": true,
+        "valueType": "number"
+      },
+      {
+        "name": "list.size",
+        "defaultValue": "10",
+        "public": true,
+        "valueType": "number"
+      },
+      {
+        "name": "placeholder",
+        "defaultValue": "赶快评论一个吧！",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "send.mail",
+        "defaultValue": "false",
+        "public": true,
+        "valueType": "bool"
+      }
+    ]
+  },
+  "mail": {
+    "name": "邮件设置",
+    "description": "邮件配置：控制站点邮件发送功能。",
+    "keys": [
+      {
+        "name": "enable",
+        "defaultValue": "true",
+        "public": true,
+        "valueType": "bool"
+      }
+    ]
+  },
+  "site": {
+    "name": "网站设置",
+    "description": "站点配置：基本信息、SEO、访问地址、CDN、备案、语言、时区及分页设置。",
+    "keys": [
+      {
+        "name": "cdn",
+        "defaultValue": "https://cdn.taketoday.cn",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "copyright",
+        "defaultValue": "Copyright © TODAY & 2017 - 2026 All Rights Reserved.",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "description",
+        "defaultValue": "",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "host",
+        "defaultValue": "https://taketoday.cn",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "icp",
+        "defaultValue": "",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "keywords",
+        "defaultValue": "电子，编程，Java，分享，STM32，51单片机，ARM，海子杨，开源项目.",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "list.size",
+        "defaultValue": "8",
+        "public": true,
+        "valueType": "number"
+      },
+      {
+        "name": "max.list.size",
+        "defaultValue": "100",
+        "public": true,
+        "valueType": "number"
+      },
+      {
+        "name": "name",
+        "defaultValue": "TODAY BLOG",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "otherFooter",
+        "defaultValue": "",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "subTitle",
+        "defaultValue": "代码是我心中的一首诗",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "version",
+        "defaultValue": "v3.1",
+        "public": true,
+        "valueType": "string"
+      },
+      {
+        "name": "policeFiling",
+        "defaultValue": "",
+        "public": true,
+        "valueType": "string",
+        "description": "公安备案号（填写完整备案文案，留空则不显示）"
+      },
+      {
+        "name": "locale",
+        "defaultValue": "zh-CN",
+        "public": true,
+        "valueType": "string",
+        "description": "站点默认语言（zh-CN 或 en-US）"
+      },
+      {
+        "name": "timezone",
+        "defaultValue": "Asia/Shanghai",
+        "public": true,
+        "valueType": "string",
+        "description": "站点默认时区（IANA 标识）"
+      }
+    ]
+  },
+  "auth": {
+    "name": "认证与安全",
+    "description": "认证配置：Passkey 登录及其相关安全设置，由账号设置页面管理。",
+    "keys": [
+      {
+        "name": "passkey.enabled",
+        "defaultValue": "false",
+        "public": false,
+        "valueType": "bool",
+        "description": "启用 Passkey 登录（在账号设置中编辑）"
+      },
+      {
+        "name": "passkey.relyingPartyId",
+        "defaultValue": "",
+        "public": false,
+        "valueType": "string",
+        "description": "Passkey RP ID（在账号设置中编辑）"
+      },
+      {
+        "name": "passkey.origins",
+        "defaultValue": "",
+        "public": false,
+        "valueType": "string",
+        "description": "Passkey 允许的来源（在账号设置中编辑）"
+      },
+      {
+        "name": "passkey.revision",
+        "defaultValue": "",
+        "public": false,
+        "valueType": "string",
+        "description": "Passkey 配置修订号（系统维护）"
+      }
+    ]
+  }
+}

@@ -22,7 +22,7 @@ import cn.taketoday.blog.model.form.AttachmentForm;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.AttachmentService;
 import cn.taketoday.blog.service.ContentProblems;
-import cn.taketoday.blog.service.OptionService;
+import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
@@ -59,7 +59,7 @@ class AttachmentHttpHandler {
 
   private final AttachmentService attachmentService;
 
-  private final OptionService optionService;
+  private final SettingService settingService;
 
   /**
    * 分页查询附件列表
@@ -82,7 +82,7 @@ class AttachmentHttpHandler {
   public UploadReturnValue upload(Part file) {
     Attachment attachment = attachmentService.upload(file, null);
     String uri = attachment.getUri();
-    String cdnHostPrefix = optionService.getOptionValue("site.cdn");
+    String cdnHostPrefix = settingService.getSettingValue("site.cdn");
     return new UploadReturnValue(uri, cdnHostPrefix == null || cdnHostPrefix.isBlank() ? uri : cdnHostPrefix + uri);
   }
 

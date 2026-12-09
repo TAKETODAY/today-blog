@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import cn.taketoday.blog.model.Attachment;
 import cn.taketoday.blog.service.AttachmentService;
-import cn.taketoday.blog.service.OptionService;
+import cn.taketoday.blog.setting.SettingService;
 import infra.web.multipart.Part;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,15 +39,15 @@ class AttachmentHttpHandlerTests {
   @Test
   void usesCurrentSiteCdnForEveryUpload() {
     var service = mock(AttachmentService.class);
-    var options = mock(OptionService.class);
+    var settings = mock(SettingService.class);
     var part = mock(Part.class);
     var attachment = new Attachment();
     String uri = "/upload/photo.png";
     attachment.setUri(uri);
     when(service.upload(part, null)).thenReturn(attachment);
-    var handler = new AttachmentHttpHandler(service, options);
+    var handler = new AttachmentHttpHandler(service, settings);
 
-    when(options.getOptionValue("site.cdn")).thenReturn(null, "https://cdn.example.com", "https://next.example.com", " ");
+    when(settings.getSettingValue("site.cdn")).thenReturn(null, "https://cdn.example.com", "https://next.example.com", " ");
 
     assertThat(handler.upload(part)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, uri));
     assertThat(handler.upload(part)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, "https://cdn.example.com" + uri));

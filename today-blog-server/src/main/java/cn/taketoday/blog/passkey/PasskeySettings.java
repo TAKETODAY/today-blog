@@ -26,13 +26,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import cn.taketoday.blog.model.Option;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.service.OptionService;
+import cn.taketoday.blog.setting.Setting;
+import cn.taketoday.blog.setting.SettingService;
 import infra.stereotype.Component;
 
 /**
- * 保存在站点 Options 中的 WebAuthn 信任边界。
+ * 保存在站点设置中的 WebAuthn 信任边界。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/08
@@ -52,18 +52,18 @@ public class PasskeySettings {
 
   private static final Policy DISABLED = new Policy(false, "", Set.of(), "");
 
-  private final OptionService options;
+  private final SettingService settings;
 
-  public PasskeySettings(OptionService options) {
-    this.options = options;
+  public PasskeySettings(SettingService settings) {
+    this.settings = settings;
   }
 
-  public static boolean isManagedOption(@Nullable String name) {
+  public static boolean isManagedSetting(@Nullable String name) {
     return name != null && name.startsWith(PREFIX);
   }
 
   Policy current() {
-    var snapshot = options.getOptionsMap();
+    var snapshot = settings.getSettingsMap();
     String enabled = snapshot.get(ENABLED);
     String rpId = snapshot.get(RELYING_PARTY_ID);
     String origins = snapshot.get(ORIGINS);
@@ -80,18 +80,18 @@ public class PasskeySettings {
     if (policy == null) {
       throw new ProblemException(PasskeyProblems.INVALID_SETTINGS);
     }
-    options.update(List.of(
-            privateOption(ENABLED, Boolean.toString(policy.enabled())),
-            privateOption(RELYING_PARTY_ID, policy.rpId()),
-            privateOption(ORIGINS, policy.originList()),
-            privateOption(REVISION, policy.revision())));
+    settings.update(List.of(
+            privateSetting(ENABLED, Boolean.toString(policy.enabled())),
+            privateSetting(RELYING_PARTY_ID, policy.rpId()),
+            privateSetting(ORIGINS, policy.originList()),
+            privateSetting(REVISION, policy.revision())));
     return policy;
   }
 
-  private static Option privateOption(String name, String value) {
-    Option option = new Option(name, value);
-    option.setOpen(false);
-    return option;
+  private static Setting privateSetting(String name, String value) {
+    Setting setting = new Setting(name, value);
+    setting.setOpen(false);
+    return setting;
   }
 
   private static @Nullable Policy parse(boolean enabled, String rpId, String origins, String revision) {

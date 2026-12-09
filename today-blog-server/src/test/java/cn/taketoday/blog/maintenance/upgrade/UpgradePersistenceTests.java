@@ -28,6 +28,8 @@ import java.time.Instant;
 
 import javax.sql.DataSource;
 
+import cn.taketoday.blog.setting.Setting;
+import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
@@ -37,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
- * 升级包、升级记录和默认参数的数据库持久化。
+ * 升级包、升级记录和默认参数的持久化。
  *
  * @author <a href="https://github.com/TAKETODAY">海子 Yang</a>
  * @since 4.0
@@ -53,6 +55,9 @@ class UpgradePersistenceTests {
 
   @Autowired
   UpgradeSettingService settings;
+
+  @Autowired
+  SettingService settingService;
 
   @Autowired
   DataSource dataSource;
@@ -137,6 +142,31 @@ class UpgradePersistenceTests {
   }
 
   @Test
+  void migrationPreservesExistingUpgradeDefaults() throws Exception {
+    try (var connection = dataSource.getConnection();
+            var sql = connection.createStatement();
+            var migration = getClass().getResourceAsStream("/db/migration/v4.4__upgrade_options.sql")) {
+      connection.setAutoCommit(false);
+      try {
+        sql.executeUpdate("create temporary table t_option like t_setting");
+        sql.executeUpdate("""
+                update t_upgrade_setting set backup_enabled = false, backup_timeout_seconds = 120,
+                    health_timeout_seconds = 30, note = '旧版设置' where id = 1
+                """);
+        sql.executeUpdate(new String(migration.readAllBytes(), StandardCharsets.UTF_8));
+        assertThat(value(sql, """
+                select group_concat(value order by name separator '|') from t_option
+                where name like 'maintenance.upgrade.%' and `public` = false
+                """)).isEqualTo("false|120|30|旧版设置");
+      }
+      finally {
+        connection.rollback();
+        sql.executeUpdate("drop temporary table if exists t_option");
+      }
+    }
+  }
+
+  @Test
   void recordsPackageSnapshotAndTaskStatus() {
     UpgradeRecordEntity record = recordEntity();
     records.create(record);
@@ -154,12 +184,20 @@ class UpgradePersistenceTests {
   }
 
   @Test
-  void settingsAreStoredInDatabase() {
-    settings.save(new UpgradeOptions(false, 120, 30, "数据库设置"));
-    assertThat(settings.get().backupEnabled()).isFalse();
-    assertThat(settings.get().backupTimeoutSeconds()).isEqualTo(120);
-    assertThat(settings.get().healthTimeoutSeconds()).isEqualTo(30);
-    assertThat(settings.get().note()).isEqualTo("数据库设置");
+  void upgradeDefaultsAreStoredAsPrivateSettings() {
+    UpgradeOptions original = settings.get();
+    var updated = new UpgradeOptions(false, 120, 30, "数据库设置");
+    try {
+      settings.save(updated);
+      assertThat(settings.get()).isEqualTo(updated);
+      var note = entityManager.findById(Setting.class, "maintenance.upgrade.note");
+      assertThat(note.getValue()).isEqualTo(updated.note());
+      assertThat(note.getOpen()).isFalse();
+      assertThat(settingService.publicSettings().keySet()).noneMatch(UpgradeSettingService::isManagedSetting);
+    }
+    finally {
+      settings.save(original);
+    }
   }
 
   private UpgradePackageEntity packageEntity(String location) {

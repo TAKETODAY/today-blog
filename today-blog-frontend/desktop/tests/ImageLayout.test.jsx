@@ -5,7 +5,7 @@ import { createStore } from 'redux';
 import Image from '../src/components/Image';
 import Footer from '../src/components/Footer';
 
-const store = createStore((state = { options: { 'site.cdn': '' } }) => state);
+const store = createStore((state = { settings: { 'site.cdn': '' } }) => state);
 
 test('does not impose fixed dimensions on covers with unknown sizes', () => {
   render(<Provider store={store}>

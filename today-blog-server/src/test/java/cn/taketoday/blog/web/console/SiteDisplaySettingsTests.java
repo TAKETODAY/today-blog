@@ -20,17 +20,16 @@ package cn.taketoday.blog.web.console;
 import java.util.List;
 
 import cn.taketoday.blog.config.BlogLocaleResolver;
-import cn.taketoday.blog.model.Option;
+import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
 import infra.http.HttpHeaders;
 import infra.http.MediaType;
-import infra.persistence.EntityManager;
 import infra.test.web.mock.assertj.MockMvcTester;
 import org.junit.jupiter.api.Test;
 
-import static cn.taketoday.blog.service.OptionService.SITE_LOCALE;
-import static cn.taketoday.blog.service.OptionService.SITE_TIME_ZONE;
+import static cn.taketoday.blog.setting.SettingService.SITE_LOCALE;
+import static cn.taketoday.blog.setting.SettingService.SITE_TIME_ZONE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -38,36 +37,43 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 4.0 2026/11/19
  */
 @WebAPITest
-class SiteDisplayOptionsTests {
+class SiteDisplaySettingsTests {
 
   @Autowired
   MockMvcTester mvc;
 
   @Autowired
-  EntityManager entityManager;
+  SettingService settings;
 
   @Test
-  void groupsOptionsBeforePaginationAndCombinesNameSearch() {
-    int siteCount = (int) entityManager.find(Option.class).stream()
-            .filter(option -> option.getName().startsWith("site.")).count();
+  void groupsSettingsBeforePaginationAndCombinesNameSearch() {
+    int siteCount = (int) settings.settings().stream()
+            .filter(setting -> setting.getName().startsWith("site.")).count();
     assertThat(siteCount).isGreaterThan(1);
-    mvc.get().uri("/api/console/options/groups").assertThat().hasStatusOk()
+    mvc.get().uri("/api/console/settings/groups").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[?(@.group == 'site')].count").isEqualTo(List.of(siteCount));
 
-    mvc.get().uri("/api/console/options?group=site&size=1&page=1").assertThat().hasStatusOk()
+    mvc.get().uri("/api/console/settings?group=site&size=1&page=1").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$.total").isEqualTo(siteCount);
-    mvc.get().uri("/api/console/options?group=site&name=timezone").assertThat().hasStatusOk()
+    mvc.get().uri("/api/console/settings?group=site&name=timezone").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$.data[0].name").isEqualTo(SITE_TIME_ZONE);
-    mvc.get().uri("/api/console/options?group=comment&name=timezone").assertThat().hasStatusOk()
+    mvc.get().uri("/api/console/settings?group=comment&name=timezone").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$.total").isEqualTo(0);
-    mvc.get().uri("/api/console/options?group=missing").assertThat().hasStatusOk()
+    mvc.get().uri("/api/console/settings?group=missing").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$.total").isEqualTo(0);
   }
 
   @Test
+  void upgradeDefaultsAreManagedByTheUpgradeSettingsPage() {
+    mvc.get().uri("/api/console/settings?group=maintenance").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$.total").isEqualTo(4);
+    update("maintenance.upgrade.healthTimeoutSeconds", "1", true).assertThat().hasStatus(400);
+  }
+
+  @Test
   void savesAndPublishesSiteDefaultsWithoutOverwritingThemOnInvalidInput() {
-    Option locale = entityManager.findById(Option.class, SITE_LOCALE);
-    Option zone = entityManager.findById(Option.class, SITE_TIME_ZONE);
+    String locale = settings.getSettingValue(SITE_LOCALE);
+    String zone = settings.getSettingValue(SITE_TIME_ZONE);
     try {
       update(SITE_LOCALE, "en-US", true).assertThat().hasStatusOk();
       update(SITE_TIME_ZONE, "America/New_York", true).assertThat().hasStatusOk();
@@ -76,9 +82,9 @@ class SiteDisplayOptionsTests {
       update(SITE_LOCALE, "fr-FR", true).assertThat().hasStatus(400);
       update(SITE_LOCALE, "zh-CN", false).assertThat().hasStatus(400);
 
-      assertThat(entityManager.findById(Option.class, SITE_LOCALE).getValue()).isEqualTo("en-US");
-      assertThat(entityManager.findById(Option.class, SITE_TIME_ZONE).getValue()).isEqualTo("America/New_York");
-      mvc.get().uri("/api/options").assertThat().hasStatusOk().bodyJson()
+      assertThat(settings.getSettingValue(SITE_LOCALE)).isEqualTo("en-US");
+      assertThat(settings.getSettingValue(SITE_TIME_ZONE)).isEqualTo("America/New_York");
+      mvc.get().uri("/api/settings").assertThat().hasStatusOk().bodyJson()
               .extractingPath("$['site.timezone']").isEqualTo("America/New_York");
 
       assertLanguage("en", "site", "zh-CN");
@@ -87,13 +93,13 @@ class SiteDisplayOptionsTests {
       assertLanguage("en", "invalid", "fr,zh;q=0");
     }
     finally {
-      update(SITE_LOCALE, locale.getValue(), true).assertThat().hasStatusOk();
-      update(SITE_TIME_ZONE, zone.getValue(), true).assertThat().hasStatusOk();
+      update(SITE_LOCALE, locale, true).assertThat().hasStatusOk();
+      update(SITE_TIME_ZONE, zone, true).assertThat().hasStatusOk();
     }
   }
 
   private MockMvcTester.MockMvcRequestBuilder update(String name, String value, boolean open) {
-    return mvc.put().uri("/api/console/options").contentType(MediaType.APPLICATION_JSON)
+    return mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
             .header(BlogLocaleResolver.LOCALE_HEADER, "site")
             .content("""
                     {"name":"%s", "value":"%s", "open":%s, "valueType":"string"}

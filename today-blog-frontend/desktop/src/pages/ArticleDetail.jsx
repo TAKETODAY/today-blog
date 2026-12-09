@@ -42,7 +42,7 @@ import { formatDate } from 'core';
 import { translate } from '../locales';
 
 function buildOptions(article) {
-  const host = store.getState().options["site.host"];
+  const host = store.getState().settings["site.host"];
   return {
     url: `${host}/articles/${article.uri}`,
     desc: article.title,
@@ -126,7 +126,7 @@ export default () => {
     shareQQZone(buildOptions(article))
   }, [article])
 
-  const siteHost = store.getState().options['site.host'];
+  const siteHost = store.getState().settings['site.host'];
   const articleBody = useMemo(() => {
     if (!article) {
       return '';

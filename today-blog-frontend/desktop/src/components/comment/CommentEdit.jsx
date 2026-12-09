@@ -27,7 +27,7 @@ import { EditOutlined, GlobalOutlined, MailOutlined, RollbackOutlined, UserOutli
 import { commentService } from 'src/services';
 import Image from '../Image';
 import { updateUserSession } from "src/redux/actions";
-import { userSessionOptionsMapStateToProps } from "src/redux/action-types";
+import { userSessionSettingsMapStateToProps } from "src/redux/action-types";
 import { getGravatarURL, getStorage, isEmpty, saveStorage } from 'core';
 import { translate } from '../../locales';
 import './CommentEdit.css';
@@ -41,7 +41,7 @@ const CommentEdit = props => {
   const [editor, setEditor] = useState(null)
   const [form] = Form.useForm();
 
-  const { userSession, replying, options } = props
+  const { userSession, replying, settings } = props
 
   const cancelReply = () => {
     props.cancelReply && props.cancelReply()
@@ -110,7 +110,7 @@ const CommentEdit = props => {
     </div>
 
     <Suspense fallback={<div>{translate('comments.loadingEditor')}</div>}>
-      <Editor placeholder={options['comment.placeholder']}
+      <Editor placeholder={settings['comment.placeholder']}
               setEditor={setEditor} options={{ autofocus: false }}/>
     </Suspense>
 
@@ -139,5 +139,5 @@ const CommentEdit = props => {
 
 
 export default connect(
-    userSessionOptionsMapStateToProps, { updateUserSession }
+    userSessionSettingsMapStateToProps, { updateUserSession }
 )(CommentEdit)

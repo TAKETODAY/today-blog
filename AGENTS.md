@@ -100,7 +100,7 @@
 - 入口类: `today-blog-server/src/main/java/cn/taketoday/blog/BlogApplication.java`
 - 自动配置声明: `META-INF/config/infra.context.annotation.config.AutoConfiguration.imports`（指向 `AppConfig`）
 - 主配置: `cn.taketoday.blog.config.AppConfig`（缓存、会话、FreeMarker 视图、Flyway 策略）
-- 自定义注解: `@ConfigBinding`（配置前缀绑定，如 `prefix "site."`）
+- 自定义注解: `@SettingBinding`（绑定设置项，如 `@SettingBinding("site.")`）
 
 ## 后端常用命令
 
@@ -190,7 +190,7 @@ pnpm build        # 生产构建
 - 后端有两条 API 层：公开 API（`web/http/`）和管理后台 API（`web/console/`）。管理 API 路径为 `/console/*`。
 - 拦截器处理登录校验和频率限制（`web/interceptor/`）。
 - 项目使用 `EntityManager`（自定义 JDBC-based ORM）而非 JPA/Hibernate。`JdbcTemplate` 也可直接使用。
-- `@ConfigBinding` 是项目自定义注解，用于绑定配置前缀（如 `prefix "site."` 绑定站点配置）。
+- `@SettingBinding` 将设置项绑定到 Bean，类上的值可作为设置键前缀。
 - GraalVM Native Image 运行时提示：`AppConfig.CaffeineCacheHints` 实现 `RuntimeHintsRegistrar` 注册 Caffeine 内部类型。
 
 ## 语言规则

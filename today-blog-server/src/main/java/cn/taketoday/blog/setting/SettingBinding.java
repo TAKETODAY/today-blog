@@ -14,21 +14,33 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
+package cn.taketoday.blog.setting;
 
-package cn.taketoday.blog.model;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
-import infra.jdbc.type.EnumType;
-import infra.jdbc.type.Enumerated;
+import infra.beans.aot.RegisterBeanMetadata;
+import infra.lang.Constant;
 
 /**
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
- * @since 3.3 2026/4/2 12:58
+ * @since 2019-04-10 16:59
  */
-@Enumerated(EnumType.NAME)
-public enum OptionValueType {
-  bool,
+@RegisterBeanMetadata
+@Retention(RetentionPolicy.RUNTIME)
+@Target({ ElementType.FIELD, ElementType.METHOD, ElementType.TYPE })
+public @interface SettingBinding {
 
-  string,
+  /**
+   * binding key
+   */
+  String value() default Constant.BLANK;
 
-  number,
+  /**
+   * combine key on class
+   */
+  boolean combine() default true;
+
 }
