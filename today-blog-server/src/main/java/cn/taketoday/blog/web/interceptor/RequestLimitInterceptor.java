@@ -130,7 +130,7 @@ final class RequestLimitInterceptor implements HandlerInterceptor {
     expiredChecker.checkIfNecessary(now);
 
     Method method = handler.getMethod();
-    String ip = requestLimit.authentication() ? request.getRemoteAddress() : BlogUtils.remoteAddress(request);
+    String ip = requestLimit.authentication() ? request.getRemoteIp() : BlogUtils.remoteAddress(request);
     RequestKey key = new RequestKey(ip, method);
 
     return requestLimitCache.computeIfAbsent(key, requestKey -> new RequestLimitEntry(requestLimit))

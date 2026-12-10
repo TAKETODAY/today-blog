@@ -68,7 +68,7 @@ public abstract class BlogUtils {
     }
 
     //还是不能获取到，最后再通过 request.getRemoteAddress();获取
-    return request.getRemoteAddress();
+    return request.getRemoteIp();
   }
 
   private static @Nullable String getIpAddresses(ServerHttpExchange request) {
