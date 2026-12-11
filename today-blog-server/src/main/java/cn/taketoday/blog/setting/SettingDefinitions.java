@@ -74,6 +74,9 @@ final class SettingDefinitions {
 
   private void readDefinitions(Map<?, ?> groups, URL resource) {
     for (var groupEntry : groups.entrySet()) {
+      if ("$schema".equals(groupEntry.getKey())) {
+        continue;
+      }
       if (!(groupEntry.getKey() instanceof String group) || !(groupEntry.getValue() instanceof Map<?, ?> fields)
               || !(fields.get("keys") instanceof List<?> entries)) {
         throw new IllegalArgumentException("Invalid setting group: " + groupEntry.getKey() + " in " + resource);
