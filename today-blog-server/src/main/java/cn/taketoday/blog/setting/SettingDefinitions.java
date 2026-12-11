@@ -1,0 +1,148 @@
+/*
+ * Copyright 2017 - 2026 the original author or authors.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
+ */
+
+package cn.taketoday.blog.setting;
+
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.net.URL;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import infra.aot.hint.RuntimeHints;
+import infra.aot.hint.RuntimeHintsRegistrar;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * 从各模块的类路径收集配置定义。
+ *
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 4.0 2026/12/09
+ */
+final class SettingDefinitions {
+
+  private static final String DEFINITIONS = "META-INF/today-blog/settings.json";
+
+  private final Map<String, String> groupNames = new TreeMap<>();
+
+  private final Map<String, String> groupDescriptions = new TreeMap<>();
+
+  private final Map<String, SettingDefinition> definitions = new TreeMap<>();
+
+  SettingDefinitions() {
+    try {
+      var resources = SettingDefinitions.class.getClassLoader().getResources(DEFINITIONS);
+      var mapper = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
+      while (resources.hasMoreElements()) {
+        URL resource = resources.nextElement();
+        try (InputStream input = resource.openStream()) {
+          readDefinitions(mapper.readValue(input, Map.class), resource);
+        }
+      }
+      if (definitions.isEmpty()) {
+        throw new IllegalStateException("No setting definitions found: " + DEFINITIONS);
+      }
+    }
+    catch (IOException ex) {
+      throw new UncheckedIOException("Cannot load " + DEFINITIONS, ex);
+    }
+  }
+
+  Collection<SettingDefinition> entries() {
+    return List.copyOf(definitions.values());
+  }
+
+  private void readDefinitions(Map<?, ?> groups, URL resource) {
+    for (var groupEntry : groups.entrySet()) {
+      if ("$schema".equals(groupEntry.getKey())) {
+        continue;
+      }
+      if (!(groupEntry.getKey() instanceof String group) || !(groupEntry.getValue() instanceof Map<?, ?> fields)
+              || !(fields.get("keys") instanceof List<?> entries)) {
+        throw new IllegalArgumentException("Invalid setting group: " + groupEntry.getKey() + " in " + resource);
+      }
+      mergeGroupField(groupNames, group, "name", fields.get("name"), resource);
+      mergeGroupField(groupDescriptions, group, "description", fields.get("description"), resource);
+      for (Object entry : entries) {
+        if (!(entry instanceof Map<?, ?> settingFields) || !(settingFields.get("name") instanceof String key)) {
+          throw new IllegalArgumentException("Invalid setting in group " + group + " in " + resource);
+        }
+        String name = ".".equals(group) ? key : group + "." + key;
+        if (key.isBlank() || !group.equals(SettingService.settingGroup(name))) {
+          throw new IllegalArgumentException("Invalid setting name: " + name + " in " + resource);
+        }
+        if (definitions.containsKey(name)) {
+          throw new IllegalArgumentException("Duplicate setting definition: " + name + " in " + resource);
+        }
+        if (!settingFields.containsKey("defaultValue")) {
+          throw new IllegalArgumentException("Missing defaultValue: " + name + " in " + resource);
+        }
+        if (!(settingFields.get("public") instanceof Boolean open)) {
+          throw new IllegalArgumentException("Invalid public flag: " + name + " in " + resource);
+        }
+        if (!(settingFields.get("valueType") instanceof String valueType)) {
+          throw new IllegalArgumentException("Invalid valueType: " + name + " in " + resource);
+        }
+        definitions.put(name, new SettingDefinition(name, scalar(settingFields.get("defaultValue")), open,
+                scalar(settingFields.get("description")), SettingValueType.valueOf(valueType)));
+      }
+    }
+  }
+
+  private static void mergeGroupField(Map<String, String> metadata, String group, String field,
+          @Nullable Object value, URL resource) {
+    if (value == null) {
+      return;
+    }
+    if (!(value instanceof String text)) {
+      throw new IllegalArgumentException("Invalid group " + field + ": " + group + " in " + resource);
+    }
+    String previous = metadata.putIfAbsent(group, text);
+    if (previous != null && !previous.equals(text)) {
+      throw new IllegalArgumentException("Conflicting group " + field + ": " + group + " in " + resource);
+    }
+  }
+
+  String groupName(String group) {
+    return groupNames.getOrDefault(group, group);
+  }
+
+  String groupDescription(String group) {
+    return groupDescriptions.getOrDefault(group, "");
+  }
+
+  private static @Nullable String scalar(@Nullable Object value) {
+    if (value == null || value instanceof String || value instanceof Number || value instanceof Boolean) {
+      return value == null ? null : value.toString();
+    }
+    throw new IllegalArgumentException("Option values must be scalars");
+  }
+
+  static class Hints implements RuntimeHintsRegistrar {
+
+    @Override
+    public void registerHints(RuntimeHints hints, @Nullable ClassLoader classLoader) {
+      hints.resources().registerPattern(DEFINITIONS);
+    }
+  }
+}

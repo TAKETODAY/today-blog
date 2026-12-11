@@ -1,0 +1,36 @@
+{
+  "maintenance": {
+    "name": "系统维护",
+    "description": "运维配置：系统升级、升级前数据库备份及健康检查的默认参数。",
+    "keys": [
+      {
+        "name": "upgrade.backupEnabled",
+        "defaultValue": "true",
+        "public": false,
+        "valueType": "bool",
+        "description": "升级前默认执行数据库备份"
+      },
+      {
+        "name": "upgrade.backupTimeoutSeconds",
+        "defaultValue": "600",
+        "public": false,
+        "valueType": "number",
+        "description": "升级备份超时（秒）"
+      },
+      {
+        "name": "upgrade.healthTimeoutSeconds",
+        "defaultValue": "90",
+        "public": false,
+        "valueType": "number",
+        "description": "升级后健康检查超时（秒）"
+      },
+      {
+        "name": "upgrade.note",
+        "defaultValue": "",
+        "public": false,
+        "valueType": "string",
+        "description": "默认升级备注"
+      }
+    ]
+  }
+}

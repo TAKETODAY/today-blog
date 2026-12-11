@@ -1,0 +1,95 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TODAY BLOG 设置项定义",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "编辑器使用的 JSON Schema 路径。"
+    }
+  },
+  "additionalProperties": {
+    "$ref": "#/definitions/group"
+  },
+  "definitions": {
+    "group": {
+      "type": "object",
+      "required": [
+        "keys",
+        "name",
+        "description"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "分组的显示名称。"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "分组的用途说明。"
+        },
+        "keys": {
+          "type": "array",
+          "description": "分组下面的具体 Key",
+          "items": {
+            "$ref": "#/definitions/setting"
+          }
+        }
+      }
+    },
+    "setting": {
+      "type": "object",
+      "required": [
+        "name",
+        "defaultValue",
+        "public",
+        "valueType"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "分组内的设置键名，无需重复添加分组前缀。"
+        },
+        "defaultValue": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ],
+          "description": "设置项的初始值；数字和布尔值也可以用字符串表示。"
+        },
+        "public": {
+          "type": "boolean",
+          "description": "是否默认向公开接口暴露此设置项。"
+        },
+        "valueType": {
+          "enum": [
+            "bool",
+            "string",
+            "number"
+          ],
+          "description": "设置值的类型。"
+        },
+        "description": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ],
+          "description": "设置项的用途说明。"
+        }
+      }
+    }
+  }
+}
