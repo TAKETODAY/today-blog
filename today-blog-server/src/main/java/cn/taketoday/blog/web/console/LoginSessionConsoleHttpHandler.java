@@ -19,10 +19,10 @@ package cn.taketoday.blog.web.console;
 
 import java.util.List;
 
-import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.http.HttpHeaders;
 import infra.http.HttpStatus;
@@ -75,7 +75,7 @@ class LoginSessionConsoleHttpHandler {
       throw new ProblemException(CommonProblems.NOT_FOUND);
     }
     Session session = exchange.getSession(false);
-    if (session == null || !LoginSessions.isBloggerAuthenticated(session)) {
+    if (!LoginSessions.isBloggerAuthenticated(session)) {
       throw new ProblemException(CommonProblems.AUTH_REQUIRED);
     }
     return session;
