@@ -54,22 +54,22 @@ class LoginSessionConsoleHttpHandler {
 
   @GET
   public List<LoginSessions.SessionView> list(ServerHttpExchange exchange) {
-    return loginSessions.list(current(exchange));
+    return loginSessions.list(getCurrentSession(exchange));
   }
 
   @DELETE("/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void revoke(@PathVariable String id, ServerHttpExchange exchange) {
-    loginSessions.revoke(current(exchange), id);
+    loginSessions.revoke(getCurrentSession(exchange), id);
   }
 
   @DELETE
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void revokeOthers(ServerHttpExchange exchange) {
-    loginSessions.revokeOthers(current(exchange));
+    loginSessions.revokeOthers(getCurrentSession(exchange));
   }
 
-  private Session current(ServerHttpExchange exchange) {
+  private Session getCurrentSession(ServerHttpExchange exchange) {
     exchange.setHeader(HttpHeaders.CACHE_CONTROL, HttpHeaders.NO_STORE);
     if (identities.usesApiKey(exchange)) {
       throw new ProblemException(CommonProblems.NOT_FOUND);

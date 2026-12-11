@@ -57,6 +57,8 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * 博主的密码登录和账号设置。
+ * <p>登录成功后建立浏览器会话，账号资料、密码、邮箱和头像只能通过浏览器会话修改，
+ * API Key 不具备这些管理权限。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 2018-09-15 20:27
@@ -76,6 +78,12 @@ class AuthHttpHandler {
 
   private final AttachmentService attachments;
 
+  /**
+   * 查询当前请求认证身份对应的博主账号，支持浏览器会话及 API Key。
+   *
+   * @param exchange 当前 HTTP 请求上下文
+   * @return 当前博主资料；未登录时返回 204
+   */
   @GET
   public ResponseEntity<?> currentAccount(ServerHttpExchange exchange) {
     exchange.setHeader(HttpHeaders.CACHE_CONTROL, HttpHeaders.NO_STORE);
@@ -86,12 +94,25 @@ class AuthHttpHandler {
     return ResponseEntity.noContent().build();
   }
 
+  /**
+   * 注销当前浏览器会话。
+   *
+   * @param session 当前浏览器会话
+   * @param exchange 当前 HTTP 请求上下文
+   */
   @DELETE
   public void logout(Session session, ServerHttpExchange exchange) {
     exchange.setHeader(HttpHeaders.CACHE_CONTROL, HttpHeaders.NO_STORE);
     session.invalidate();
   }
 
+  /**
+   * 使用博主邮箱和密码登录，建立新的浏览器认证会话并发布登录成功事件。
+   *
+   * @param form 登录邮箱和密码
+   * @param exchange 当前 HTTP 请求上下文
+   * @return 登录成功后的博主会话视图
+   */
   @POST(params = "v2", consumes = MediaType.APPLICATION_JSON_VALUE)
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
   public BloggerSessionView login(@Valid @RequestBody Credentials form, ServerHttpExchange exchange) {
@@ -104,6 +125,13 @@ class AuthHttpHandler {
     return BloggerSessionView.from(account);
   }
 
+  /**
+   * 更新当前博主的名称和个人介绍。
+   *
+   * @param form 待保存的个人资料
+   * @param exchange 已登录博主的浏览器请求上下文
+   * @return 更新后的博主会话视图
+   */
   @PUT(consumes = MediaType.APPLICATION_JSON_VALUE)
   public BloggerSessionView profile(@Valid @RequestBody Profile form, ServerHttpExchange exchange) {
     Blogger account = account(exchange);
@@ -116,6 +144,12 @@ class AuthHttpHandler {
     return BloggerSessionView.from(account);
   }
 
+  /**
+   * 确认新密码与确认密码一致，校验旧密码后保存新密码的编码值。
+   *
+   * @param form 旧密码、新密码和确认密码
+   * @param exchange 已登录博主的浏览器请求上下文
+   */
   @PUT(params = "password", consumes = MediaType.APPLICATION_JSON_VALUE)
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
   @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -130,6 +164,13 @@ class AuthHttpHandler {
     bloggers.updateAccount(update);
   }
 
+  /**
+   * 校验当前密码后修改博主邮箱。
+   *
+   * @param form 新邮箱和当前密码
+   * @param exchange 已登录博主的浏览器请求上下文
+   * @return 更新后的博主会话视图
+   */
   @PUT(params = "email-mobile-phone", consumes = MediaType.APPLICATION_JSON_VALUE)
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
   public BloggerSessionView changeEmail(@Valid @RequestBody EmailChange form, ServerHttpExchange exchange) {
@@ -142,6 +183,13 @@ class AuthHttpHandler {
     return BloggerSessionView.from(account);
   }
 
+  /**
+   * 上传并更新博主头像。
+   *
+   * @param avatar 待上传的头像文件
+   * @param exchange 已登录博主的浏览器请求上下文
+   * @return 更新后的博主会话视图
+   */
   @PUT(params = "avatar")
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
   public BloggerSessionView changeAvatar(Part avatar, ServerHttpExchange exchange) {
@@ -171,19 +219,44 @@ class AuthHttpHandler {
     }
   }
 
+  /**
+   * 密码登录请求。
+   *
+   * @param email 博主邮箱
+   * @param password 博主密码
+   */
   @NullUnmarked
   record Credentials(@NotBlank @Size(max = 255) String email, @NotBlank @Size(max = 256) String password) {
   }
 
+  /**
+   * 博主个人资料更新请求。
+   *
+   * @param name 博主名称
+   * @param introduce 博主个人介绍
+   */
   @NullUnmarked
   record Profile(@NotBlank @Size(max = 255) String name, @Nullable @Size(max = 255) String introduce) {
   }
 
+  /**
+   * 修改密码请求。
+   *
+   * @param oldPassword 当前密码
+   * @param newPassword 新密码
+   * @param confirmNewPassword 新密码确认值
+   */
   @NullUnmarked
   record PasswordChange(@NotBlank @Size(max = 256) String oldPassword,
           @NotBlank @Size(min = 8, max = 48) String newPassword, @NotBlank String confirmNewPassword) {
   }
 
+  /**
+   * 修改邮箱请求。
+   *
+   * @param email 新邮箱
+   * @param password 当前密码
+   */
   @NullUnmarked
   record EmailChange(@NotBlank @Email @Size(max = 255) String email, @NotBlank @Size(max = 256) String password) {
   }
