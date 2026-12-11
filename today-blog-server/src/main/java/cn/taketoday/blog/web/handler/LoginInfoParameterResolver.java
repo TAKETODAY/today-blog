@@ -20,7 +20,7 @@ package cn.taketoday.blog.web.handler;
 import org.jspecify.annotations.Nullable;
 
 import cn.taketoday.blog.UnauthorizedException;
-import cn.taketoday.blog.config.UserSessionResolver;
+import cn.taketoday.blog.config.BloggerIdentityResolver;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.web.LoginInfo;
 import infra.stereotype.Component;
@@ -42,9 +42,9 @@ import infra.web.handler.method.ParameterResolvingStrategy;
 @Component
 class LoginInfoParameterResolver implements ParameterResolvingStrategy {
 
-  private final UserSessionResolver identities;
+  private final BloggerIdentityResolver identities;
 
-  LoginInfoParameterResolver(UserSessionResolver identities) {
+  LoginInfoParameterResolver(BloggerIdentityResolver identities) {
     this.identities = identities;
   }
 

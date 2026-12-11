@@ -19,7 +19,7 @@ package cn.taketoday.blog.web.interceptor;
 
 import org.jspecify.annotations.Nullable;
 
-import cn.taketoday.blog.config.UserSessionResolver;
+import cn.taketoday.blog.config.BloggerIdentityResolver;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import infra.aot.hint.MemberCategory;
@@ -47,10 +47,10 @@ final class BloggerInterceptor implements HandlerInterceptor {
 
   private final SessionManagerOperations sessionManagerOperations;
 
-  private final UserSessionResolver identities;
+  private final BloggerIdentityResolver identities;
 
   BloggerInterceptor(SessionManagerOperations sessionManagerOperations,
-          UserSessionResolver identities) {
+          BloggerIdentityResolver identities) {
     this.sessionManagerOperations = sessionManagerOperations;
     this.identities = identities;
   }

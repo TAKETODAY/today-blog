@@ -40,7 +40,7 @@ import infra.web.ServerHttpExchange;
  * @since 4.0 2022/8/12 21:47
  */
 @Component
-public class UserSessionResolver {
+public class BloggerIdentityResolver {
 
   private final SessionManagerOperations sessionManagerOperations;
 
@@ -48,7 +48,7 @@ public class UserSessionResolver {
 
   private final BloggerService bloggers;
 
-  public UserSessionResolver(SessionManagerOperations sessionManagerOperations,
+  public BloggerIdentityResolver(SessionManagerOperations sessionManagerOperations,
           ApiKeyService apiKeyService, BloggerService bloggers) {
     this.sessionManagerOperations = sessionManagerOperations;
     this.apiKeyService = apiKeyService;

@@ -23,8 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
+import cn.taketoday.blog.config.BloggerIdentityResolver;
 import cn.taketoday.blog.config.LoginSessions;
-import cn.taketoday.blog.config.UserSessionResolver;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
@@ -72,7 +72,7 @@ class PasskeyHttpHandler {
 
   private final LoginSessions loginSessions;
 
-  private final UserSessionResolver identities;
+  private final BloggerIdentityResolver identities;
 
   /**
    * 查询 Passkey 功能是否启用，以及当前是否有可用于登录的凭据。

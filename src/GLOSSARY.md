@@ -29,3 +29,9 @@ _避免_：Option、Variable。
 
 **设置项定义（SettingDefinition）**：
 对设置项默认值、说明、值类型和默认公开状态的声明。
+
+## 账号与认证
+
+**博主身份（BloggerIdentity）**：
+当前请求代表博主账号的认证身份，可来自浏览器登录会话或有效的 API Key。
+_避免_：用户会话（UserSession）。

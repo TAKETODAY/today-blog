@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-import cn.taketoday.blog.config.UserSessionResolver;
+import cn.taketoday.blog.config.BloggerIdentityResolver;
 import cn.taketoday.blog.event.ArticleUpdateEvent;
 import cn.taketoday.blog.model.Article;
 import cn.taketoday.blog.model.ArticleItem;
@@ -43,7 +43,7 @@ public class ArticleFilterInterceptor implements HandlerInterceptor, Application
 
   private final ArticleService articleService;
 
-  private final UserSessionResolver identities;
+  private final BloggerIdentityResolver identities;
 
   private final MapCache<Long, Boolean, ArticleItem> passwordCache = new MapCache<>() {
 
@@ -54,7 +54,7 @@ public class ArticleFilterInterceptor implements HandlerInterceptor, Application
     }
   };
 
-  public ArticleFilterInterceptor(ArticleService articleService, UserSessionResolver identities) {
+  public ArticleFilterInterceptor(ArticleService articleService, BloggerIdentityResolver identities) {
     this.articleService = articleService;
     this.identities = identities;
   }

@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
-import cn.taketoday.blog.config.UserSessionResolver;
+import cn.taketoday.blog.config.BloggerIdentityResolver;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.util.BlogUtils;
@@ -62,9 +62,9 @@ final class RequestLimitInterceptor implements HandlerInterceptor {
 
   private final ConcurrentHashMap<RequestKey, RequestLimitEntry> requestLimitCache = new ConcurrentHashMap<>();
 
-  private final UserSessionResolver identities;
+  private final BloggerIdentityResolver identities;
 
-  RequestLimitInterceptor(UserSessionResolver identities) {
+  RequestLimitInterceptor(BloggerIdentityResolver identities) {
     this.identities = identities;
   }
 

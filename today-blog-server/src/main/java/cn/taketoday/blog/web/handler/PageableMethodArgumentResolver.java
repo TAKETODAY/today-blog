@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.config.BlogConfig;
-import cn.taketoday.blog.config.UserSessionResolver;
+import cn.taketoday.blog.config.BloggerIdentityResolver;
 import cn.taketoday.blog.web.Pageable;
 import infra.stereotype.Component;
 import infra.util.Assert;
@@ -38,17 +38,17 @@ public class PageableMethodArgumentResolver implements ParameterResolvingStrateg
 
   private final BlogConfig blogConfig;
 
-  private final UserSessionResolver sessionResolver;
+  private final BloggerIdentityResolver identityResolver;
 
   private String pageRequestParameterName = BlogConstant.PARAMETER_CURRENT;
 
   private String pageSizeRequestParameterName = BlogConstant.PARAMETER_SIZE;
 
-  public PageableMethodArgumentResolver(BlogConfig blogConfig, UserSessionResolver sessionResolver) {
+  public PageableMethodArgumentResolver(BlogConfig blogConfig, BloggerIdentityResolver identityResolver) {
     Assert.notNull(blogConfig, "BlogConfig is required");
-    Assert.notNull(sessionResolver, "UserSessionResolver is required");
+    Assert.notNull(identityResolver, "BloggerIdentityResolver is required");
     this.blogConfig = blogConfig;
-    this.sessionResolver = sessionResolver;
+    this.identityResolver = identityResolver;
   }
 
   public void setPageRequestParameterName(@Nullable String pageRequestParameterName) {
@@ -66,7 +66,7 @@ public class PageableMethodArgumentResolver implements ParameterResolvingStrateg
 
   @Override
   public Object resolveArgument(ServerHttpExchange context, HandlerParameter parameter) {
-    return new LazyPageable(blogConfig, sessionResolver, context, pageRequestParameterName, pageSizeRequestParameterName);
+    return new LazyPageable(blogConfig, identityResolver, context, pageRequestParameterName, pageSizeRequestParameterName);
   }
 
 }

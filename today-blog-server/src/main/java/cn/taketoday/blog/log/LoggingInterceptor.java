@@ -21,7 +21,7 @@ import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.jspecify.annotations.Nullable;
 
-import cn.taketoday.blog.config.UserSessionResolver;
+import cn.taketoday.blog.config.BloggerIdentityResolver;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.model.IpLocation;
 import cn.taketoday.blog.model.OperationLogging;
@@ -60,7 +60,7 @@ final class LoggingInterceptor implements MethodInterceptor {
 
   private final ObjectProvider<LoggingPersister> loggingPersister;
 
-  private final SingletonSupplier<UserSessionResolver> sessionResolver;
+  private final SingletonSupplier<BloggerIdentityResolver> identityResolver;
 
   private final LoggingExpressionEvaluator expressionEvaluator;
 
@@ -70,12 +70,12 @@ final class LoggingInterceptor implements MethodInterceptor {
           ObjectProvider<IpLocationService> ipLocationService,
           @Qualifier("applicationTaskExecutor") ObjectProvider<TaskExecutor> executor,
           ObjectProvider<LoggingPersister> loggingPersister,
-          ObjectProvider<UserSessionResolver> sessionResolver) {
+          ObjectProvider<BloggerIdentityResolver> identityResolver) {
 
     this.loggingPersister = loggingPersister;
     this.ipLocationService = ipLocationService;
     this.executor = SingletonSupplier.of(executor);
-    this.sessionResolver = SingletonSupplier.of(sessionResolver);
+    this.identityResolver = SingletonSupplier.of(identityResolver);
     this.expressionEvaluator = new LoggingExpressionEvaluator(beanFactory);
   }
 
@@ -93,7 +93,7 @@ final class LoggingInterceptor implements MethodInterceptor {
     finally {
       ServerHttpExchange request = HttpExchangeHolder.required();
       MethodOperation operation = new MethodOperation(remoteAddress(request), invocation,
-              sessionResolver.obtain().getLoggedInBlogger(request));
+              identityResolver.obtain().getLoggedInBlogger(request));
       afterInvocation(operation, throwable, result);
     }
   }
