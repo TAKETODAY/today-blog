@@ -114,7 +114,7 @@ class PasskeyHttpHandlerTests {
   void configureSiteBlogger() {
     originalSettings = settingService.settings().stream().filter(setting -> SETTING_NAMES.contains(setting.getName())).toList();
     settings.save(true, "localhost", ORIGIN);
-    Blogger blogger = bloggers.activeAccount();
+    Blogger blogger = bloggers.getBlogger();
     blogger.setName("Passkey owner");
     blogger.setEmail("passkey@example.test");
     blogger.setPasswd(encoder.encode("backup password"));
@@ -330,7 +330,7 @@ class PasskeyHttpHandlerTests {
     assertThat(options).bodyJson().extractingPath("$.publicKey.user.id")
             .isEqualTo(Base64.getUrlEncoder().withoutPadding().encodeToString(handle));
     assertThat(handle).hasSize(32);
-    assertThat(bloggers.activeAccount().getPasskeyAccountId()).isEqualTo(handle);
+    assertThat(bloggers.getBlogger().getPasskeyAccountId()).isEqualTo(handle);
   }
 
   @Test
@@ -440,7 +440,7 @@ class PasskeyHttpHandlerTests {
     var bloggers = mock(BloggerService.class);
     Blogger account = new Blogger(bloggerId);
     account.setPasskeyAccountId(new byte[32]);
-    when(bloggers.activeAccount()).thenReturn(account);
+    when(bloggers.getBlogger()).thenReturn(account);
     when(repository.activeCredentialIds()).thenReturn(List.of(new byte[] { 1 }));
     var settings = mock(PasskeySettings.class);
     var policy = new PasskeySettings.Policy(true, "localhost", Set.of(ORIGIN), "test");

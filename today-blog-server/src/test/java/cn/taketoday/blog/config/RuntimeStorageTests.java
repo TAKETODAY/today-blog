@@ -19,19 +19,13 @@ package cn.taketoday.blog.config;
 
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
-
-import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.util.FileUtils;
-import infra.beans.factory.InitializationBeanPostProcessor;
-import infra.context.annotation.AnnotationConfigApplicationContext;
-import infra.web.multipart.parsing.DefaultMultipartParser;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
- * 验证附件相对路径和 multipart 临时目录。
+ * 验证附件相对路径。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/11/23
@@ -48,28 +42,6 @@ class RuntimeStorageTests {
   void rejectsLocationsOutsideTheUploadDirectory() {
     assertThatIllegalArgumentException().isThrownBy(() -> FileUtils.relativeUploadPath("/var/data/photo.png"));
     assertThatIllegalArgumentException().isThrownBy(() -> FileUtils.relativeUploadPath("upload/../photo.png"));
-  }
-
-  @Test
-  void usesTheSameDataRootForAttachmentsAndMultipartFiles() {
-    try (var context = new AnnotationConfigApplicationContext()) {
-      context.registerBean(InitializationBeanPostProcessor.class, AppConfig::multipartStorage);
-      context.registerBean(DefaultMultipartParser.class, () -> {
-        var parser = new DefaultMultipartParser();
-        parser.setThreshold(32 * 1024);
-        return parser;
-      });
-      context.refresh();
-
-      var parser = context.getBean(DefaultMultipartParser.class);
-      Path root = Path.of(System.getenv("TODAY_BLOG_RUNTIME_DIR"));
-      assertThat(RuntimeDirectory.attachments.getPath()).isEqualTo(root.resolve("data/upload")).isDirectory();
-      assertThat(RuntimeDirectory.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files")).isDirectory();
-      assertThat(RuntimeDirectory.backups.getPath()).isEqualTo(root.resolve("backups"));
-      assertThat(RuntimeDirectory.upgrade.getPath()).isEqualTo(root.resolve("upgrade"));
-      assertThat(parser.getTempRepository()).isEqualTo(root.resolve("tmp/multipart")).isDirectory();
-      assertThat(parser.getThreshold()).isEqualTo(32 * 1024);
-    }
   }
 
 }

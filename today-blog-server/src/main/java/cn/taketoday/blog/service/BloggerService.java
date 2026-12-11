@@ -22,11 +22,10 @@ import org.jspecify.annotations.Nullable;
 import java.security.SecureRandom;
 
 import cn.taketoday.blog.model.Blogger;
-import infra.jdbc.Query;
-import infra.jdbc.RepositoryManager;
 import infra.persistence.EntityManager;
 import infra.stereotype.Service;
 import infra.transaction.annotation.Transactional;
+import infra.util.Assert;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -39,44 +38,31 @@ public class BloggerService {
 
   private static final SecureRandom random = new SecureRandom();
 
-  private static final String ACCOUNT_QUERY = "SELECT * FROM blogger ORDER BY id LIMIT 1";
+  private final EntityManager entityManager;
 
   private volatile @Nullable Blogger blogger;
 
-  private final EntityManager entityManager;
-
-  private final RepositoryManager repository;
-
-  public @Nullable Blogger fetchBlogger() {
-    try (Query query = repository.createQuery(ACCOUNT_QUERY)) {
-      Blogger blogger = query.iterate(Blogger.class).unique();
+  public Blogger fetchBlogger() {
+    try (var iterator = entityManager.iterate(Blogger.class)) {
+      Blogger blogger = iterator.unique();
       setBlogger(blogger);
+      Assert.state(blogger != null, "Blogger not set");
       return blogger;
     }
-  }
-
-  /** Read the current single blogger account without relying on cached profile or account state. */
-  public @Nullable Blogger activeAccount() {
-    return fetchBlogger();
   }
 
   @Transactional
   public byte[] getOrCreatePasskeyAccountId() {
     // 首次注册时锁住博主行，避免并发生成不同的 Passkey 账号标识。
-    try (Query query = repository.createQuery(ACCOUNT_QUERY + " FOR UPDATE")) {
-      Blogger account = query.iterate(Blogger.class).unique();
-      if (account == null) {
-        throw new IllegalStateException("Cannot create a Passkey account ID without a blogger account");
-      }
-      byte[] accountId = account.getPasskeyAccountId();
-      if (accountId == null) {
-        accountId = new byte[32];
-        random.nextBytes(accountId);
-        account.setPasskeyAccountId(accountId);
-        entityManager.updateById(account, (entity, property) -> property.getName().equals("passkeyAccountId"));
-      }
-      return accountId;
+    Blogger blogger = getBlogger();
+    byte[] accountId = blogger.getPasskeyAccountId();
+    if (accountId == null) {
+      accountId = new byte[32];
+      random.nextBytes(accountId);
+      blogger.setPasskeyAccountId(accountId);
+      entityManager.updateById(blogger, (entity, property) -> property.getName().equals("passkeyAccountId"));
     }
+    return accountId;
   }
 
   public void updateAccount(Blogger account) {
@@ -88,7 +74,7 @@ public class BloggerService {
     this.blogger = blogger;
   }
 
-  public @Nullable Blogger getBlogger() {
+  public Blogger getBlogger() {
     Blogger blogger = this.blogger;
     if (blogger == null) {
       synchronized(this) {

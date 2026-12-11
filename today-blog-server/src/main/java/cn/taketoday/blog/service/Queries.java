@@ -31,7 +31,7 @@ import infra.persistence.sql.SimpleSelect;
  */
 public class Queries {
 
-  public static QueryStatement forSelect(Consumer<SimpleSelect> consumer) {
+  public static QueryStatement create(Consumer<SimpleSelect> consumer) {
     return new SimpleSelectQueryStatement() {
 
       @Override

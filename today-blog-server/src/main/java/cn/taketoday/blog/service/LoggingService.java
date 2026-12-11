@@ -53,7 +53,7 @@ public class LoggingService implements LoggingPersister {
    * @return List
    */
   public List<OperationLogging> getLatest() {
-    return entityManager.find(OperationLogging.class, Queries.forSelect(select -> select.limit(5)
+    return entityManager.find(OperationLogging.class, Queries.create(select -> select.limit(5)
             .orderBy()
             .desc("id")));
   }

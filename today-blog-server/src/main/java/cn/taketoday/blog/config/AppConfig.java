@@ -26,7 +26,6 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import cn.taketoday.blog.backup.BackupOperations;
-import cn.taketoday.blog.file.RuntimeDirectory;
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.BloggerService;
@@ -42,7 +41,6 @@ import infra.aop.support.annotation.AnnotationMatchingPointcut;
 import infra.aot.hint.MemberCategory;
 import infra.aot.hint.RuntimeHints;
 import infra.aot.hint.RuntimeHintsRegistrar;
-import infra.beans.factory.InitializationBeanPostProcessor;
 import infra.beans.factory.annotation.Qualifier;
 import infra.beans.factory.config.BeanDefinition;
 import infra.cache.annotation.EnableCaching;
@@ -56,7 +54,6 @@ import infra.stereotype.Component;
 import infra.web.config.annotation.ViewControllerRegistry;
 import infra.web.config.annotation.ViewResolverRegistry;
 import infra.web.config.annotation.WebMvcConfigurer;
-import infra.web.multipart.parsing.DefaultMultipartParser;
 import infra.web.view.InternalResourceViewResolver;
 import infra.web.view.ModelAndView;
 import lombok.RequiredArgsConstructor;
@@ -95,22 +92,6 @@ class AppConfig implements WebMvcConfigurer {
   @Component
   static UpgradePackage upgradePackage() {
     return new UpgradePackage();
-  }
-
-  @Component
-  @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-  static InitializationBeanPostProcessor multipartStorage() {
-    RuntimeDirectory.initializeApplicationDirectories();
-    return new InitializationBeanPostProcessor() {
-      @Override
-      public Object postProcessAfterInitialization(Object bean, String beanName) {
-        if (bean instanceof DefaultMultipartParser parser) {
-          // 保留框架配置的上传阈值和限制，只替换落盘目录。
-          parser.setTempRepository(RuntimeDirectory.multipart.getPath());
-        }
-        return bean;
-      }
-    };
   }
 
   @Component

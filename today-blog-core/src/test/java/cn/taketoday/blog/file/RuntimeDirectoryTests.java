@@ -51,13 +51,10 @@ class RuntimeDirectoryTests {
   }
 
   @Test
-  void preparesApplicationDirectoriesTogether() {
-    RuntimeDirectory.initializeApplicationDirectories();
-
+  void resolvesApplicationDirectoriesUnderTheConfiguredDataPath() {
     Path root = Path.of(System.getenv("TODAY_BLOG_RUNTIME_DIR"));
-    assertThat(RuntimeDirectory.attachments.getPath()).isEqualTo(root.resolve("data/upload")).isDirectory();
-    assertThat(RuntimeDirectory.multipart.getPath()).isEqualTo(root.resolve("tmp/multipart")).isDirectory();
-    assertThat(RuntimeDirectory.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files")).isDirectory();
+    assertThat(RuntimeDirectory.attachments.getPath()).isEqualTo(root.resolve("data/upload"));
+    assertThat(RuntimeDirectory.tempFiles.getPath()).isEqualTo(root.resolve("tmp/files"));
   }
 
   @Test

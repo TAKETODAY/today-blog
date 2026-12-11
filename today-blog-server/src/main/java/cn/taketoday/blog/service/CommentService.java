@@ -125,7 +125,7 @@ public class CommentService {
   }
 
   public List<Comment> getLatest() {
-    return entityManager.find(Comment.class, Queries.forSelect(select -> select.limit(5)
+    return entityManager.find(Comment.class, Queries.create(select -> select.limit(5)
             .orderBy()
             .desc("id")));
   }

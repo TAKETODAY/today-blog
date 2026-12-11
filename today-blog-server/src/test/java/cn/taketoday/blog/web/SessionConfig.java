@@ -67,7 +67,7 @@ public class SessionConfig implements MockMvcBuilderCustomizer {
   @DependsOnDatabaseInitialization
   public SessionRepository sessionRepository(SessionEventDispatcher eventDispatcher, SessionIdGenerator idGenerator,
           BloggerService bloggers, EntityManager entities) {
-    if (bloggers.activeAccount() == null) {
+    if (bloggers.getBlogger() == null) {
       Blogger blogger = new Blogger();
       blogger.setName("Test blogger");
       blogger.setEmail("blogger@example.test");

@@ -64,7 +64,7 @@ install -d -m 755 "$DATA_ROOT" "$DATA_ROOT/backups" "$DATA_ROOT/backups/db" \
   "$DATA_ROOT/upgrade" "$DATA_ROOT/logs"
 install -d -m 755 -o root -g root "$DATA_ROOT/tmp" "$DATA_ROOT/backups/jobs"
 install -d -m 700 -o root -g root "$DATA_ROOT/backups/site"
-install -d -m 700 -o today -g today "$STATE/packages" "$DATA_ROOT/tmp/multipart" "$DATA_ROOT/tmp/files"
+install -d -m 700 -o today -g today "$STATE/packages" "$DATA_ROOT/tmp/files"
 install -d -m 755 -o today -g today "$DATA_ROOT/data" "$DATA_ROOT/data/upload"
 touch "$DATA_ROOT/data/.keep"
 chown today:today "$DATA_ROOT/data/.keep"

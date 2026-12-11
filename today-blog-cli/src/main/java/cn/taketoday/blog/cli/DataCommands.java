@@ -111,7 +111,6 @@ final class DataCommands {
     directories.put(packageDirectory, "升级包");
     directories.put(logDirectory, "API 日志");
     directories.put(tempDirectory, "临时文件");
-    directories.put(RuntimeDirectory.multipart.getPath(), "上传临时文件");
     directories.put(RuntimeDirectory.tempFiles.getPath(), "应用临时文件");
     this.files = files;
     this.backups = backups;

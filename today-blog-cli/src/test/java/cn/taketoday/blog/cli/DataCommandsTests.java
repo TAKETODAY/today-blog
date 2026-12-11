@@ -46,7 +46,7 @@ class DataCommandsTests {
     writeFixture(RuntimeDirectory.attachments, "photo.png", "photo");
     writeFixture(RuntimeDirectory.backups, "db/1/database.sql.gz", "backup");
     writeFixture(RuntimeDirectory.upgrade, "packages/1/package.zip", "package");
-    writeFixture(RuntimeDirectory.multipart, "request.tmp", "temporary");
+    writeFixture(RuntimeDirectory.tempFiles, "request.tmp", "temporary");
     Files.writeString(Files.createDirectories(temp.resolve("external")).resolve("legacy.png"), "external");
     writeFixture(RuntimeDirectory.logs, "export-test.log", "log");
 

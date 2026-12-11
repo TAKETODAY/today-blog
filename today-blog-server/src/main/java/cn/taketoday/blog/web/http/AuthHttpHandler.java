@@ -117,7 +117,7 @@ class AuthHttpHandler {
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
   public BloggerSessionView login(@Valid @RequestBody Credentials form, ServerHttpExchange exchange) {
     exchange.setHeader(HttpHeaders.CACHE_CONTROL, HttpHeaders.NO_STORE);
-    Blogger account = bloggers.activeAccount();
+    Blogger account = bloggers.getBlogger();
     if (account == null || !passwords.matches(form.password, account.getPasswd()) || !form.email.equalsIgnoreCase(account.getEmail())) {
       throw new ProblemException(CommonProblems.INVALID_CREDENTIALS);
     }

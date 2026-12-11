@@ -345,7 +345,7 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
   upgrade/packages/                      today 写，升级包文件
   upgrade/updater.log                    升级进程日志，root 写
   logs/blog-api.log                      直接进程模式下的 API 日志
-  tmp/                                   上传、备份解压和恢复等临时文件
+  tmp/                                   备份解压和恢复等临时文件
 ```
 
 维护状态保存在 API 进程内存中，不写入磁盘。API 重启后维护状态自动清除，因此升级器切换
@@ -357,7 +357,7 @@ GET    /api/console/maintenance/upgrade/records/{id}       任务详情
 
 博客管理的本地数据集中在 `TODAY_BLOG_RUNTIME_DIR` 指定的目录下（默认 `/var/lib/today-blog`）。
 直接进程模式的 API 控制台日志由 CLI 写入该根目录的 `logs/blog-api.log`，systemd 模式由 journal 收集。
-上传请求超出内存阈值时，临时文件写入根目录下的 `tmp/multipart`，不会纳入数据导出。
+临时文件不会纳入数据导出。
 配置、发行版本和受信任的运维入口仍保留在 `/etc/today-blog`、
 `/opt/today-blog` 和 `/usr/local`。
 

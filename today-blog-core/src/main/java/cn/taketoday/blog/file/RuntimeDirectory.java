@@ -64,8 +64,6 @@ public class RuntimeDirectory {
 
   public static final RuntimeDirectory temp = forDirectory("tmp", DirectoryAction.BIND);
 
-  public static final RuntimeDirectory multipart = forDirectory("tmp/multipart", DirectoryAction.BIND);
-
   public static final RuntimeDirectory tempFiles = forDirectory("tmp/files", DirectoryAction.BIND);
 
   private final File directory;
@@ -232,15 +230,6 @@ public class RuntimeDirectory {
       Assert.state(FileSystemUtils.deleteRecursively(directory), () -> "Directory: '" + directory + "' delete failed");
     }
     return createDirectory(operations);
-  }
-
-  /**
-   * 服务启动时准备应用可写的附件与临时目录，支持未经过安装脚本的启动方式。
-   */
-  public static void initializeApplicationDirectories() {
-    createDirectory(attachments);
-    createDirectory(multipart);
-    createDirectory(tempFiles);
   }
 
   private static RuntimeDirectory createDirectory(RuntimeDirectory operations) {

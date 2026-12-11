@@ -65,7 +65,7 @@ public class BloggerIdentityResolver {
       if (key == null) {
         throw new UnauthorizedException("auth.invalid_api_key");
       }
-      Blogger blogger = bloggers.activeAccount();
+      Blogger blogger = bloggers.getBlogger();
       if (blogger == null) {
         throw new UnauthorizedException("auth.invalid_api_key");
       }
@@ -76,7 +76,7 @@ public class BloggerIdentityResolver {
       Session session = exchange.getSession(false);
       if (session != null) {
         if (LoginSessions.isBloggerAuthenticated(session)) {
-          Blogger blogger = bloggers.activeAccount();
+          Blogger blogger = bloggers.getBlogger();
           if (blogger == null) {
             session.invalidate();
           }

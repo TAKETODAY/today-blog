@@ -121,7 +121,7 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
 
   @BeforeEach
   void readSiteBlogger() {
-    owner = bloggers.activeAccount();
+    owner = bloggers.getBlogger();
   }
 
   @AfterEach

@@ -141,12 +141,12 @@ public class PasskeyService {
   }
 
   boolean hasActivePasskeys() {
-    Blogger blogger = bloggers.activeAccount();
+    Blogger blogger = bloggers.getBlogger();
     return blogger != null && blogger.getPasskeyAccountId() != null && credentials.hasActiveCredentials();
   }
 
   @Nullable String startLogin(Session session, String origin, PasskeySettings.Policy policy) {
-    Blogger blogger = bloggers.activeAccount();
+    Blogger blogger = bloggers.getBlogger();
     byte[] handle = blogger == null ? null : blogger.getPasskeyAccountId();
     List<byte[]> allowed = handle == null ? List.of() : credentials.activeCredentialIds();
     if (handle == null || allowed.isEmpty()) {
@@ -195,7 +195,7 @@ public class PasskeyService {
       throw failure;
     }
     var authenticator = Objects.requireNonNull(response.getAuthenticatorData());
-    Blogger current = bloggers.activeAccount();
+    Blogger current = bloggers.getBlogger();
     if (current == null || !Arrays.equals(pending.userHandle, current.getPasskeyAccountId())
             || !pending.policy.equals(settings.current())
             || !credentials.recordUse(credentialId, authenticator.getSignCount(), authenticator.isFlagBS())) {
@@ -294,7 +294,7 @@ public class PasskeyService {
     if (!LoginSessions.isBloggerAuthenticated(session)) {
       throw new ProblemException(CommonProblems.AUTH_REQUIRED);
     }
-    Blogger blogger = bloggers.activeAccount();
+    Blogger blogger = bloggers.getBlogger();
     if (blogger == null) {
       throw new ProblemException(CommonProblems.NOT_FOUND);
     }
