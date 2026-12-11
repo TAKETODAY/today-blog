@@ -23,11 +23,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-import cn.taketoday.blog.config.BloggerIdentityResolver;
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.web.http.BloggerSessionView;
 import cn.taketoday.blog.web.interceptor.RequestLimit;
 import infra.http.HttpHeaders;
@@ -35,7 +35,6 @@ import infra.http.HttpStatus;
 import infra.http.MediaType;
 import infra.http.ResponseEntity;
 import infra.session.Session;
-import infra.session.SessionManagerOperations;
 import infra.web.ServerHttpExchange;
 import infra.web.annotation.GET;
 import infra.web.annotation.POST;
@@ -67,8 +66,6 @@ class PasskeyHttpHandler {
   private final PasskeySettings settings;
 
   private final PasskeyService passkeys;
-
-  private final SessionManagerOperations sessions;
 
   private final LoginSessions loginSessions;
 
@@ -124,7 +121,7 @@ class PasskeyHttpHandler {
   public ResponseEntity<String> loginOptions(ServerHttpExchange exchange) {
     var policy = settings.current();
     String origin = trustedOrigin(exchange, policy);
-    String options = passkeys.startLogin(sessions.getSession(exchange), origin, policy);
+    String options = passkeys.startLogin(exchange.getSession(), origin, policy);
     return options == null ? ResponseEntity.noContent().build() : json(options);
   }
 
@@ -139,7 +136,7 @@ class PasskeyHttpHandler {
   @RequestLimit(count = 15, unit = TimeUnit.MINUTES, authentication = true)
   public BloggerSessionView login(ServerHttpExchange exchange, @RequestBody String response) {
     String origin = trustedOrigin(exchange, settings.current());
-    Session session = sessions.getSession(exchange, false);
+    Session session = exchange.getSession(false);
     if (session == null) {
       throw new ProblemException(CommonProblems.INVALID_CREDENTIALS);
     }
@@ -222,7 +219,7 @@ class PasskeyHttpHandler {
 
   private Session managementSession(ServerHttpExchange exchange) {
     browserOnly(exchange);
-    Session session = sessions.getSession(exchange, false);
+    Session session = exchange.getSession(false);
     if (session == null || identities.getLoggedInBlogger(exchange) == null) {
       throw new ProblemException(CommonProblems.AUTH_REQUIRED);
     }

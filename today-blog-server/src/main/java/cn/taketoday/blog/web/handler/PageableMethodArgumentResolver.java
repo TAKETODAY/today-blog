@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.config.BlogConfig;
-import cn.taketoday.blog.config.BloggerIdentityResolver;
+import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.web.Pageable;
 import infra.stereotype.Component;
 import infra.util.Assert;

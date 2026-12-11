@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-import cn.taketoday.blog.config.BloggerIdentityResolver;
+import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.event.ArticleUpdateEvent;
 import cn.taketoday.blog.model.Article;
 import cn.taketoday.blog.model.ArticleItem;

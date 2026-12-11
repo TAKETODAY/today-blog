@@ -19,7 +19,7 @@ package cn.taketoday.blog.web.console;
 
 import java.util.List;
 
-import cn.taketoday.blog.config.BloggerIdentityResolver;
+import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;

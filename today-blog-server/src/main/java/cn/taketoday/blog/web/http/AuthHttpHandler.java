@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
-import cn.taketoday.blog.config.BloggerIdentityResolver;
+import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;

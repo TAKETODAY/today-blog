@@ -24,7 +24,7 @@ import java.io.Serializable;
 import java.util.Objects;
 
 import cn.taketoday.blog.config.BlogConfig;
-import cn.taketoday.blog.config.BloggerIdentityResolver;
+import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;

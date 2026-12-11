@@ -19,13 +19,12 @@ package cn.taketoday.blog.web.interceptor;
 
 import org.jspecify.annotations.Nullable;
 
-import cn.taketoday.blog.config.BloggerIdentityResolver;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.web.BloggerIdentityResolver;
 import infra.aot.hint.MemberCategory;
 import infra.aot.hint.annotation.RegisterReflection;
 import infra.session.Session;
-import infra.session.SessionManagerOperations;
 import infra.web.HandlerInterceptor;
 import infra.web.InterceptorChain;
 import infra.web.ServerHttpExchange;
@@ -45,26 +44,22 @@ import infra.web.resource.ResourceHttpRequestHandler;
 @RegisterReflection(memberCategories = MemberCategory.INVOKE_DECLARED_CONSTRUCTORS)
 final class BloggerInterceptor implements HandlerInterceptor {
 
-  private final SessionManagerOperations sessionManagerOperations;
-
   private final BloggerIdentityResolver identities;
 
-  BloggerInterceptor(SessionManagerOperations sessionManagerOperations,
-          BloggerIdentityResolver identities) {
-    this.sessionManagerOperations = sessionManagerOperations;
+  BloggerInterceptor(BloggerIdentityResolver identities) {
     this.identities = identities;
   }
 
   @Override
-  public @Nullable Object intercept(ServerHttpExchange request, InterceptorChain chain) throws Exception {
-    if (identities.getLoggedInBlogger(request) != null) {
-      if (!identities.usesApiKey(request)) {
-        Session session = sessionManagerOperations.getSession(request, false);
+  public @Nullable Object intercept(ServerHttpExchange exchange, InterceptorChain chain) throws Exception {
+    if (identities.getLoggedInBlogger(exchange) != null) {
+      if (!identities.usesApiKey(exchange)) {
+        Session session = exchange.getSession(false);
         if (session != null) {
           session.updateLastAccessTime();
         }
       }
-      return chain.proceed(request);
+      return chain.proceed(exchange);
     }
     if (chain.unwrapHandler() instanceof ResourceHttpRequestHandler) {
       throw new ProblemException(CommonProblems.NOT_FOUND);

@@ -15,20 +15,19 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.config;
+package cn.taketoday.blog.web;
 
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
 
 import cn.taketoday.blog.UnauthorizedException;
+import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.ApiKey;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.service.ApiKeyService;
 import cn.taketoday.blog.service.BloggerService;
-import cn.taketoday.blog.web.LoginInfo;
 import infra.session.Session;
-import infra.session.SessionManagerOperations;
 import infra.stereotype.Component;
 import infra.web.HttpExchangeHolder;
 import infra.web.ServerHttpExchange;
@@ -42,15 +41,11 @@ import infra.web.ServerHttpExchange;
 @Component
 public class BloggerIdentityResolver {
 
-  private final SessionManagerOperations sessionManagerOperations;
-
   private final ApiKeyService apiKeyService;
 
   private final BloggerService bloggers;
 
-  public BloggerIdentityResolver(SessionManagerOperations sessionManagerOperations,
-          ApiKeyService apiKeyService, BloggerService bloggers) {
-    this.sessionManagerOperations = sessionManagerOperations;
+  public BloggerIdentityResolver(ApiKeyService apiKeyService, BloggerService bloggers) {
     this.apiKeyService = apiKeyService;
     this.bloggers = bloggers;
   }
@@ -78,7 +73,7 @@ public class BloggerIdentityResolver {
       info.setBlogger(blogger);
     }
     else {
-      Session session = sessionManagerOperations.getSession(exchange, false);
+      Session session = exchange.getSession(false);
       if (session != null) {
         if (LoginSessions.isBloggerAuthenticated(session)) {
           Blogger blogger = bloggers.activeAccount();

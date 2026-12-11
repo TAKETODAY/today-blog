@@ -48,12 +48,9 @@ import infra.beans.factory.config.BeanDefinition;
 import infra.cache.annotation.EnableCaching;
 import infra.cache.support.CaffeineCacheManager;
 import infra.context.annotation.ImportRuntimeHints;
-import infra.context.annotation.Primary;
 import infra.context.annotation.Role;
 import infra.context.annotation.config.DisableDIAutoConfiguration;
 import infra.flyway.config.FlywayMigrationStrategy;
-import infra.session.SessionManager;
-import infra.session.SessionManagerOperations;
 import infra.session.config.EnableSession;
 import infra.stereotype.Component;
 import infra.web.config.annotation.ViewControllerRegistry;
@@ -84,12 +81,6 @@ class AppConfig implements WebMvcConfigurer {
   private final BloggerService bloggerService;
 
   private final ArticleService articleService;
-
-  @Primary
-  @Component
-  public static SessionManagerOperations sessionManagerOperations(SessionManager sessionManager) {
-    return new SessionManagerOperations(sessionManager);
-  }
 
   @Component
   static PasswordEncoder passwordEncoder() {
