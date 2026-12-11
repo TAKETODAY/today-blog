@@ -24,7 +24,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
@@ -40,8 +39,6 @@ import javax.imageio.ImageIO;
 
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.model.IpLocation;
-import cn.taketoday.blog.web.Pageable;
-import infra.ui.Model;
 import infra.util.DataSize;
 import infra.web.ServerHttpExchange;
 
@@ -206,30 +203,6 @@ public abstract class BlogUtils {
   /**
    *
    */
-  public static String decodeBase64(final String str) {
-    return new String(Base64.getDecoder().decode(str.getBytes(BlogConstant.DEFAULT_CHARSET)));
-  }
-
-  public static void diskInfo() {
-    File[] disks = File.listRoots();
-    for (File file : disks) {
-      System.out.print(file.getPath() + "\t");
-      System.out.print("空闲未使用 = " + file.getFreeSpace() / 1024 / 1024 / 1024 + "GB\t");// 空闲空间
-      System.out.print("已经使用 = " + file.getUsableSpace() / 1024 / 1024 / 1024 + "GB\t");// 可用空间
-      System.out.print("总容量 = " + file.getTotalSpace() / 1024 / 1024 / 1024 + "GB\t");// 总空间
-    }
-  }
-
-  public static String image2Base64(String imgFilePath) throws IOException {
-    try (InputStream inputStream = new FileInputStream(imgFilePath)) {
-      byte[] bytes = StreamUtils.copyToByteArray(inputStream);
-      return new String(Base64.getEncoder().encode(bytes));
-    }
-  }
-
-  /**
-   *
-   */
   public static String getMemInfo() {
     Runtime runtime = Runtime.getRuntime();
     return runtime.freeMemory() / 1024 / 1024 + "MB/" + runtime.maxMemory() / 1024 / 1024 + "MB";
@@ -308,12 +281,6 @@ public abstract class BlogUtils {
     catch (Exception e) {
       return null;
     }
-  }
-
-  public static void prepareModel(Pageable pageable, int count, Model model) {
-    model.setAttribute("size", pageable.pageSize());
-    model.setAttribute("pageNow", pageable.pageNumber());
-    model.setAttribute("count", count);
   }
 
 }
