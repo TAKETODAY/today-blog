@@ -28,8 +28,10 @@ import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 
+import cn.taketoday.blog.event.BloggerLoginEvent;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import infra.context.ApplicationEventPublisher;
 import infra.http.HttpHeaders;
 import infra.session.Session;
 import infra.session.SessionManager;
@@ -53,21 +55,27 @@ public class LoginSessions {
 
   private static final String IP_ADDRESS = "bloggerLoginIp";
 
-  private final SessionManager sessions;
+  private final SessionManager sessionManager;
 
-  public LoginSessions(SessionManager sessions) {
-    this.sessions = sessions;
+  private final ApplicationEventPublisher eventPublisher;
+
+  public LoginSessions(SessionManager sessionManager, ApplicationEventPublisher eventPublisher) {
+    this.sessionManager = sessionManager;
+    this.eventPublisher = eventPublisher;
   }
 
-  public void signInBlogger(ServerHttpExchange exchange, String method) {
+  public void signInBlogger(ServerHttpExchange exchange, String method, @Nullable String email) {
     Session session = renew(exchange);
     session.setAttribute(METHOD, method);
     String agent = exchange.getHeader(HttpHeaders.USER_AGENT);
     if (agent != null) {
-      session.setAttribute(USER_AGENT, agent.substring(0, Math.min(agent.length(), 512)));
+      agent = agent.substring(0, Math.min(agent.length(), 512));
+      session.setAttribute(USER_AGENT, agent);
     }
-    session.setAttribute(IP_ADDRESS, exchange.getRemoteAddress());
+    String ip = exchange.getRemoteIp();
+    session.setAttribute(IP_ADDRESS, ip);
     session.setAttribute(BLOGGER_AUTHENTICATED, Boolean.TRUE);
+    eventPublisher.publishEvent(new BloggerLoginEvent(this, email, method, session.getCreationTime(), ip, agent));
   }
 
   public List<SessionView> list(Session current) {
@@ -86,7 +94,7 @@ public class LoginSessions {
         if (session.getId().equals(current.getId())) {
           throw new ProblemException(CommonProblems.INVALID_REQUEST);
         }
-        sessions.invalidateSession(session.getId());
+        sessionManager.invalidateSession(session.getId());
         return;
       }
     }
@@ -96,15 +104,15 @@ public class LoginSessions {
   public void revokeOthers(Session current) {
     for (Session session : activeSessions()) {
       if (!session.getId().equals(current.getId())) {
-        sessions.invalidateSession(session.getId());
+        sessionManager.invalidateSession(session.getId());
       }
     }
   }
 
   private List<Session> activeSessions() {
     List<Session> active = new ArrayList<>();
-    for (String id : sessions.getSessionIds()) {
-      Session session = sessions.getSession(id);
+    for (String id : sessionManager.getSessionIds()) {
+      Session session = sessionManager.getSession(id);
       if (session != null && isBloggerAuthenticated(session)) {
         active.add(session);
       }
@@ -128,11 +136,11 @@ public class LoginSessions {
   }
 
   private Session renew(ServerHttpExchange exchange) {
-    Session previous = sessions.getSession(exchange, false);
+    Session previous = sessionManager.getSession(exchange, false);
     if (previous != null) {
       previous.invalidate();
     }
-    return sessions.createSession(exchange);
+    return sessionManager.createSession(exchange);
   }
 
   public record SessionView(String id, boolean current, Instant createdAt, Instant lastAccessAt,

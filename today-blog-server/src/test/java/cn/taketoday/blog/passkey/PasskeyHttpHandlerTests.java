@@ -40,6 +40,8 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.Blogger;
+import cn.taketoday.blog.model.Mail;
+import cn.taketoday.blog.model.enums.MailStatus;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.setting.Setting;
@@ -187,6 +189,11 @@ class PasskeyHttpHandlerTests {
     var session = sessions.retrieveSession(token);
     assertThat(LoginSessions.isBloggerAuthenticated(session)).isTrue();
     assertThat(session.getAttribute("userInfo")).isNull();
+    assertThat(loginMails()).singleElement().satisfies(mail -> {
+      assertThat(mail.getStatus()).isEqualTo(MailStatus.PENDING);
+      assertThat(mail.getContent()).contains("登录方式：密码", "Test browser", "登录时间（UTC）", "来源 IP：")
+              .doesNotContain(token, "backup password");
+    });
 
     mvc.get().uri("/api/console/sessions").header(HEADER_AUTHENTICATION_INFO, token)
             .assertThat().hasStatusOk().bodyJson().extractingPath("$[0].method").isEqualTo("password");
@@ -202,6 +209,7 @@ class PasskeyHttpHandlerTests {
     mvc.get().uri(BASE).header(HEADER_AUTHENTICATION_INFO, token).assertThat().hasStatusOk();
     mvc.delete().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token).assertThat().hasStatusOk();
     assertThat(session.isExpired()).isTrue();
+    assertThat(loginMails()).hasSize(1);
   }
 
   @Test
@@ -255,6 +263,7 @@ class PasskeyHttpHandlerTests {
                     """).exchange();
     assertThat(login).hasStatus(401).bodyJson().extractingPath("$.code").isEqualTo("auth.invalid_credentials");
     assertThat(login.getResponse().getHeader(HEADER_AUTHENTICATION_INFO)).isNull();
+    assertThat(loginMails()).isEmpty();
 
     mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, session.getId()).assertThat().hasStatus(204);
     assertThat(session.isExpired()).isTrue();
@@ -418,6 +427,10 @@ class PasskeyHttpHandlerTests {
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(bloggerId);
     assertThat(credentials.lookup(credentialId)).get().extracting(PasskeyRepository.Credential::signatureCount)
             .isEqualTo(4L);
+    assertThat(loginMails()).singleElement().satisfies(mail -> {
+      assertThat(mail.getStatus()).isEqualTo(MailStatus.PENDING);
+      assertThat(mail.getContent()).contains("登录方式：Passkey", "登录时间（UTC）");
+    });
   }
 
   @Test
@@ -442,6 +455,11 @@ class PasskeyHttpHandlerTests {
     assertThatThrownBy(() -> passkeys.finishLogin(session, ORIGIN, "{}")).isInstanceOf(ProblemException.class)
             .hasNoCause();
     verifyNoInteractions(repository);
+  }
+
+  private List<Mail> loginMails() {
+    return entities.find(Mail.class, Map.of("subject", "博客后台登录提醒")).stream()
+            .filter(mail -> "passkey@example.test".equals(mail.getTo())).toList();
   }
 
   private String bloggerSession(String id) {
