@@ -24,8 +24,8 @@ export interface ArticleDraft {
   post: DraftPost;
 }
 
-const prefix = (userId: number) => `today-blog:article-drafts:${userId}:`;
-const key = (userId: number, id: string) => prefix(userId) + id;
+const prefix = 'today-blog:article-drafts:site:';
+const key = (id: string) => prefix + id;
 const textFields = ['title', 'markdown', 'content', 'summary', 'category', 'cover', 'uri', 'copyright', 'status', 'password', 'createAt'] as const;
 
 export function draftPost(value: DraftPost): DraftPost {
@@ -64,28 +64,28 @@ function decode(raw: string, id: string): ArticleDraft {
   return { ...draft, post: draftPost(draft.post) };
 }
 
-export function readDraft(userId: number, id: string): ArticleDraft | undefined {
-  const raw = localStorage.getItem(key(userId, id));
+export function readDraft(id: string): ArticleDraft | undefined {
+  const raw = localStorage.getItem(key(id));
   return raw === null ? undefined : decode(raw, id);
 }
 
-export function saveDraft(userId: number, draft: ArticleDraft) {
-  localStorage.setItem(key(userId, draft.id), JSON.stringify(draft));
+export function saveDraft(draft: ArticleDraft) {
+  localStorage.setItem(key(draft.id), JSON.stringify(draft));
 }
 
-export function deleteDraft(userId: number, id: string) {
-  localStorage.removeItem(key(userId, id));
+export function deleteDraft(id: string) {
+  localStorage.removeItem(key(id));
 }
 
 // Individual records also serve as the index, avoiding partially written indexes and cross-tab lost updates.
-export function listDrafts(userId: number) {
+export function listDrafts() {
   const drafts: ArticleDraft[] = [];
   let damaged = false;
   for (let i = 0; i < localStorage.length; i++) {
     const name = localStorage.key(i);
-    if (name?.startsWith(prefix(userId))) {
+    if (name?.startsWith(prefix)) {
       try {
-        const draft = readDraft(userId, name.slice(prefix(userId).length));
+        const draft = readDraft(name.slice(prefix.length));
         if (draft) {
           drafts.push(draft);
         }
@@ -107,32 +107,43 @@ export function draftUrl(draft: Pick<ArticleDraft, 'id' | 'articleId' | 'mode'>)
   return `${articleEditorPath(draft.articleId)}?${search}`;
 }
 
-// Old caches had no account identifier. Import only after explicit confirmation.
-export function importLegacyDrafts(userId: number) {
-  const keys: string[] = [];
+// Account-scoped drafts and older editor caches are only imported on confirmation.
+export function importLegacyDrafts() {
+  const sources: Array<{ key: string; id?: string }> = [];
   for (let i = 0; i < localStorage.length; i++) {
     const name = localStorage.key(i);
     if (name && /^article_(write_(md|rich)|modify_(md|rich)_\d+)$/.test(name)) {
-      keys.push(name);
+      sources.push({ key: name });
+    }
+    else if (name) {
+      const match = /^today-blog:article-drafts:\d+:(.+)$/.exec(name);
+      if (match) {
+        sources.push({ key: name, id: match[1] });
+      }
     }
   }
   let failed = false;
-  for (const name of keys) {
+  for (const { key: name, id = `legacy-${name}` } of sources) {
     try {
-      const post = JSON.parse(localStorage.getItem(name));
-      const id = `legacy-${name}`;
-      const draft: ArticleDraft = {
-        version: 1, id, savedAt: Date.now(), post,
+      const raw = localStorage.getItem(name);
+      if (raw === null) {
+        continue;
+      }
+      const draft = name.startsWith('article_') ? decode(JSON.stringify({
+        version: 1, id, savedAt: Date.now(), post: JSON.parse(raw),
         mode: name.includes('_rich') ? 'richText' : 'markdown',
         articleId: name.startsWith('article_modify_') ? name.split('_').pop() : undefined,
-      };
-      draft.post = decode(JSON.stringify(draft), id).post;
-      const existing = readDraft(userId, id);
+      }), id) : decode(raw, id);
+      const existing = readDraft(id);
       if (!existing) {
-        saveDraft(userId, draft);
+        saveDraft(draft);
       }
-      else if (JSON.stringify(existing.post) !== JSON.stringify(draft.post)) {
+      else if (existing.mode !== draft.mode || existing.articleId !== draft.articleId
+          || JSON.stringify(existing.post) !== JSON.stringify(draft.post)) {
         throw new Error('Legacy draft already imported and changed');
+      }
+      if (localStorage.getItem(name) !== raw) {
+        throw new Error('Legacy draft changed during import');
       }
       localStorage.removeItem(name);
     }

@@ -10,7 +10,7 @@ jest.mock('@umijs/max', () => ({
   history: { replace: jest.fn(), push: jest.fn() },
   useLocation: jest.fn(),
   useParams: () => ({}),
-  useModel: () => ({ initialState: { currentUser: { id: 1 } } }),
+  useModel: () => ({ initialState: { currentUser: { email: 'blogger@example.test' } } }),
 }));
 jest.mock('@/utils/article-i18n', () => ({ articleMessage: key => key }));
 jest.mock('@/utils', () => ({ showHttpErrorMessage: jest.fn() }));
@@ -71,8 +71,8 @@ describe('draft dialog in article editor', () => {
       location = next;
       root.render(<DraftEditor/>);
     });
-    saveDraft(1, { version: 1, id: 'first', mode: 'markdown', savedAt: 1, post: { title: 'First', markdown: 'First text' } });
-    saveDraft(1, { version: 1, id: 'second', mode: 'markdown', articleId: '42', savedAt: 2, post: { title: 'Second', markdown: 'Second text' } });
+    saveDraft({ version: 1, id: 'first', mode: 'markdown', savedAt: 1, post: { title: 'First', markdown: 'First text' } });
+    saveDraft({ version: 1, id: 'second', mode: 'markdown', articleId: '42', savedAt: 2, post: { title: 'Second', markdown: 'Second text' } });
     act(() => root.render(<DraftEditor/>));
   });
 
@@ -95,7 +95,7 @@ describe('draft dialog in article editor', () => {
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await click('localDrafts', container);
-    expect(readDraft(1, 'first').post.markdown).toBe('Unsaved text');
+    expect(readDraft('first').post.markdown).toBe('Unsaved text');
     expect(history.replace).not.toHaveBeenCalled();
     expect(document.body.textContent).toContain('currentDraft');
     await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close').click());
@@ -137,7 +137,7 @@ describe('draft dialog in article editor', () => {
     expect(params.get('draft')).not.toBe('first');
     expect(container.querySelector<HTMLInputElement>('.article-editor-title').value).toBe('');
     expect(container.querySelector('[data-testid="rich-text"]')).not.toBeNull();
-    expect(readDraft(1, 'first').post.markdown).toBe('Pending edit');
+    expect(readDraft('first').post.markdown).toBe('Pending edit');
   });
 
   it('stays in the current editor if the draft cannot be saved before switching formats', async () => {
@@ -158,7 +158,7 @@ describe('draft dialog in article editor', () => {
   });
 
   it('normalizes old rich-text links without losing the draft or other parameters', async () => {
-    saveDraft(1, { version: 1, id: 'rich', mode: 'richText', savedAt: 3, post: { content: 'Rich body' } });
+    saveDraft({ version: 1, id: 'rich', mode: 'richText', savedAt: 3, post: { content: 'Rich body' } });
     location = { pathname: '/articles/write-rich-text', search: '?draft=rich&from=bookmark' };
     await act(async () => root.render(<DraftEditor/>));
     expect(location.pathname).toBe('/articles/write');

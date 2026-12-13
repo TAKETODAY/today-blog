@@ -90,7 +90,7 @@ export default () => {
         { name: article.title, url: `/articles/${article.uri}` }
       ])
 
-      if (userSession?.id == null) {
+      if (!userSession) {
         setTimeout(() => {
           articleService.updatePageView(article.id)
         }, 1500);
@@ -171,7 +171,7 @@ export default () => {
           <span> {translate('articles.views')} {article.pv} </span> |
           <span> <Link to={`/categories/${article.category}`}
                        title={translate('articles.browseCategory', { category: article.category })}>{article.category}</Link></span> |
-          {userSession?.id != null && <>
+          {userSession && <>
             <span>
                 <AdminLink href={`/articles/${article.id}/modify?mode=${article.markdown?.trim() ? 'markdown' : 'richText'}`}
                            target='_blank'>

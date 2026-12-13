@@ -22,7 +22,7 @@ describe('Umi 4 migration', () => {
   it('allows anonymous login but restricts console pages to bloggers', () => {
     expect(access({})).toEqual({ none: true, isLoggedIn: false });
     expect(access({}).isLoggedIn).toBe(false);
-    expect(access({ currentUser: { id: 42 } as API.CurrentUser }).isLoggedIn).toBe(true);
+    expect(access({ currentUser: { email: 'blogger@example.test', name: null } }).isLoggedIn).toBe(true);
     expect(routes.find(route => route.path === '/user/login')).toMatchObject({
       layout: false, access: 'none',
     });

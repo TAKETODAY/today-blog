@@ -1,4 +1,5 @@
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:8000';
+const bloggerSession = { name: 'E2E Blogger', email: 'blogger@example.test', avatar: null, introduce: null };
 let authenticated;
 let pageErrors;
 let unexpectedApi;
@@ -27,8 +28,18 @@ beforeEach(async () => {
       else if (url.pathname === '/api/auth/passkeys/settings' && request.method() === 'GET') {
         data = { enabled: false, rpId: '', origins: '' };
       }
-      else if (url.pathname === '/api/auth') data = authenticated
-        ? { id: 1, name: 'E2E Blogger' } : null;
+      else if (url.pathname === '/api/console/sessions' && request.method() === 'GET') {
+        data = [];
+      }
+      else if (url.pathname === '/api/auth') {
+        if (request.method() === 'POST' && url.searchParams.has('v2')) {
+          authenticated = true;
+        }
+        if (!authenticated) {
+          return request.respond({ status: 204 });
+        }
+        data = bloggerSession;
+      }
       else if (url.pathname === '/api/statistics/dashboard') {
         data = { articles: dashboardArticles, articleCount: dashboardArticles.length, logs: [], comments: [] };
       }
@@ -131,6 +142,25 @@ test('login stays outside the admin layout', async () => {
   expect(await page.$('.ant-pro-sider')).toBeNull();
 });
 
+test('password login opens the requested editor with a session that has no ID', async () => {
+  authenticated = false;
+  await open('/user/login?redirect=%2Farticles%2Fwrite');
+  await page.waitForSelector('#email', { visible: true, timeout: 5000 });
+  await page.click('#email', { clickCount: 3 });
+  await page.type('#email', bloggerSession.email);
+  await page.type('#password', 'test password');
+  const [login] = await Promise.all([
+    page.waitForResponse(response => response.url().endsWith('/api/auth?v2') && response.request().method() === 'POST', { timeout: 5000 }),
+    page.keyboard.press('Enter'),
+  ]);
+  expect(login.status()).toBe(200);
+  expect(await login.json()).toEqual(bloggerSession);
+  await page.waitForFunction(() => location.hash.startsWith('#/articles/write'), { timeout: 5000 });
+  await page.waitForSelector('.CodeMirror');
+  await page.reload();
+  await page.waitForSelector('.CodeMirror');
+});
+
 test('anonymous users cannot open the article editor', async () => {
   authenticated = false;
   await open('/articles/write');
@@ -160,7 +190,7 @@ test.each([390, 720])('local drafts can be resumed without horizontal overflow a
   await page.waitForSelector('.article-editor-drafts-button');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.evaluate(() => {
-    localStorage.setItem('today-blog:article-drafts:1:narrow', JSON.stringify({
+    localStorage.setItem('today-blog:article-drafts:site:narrow', JSON.stringify({
       version: 1, id: 'narrow', mode: 'markdown', savedAt: Date.now(),
       post: { title: 'LongDraftTitle'.repeat(5), markdown: '# Saved draft' },
     }));
@@ -209,19 +239,22 @@ test('the Markdown editor scroll area fills the side-by-side preview height', as
 
 test.each(['side', 'top', 'mix'])('settings remains available with %s navigation after reload', async layout => {
   await open('/system/account');
-  await page.waitForSelector('[aria-label="界面设置"]');
+  await page.waitForSelector('[aria-label="界面设置"]', { visible: true, timeout: 5000 });
   await page.click('[aria-label="界面设置"]');
-  await page.waitForSelector('.ant-drawer-open');
+  await page.waitForSelector('.ant-drawer-open', { timeout: 5000 });
   await page.waitForFunction(value => {
     const element = document.querySelector(`.ant-pro-setting-drawer-block-checkbox-item-${value}`);
-    if (!element) return false;
+    if (!element) {
+      return false;
+    }
     const rect = element.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0 && rect.left >= 0 && rect.right <= window.innerWidth;
-  }, {}, layout);
+    return rect.width > 0 && rect.height > 0
+      && element.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  }, { timeout: 5000 }, layout);
   await page.click(`.ant-pro-setting-drawer-block-checkbox-item-${layout}`);
   await page.waitForFunction(value => {
     return JSON.parse(localStorage.getItem('today-blog-console-layout') || '{}').layout === value;
-  }, {}, layout);
+  }, { timeout: 5000 }, layout);
   await page.reload();
   await page.waitForSelector('[aria-label="界面设置"]');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('today-blog-console-layout')).layout)).toBe(layout);

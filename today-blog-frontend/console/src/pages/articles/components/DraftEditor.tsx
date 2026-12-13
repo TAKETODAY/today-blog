@@ -22,7 +22,7 @@ const RichTextEditor = lazy(() => import('./RichTextEditor'));
 
 export default function DraftEditor() {
   const { initialState } = useModel('@@initialState');
-  const userId = initialState?.currentUser?.id;
+  const currentUser = initialState?.currentUser;
   const { id: routeArticleId } = useParams<{ id: string }>();
   const { pathname, search, hash } = useLocation();
   const params = new URLSearchParams(search);
@@ -48,18 +48,18 @@ export default function DraftEditor() {
     }
   }, [pathname, search, hash, routeArticleId]);
 
-  if (userId == null || legacyRichText || !id) {
+  if (!currentUser || legacyRichText || !id) {
     return <PageLoading/>;
   }
-  return <EditorSession key={`${userId}:${mode}:${articleId || ''}:${id}`}
-                       userId={userId} id={id} mode={mode} articleId={articleId} onSelect={selectDraft}/>;
+  return <EditorSession key={`${mode}:${articleId || ''}:${id}`}
+                       id={id} mode={mode} articleId={articleId} onSelect={selectDraft}/>;
 }
 
-function EditorSession({ userId, id, mode, articleId, onSelect }: {
-  userId: number; id: string; mode: EditorMode; articleId?: string;
+function EditorSession({ id, mode, articleId, onSelect }: {
+  id: string; mode: EditorMode; articleId?: string;
   onSelect: (draft: Pick<ArticleDraft, 'id' | 'mode' | 'articleId'>) => void;
 }) {
-  const { post, restored, initialize, change, flush, complete, discard, status, savedAt } = useDraft(userId, id, mode, articleId);
+  const { post, restored, initialize, change, flush, complete, discard, status, savedAt } = useDraft(id, mode, articleId);
   const [siteSettings] = useSiteSettings();
   const siteHost = siteSettings['site.host'];
   const [editor, setEditor] = useState<any>();

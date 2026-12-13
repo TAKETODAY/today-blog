@@ -29,11 +29,12 @@ describe('initStore', () => {
   const categories = [{ name: '技术' }]
   const labels = [{ name: 'JavaScript' }]
   const popularArticles = [{ id: 1, title: '测试文章' }]
+  const blogger = { name: '博主', email: 'blogger@example.test', avatar: null, introduce: null }
 
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
-    http.get.mockResolvedValue({ data: { id: 1, name: '访客' } })
+    http.get.mockResolvedValue({ status: 200, data: blogger })
     getCacheable.mockImplementation((url) => {
       const data = {
         '/api/settings': options,
@@ -53,8 +54,8 @@ describe('initStore', () => {
 
     await vi.waitFor(() => expect(store.dispatch).toHaveBeenCalledTimes(5))
 
-    expect(localStorage.getItem('session')).toBe(JSON.stringify({ id: 1, name: '访客' }))
-    expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-user-session', data: { id: 1, name: '访客' } })
+    expect(localStorage.getItem('session')).toBe(JSON.stringify(blogger))
+    expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-user-session', data: blogger })
     expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-settings', data: options })
     expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-categories', data: categories })
     expect(store.dispatch).toHaveBeenCalledWith({ type: 'update-labels', data: labels })

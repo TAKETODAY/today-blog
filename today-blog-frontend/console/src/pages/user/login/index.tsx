@@ -23,6 +23,7 @@ import { LoginForm, ProFormCheckbox, ProFormText } from '@ant-design/pro-form';
 import { FormattedMessage, history, useIntl, useModel } from '@umijs/max';
 import Footer from '@/components/Footer';
 import { login } from '@/services/ant-design-pro/login';
+import { isBloggerSession } from '@/services/ant-design-pro/blogger-session';
 import { passkeyStatus, signInWithPasskey, supportsPasskeys } from '@/services/passkeys';
 
 import styles from './index.less';
@@ -58,8 +59,8 @@ const Login: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [passkeyPending, setPasskeyPending] = useState(false);
-  const [userLoginState, setUserLoginState] = useState<API.LoginResult>({});
-  const { initialState, setInitialState } = useModel('@@initialState');
+  const [errorMessage, setErrorMessage] = useState<string>();
+  const { setInitialState } = useModel('@@initialState');
 
   const intl = useIntl();
   const t = useSiteTranslation();
@@ -78,69 +79,64 @@ const Login: React.FC = () => {
     };
   }, []);
 
-  const setUserInfo = (userInfo: API.CurrentUser) => {
-    if (userInfo) {
-      setInitialState({
-        ...initialState,
-        currentUser: userInfo,
-      });
-    }
-  };
-
   const handleSubmit = async (values: API.LoginParams) => {
     if (passkeyPending) {
       return;
     }
     setSubmitting(true);
+    setErrorMessage(undefined);
     try {
       const { remember, ...credentials } = values;
       const { data: user } = await login(credentials);
-      if (user?.id != null) {
-        if (remember) {
-          saveStorage('lastLogin', values.email);
-        }
-        else {
-          removeStorage('lastLogin');
-        }
-        completeSignIn(user);
+      if (!isBloggerSession(user)) {
+        setErrorMessage(t('login.unknownError'));
+        return;
       }
+      if (remember) {
+        saveStorage('lastLogin', values.email);
+      }
+      else {
+        removeStorage('lastLogin');
+      }
+      await completeSignIn(user);
     }
     catch (error) {
-      mergeValidationError(error)
-      setUserLoginState({ success: false, message: error.message || t('login.unknownError') });
+      mergeValidationError(error);
+      setErrorMessage(error.message || t('login.unknownError'));
     }
     finally {
       setSubmitting(false)
     }
   };
 
-  const completeSignIn = (user: API.CurrentUser) => {
+  const completeSignIn = async (user: API.CurrentUser) => {
+    await setInitialState(state => ({ ...state, currentUser: user }));
     message.success(t('login.signedIn'));
-    setUserInfo(user);
     goto();
   };
 
   const handlePasskey = async () => {
-    setUserLoginState({});
+    setErrorMessage(undefined);
     setPasskeyPending(true);
     try {
       const user = await signInWithPasskey();
-      if (user) {
-        completeSignIn(user);
+      if (isBloggerSession(user)) {
+        await completeSignIn(user);
+      }
+      else if (user === null) {
+        setPasskeyAvailable(false);
       }
       else {
-        setPasskeyAvailable(false);
+        setErrorMessage(t('passkey.signInFailed'));
       }
     }
     catch {
-      setUserLoginState({ success: false, message: t('passkey.signInFailed') });
+      setErrorMessage(t('passkey.signInFailed'));
     }
     finally {
       setPasskeyPending(false);
     }
   };
-
-  const { success, message: errorMessage } = userLoginState;
 
   return (
       <div className={styles.container}>
@@ -154,7 +150,7 @@ const Login: React.FC = () => {
               onFinish={async (values) => {
                 await handleSubmit(values as API.LoginParams);
               }}
-              message={!success && errorMessage && (
+              message={errorMessage && (
                   <LoginMessage content={errorMessage}/>
               )}
               submitter={{ submitButtonProps: { disabled: passkeyPending } }}

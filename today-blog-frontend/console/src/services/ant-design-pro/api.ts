@@ -1,10 +1,11 @@
 import { http } from "@/utils";
+import { isBloggerSession } from './blogger-session';
 
 /** 获取当前用户，204 表示未登录。 */
 export async function currentUser() {
-  return http.get('/api/auth').then(response => ({
+  return http.get<unknown>('/api/auth').then(response => ({
     ...response,
-    data: response.status === 204 ? undefined : response.data,
+    data: response.status === 200 && isBloggerSession(response.data) ? response.data : undefined,
   }))
 }
 

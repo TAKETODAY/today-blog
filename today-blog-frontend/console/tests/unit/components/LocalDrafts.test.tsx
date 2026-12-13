@@ -38,9 +38,9 @@ describe('local article drafts', () => {
     jest.useRealTimers();
   });
 
-  function mount(id: string, articleId?: string, userId = 1) {
+  function mount(id: string, articleId?: string) {
     function Editor() {
-      session = useDraft(userId, id, 'markdown', articleId);
+      session = useDraft(id, 'markdown', articleId);
       return null;
     }
     act(() => root.render(<Editor/>));
@@ -62,7 +62,7 @@ describe('local article drafts', () => {
     act(() => jest.advanceTimersByTime(400));
     act(() => session.change({ ...post, title: 'Changed' }));
     expect(session.status).toBe('pending');
-    expect(readDraft(1, 'one')).toBeUndefined();
+    expect(readDraft('one')).toBeUndefined();
     act(() => jest.advanceTimersByTime(600));
     expect(session.status).toBe('saved');
     expect(session.savedAt).toBeDefined();
@@ -75,20 +75,18 @@ describe('local article drafts', () => {
     mount('one');
     act(() => session.change(post));
     mount('two', '42');
-    expect(readDraft(1, 'one')?.post).toEqual(post);
+    expect(readDraft('one')?.post).toEqual(post);
     act(() => session.change({ title: 'Existing article' }));
     act(() => window.dispatchEvent(new Event('pagehide')));
-    expect(readDraft(1, 'two')?.articleId).toBe('42');
-    expect(draftUrl(readDraft(1, 'two'))).toBe('/articles/42/modify?draft=two&mode=markdown');
-    expect(readDraft(2, 'one')).toBeUndefined();
-    expect(listDrafts(1).drafts).toHaveLength(2);
+    expect(readDraft('two')?.articleId).toBe('42');
+    expect(draftUrl(readDraft('two'))).toBe('/articles/42/modify?draft=two&mode=markdown');
+    expect(listDrafts().drafts).toHaveLength(2);
   });
 
   it('sorts drafts and removes only the submitted or deleted record', () => {
-    saveDraft(1, record('old', 10));
-    saveDraft(1, record('new', 20, '42'));
-    saveDraft(2, record('new', 30));
-    expect(listDrafts(1).drafts.map(draft => draft.id)).toEqual(['new', 'old']);
+    saveDraft(record('old', 10));
+    saveDraft(record('new', 20, '42'));
+    expect(listDrafts().drafts.map(draft => draft.id)).toEqual(['new', 'old']);
     mount('new', '42');
     let submitted;
     act(() => {
@@ -97,23 +95,23 @@ describe('local article drafts', () => {
     act(() => session.flush());
     act(() => expect(session.complete(submitted)).toBe(true));
     act(() => jest.runOnlyPendingTimers());
-    expect(readDraft(1, 'new')).toBeUndefined();
-    expect(readDraft(2, 'new')).toBeDefined();
-    deleteDraft(1, 'old');
-    expect(listDrafts(1).drafts).toEqual([]);
+    expect(readDraft('new')).toBeUndefined();
+    expect(readDraft('old')).toBeDefined();
+    deleteDraft('old');
+    expect(listDrafts().drafts).toEqual([]);
   });
 
   it('does not overwrite corrupt, future-version, or mismatched records', () => {
-    data.set('today-blog:article-drafts:1:broken', '{');
-    data.set('today-blog:article-drafts:1:future', JSON.stringify({ ...record('future', 10), version: 2 }));
-    saveDraft(1, record('existing', 10, '42'));
-    expect(listDrafts(1)).toMatchObject({ damaged: true, drafts: [record('existing', 10, '42')] });
+    data.set('today-blog:article-drafts:site:broken', '{');
+    data.set('today-blog:article-drafts:site:future', JSON.stringify({ ...record('future', 10), version: 2 }));
+    saveDraft(record('existing', 10, '42'));
+    expect(listDrafts()).toMatchObject({ damaged: true, drafts: [record('existing', 10, '42')] });
     mount('existing', '43');
     expect(session.status).toBe('error');
     act(() => session.change({ title: 'Wrong article' }));
     act(() => jest.advanceTimersByTime(600));
     expect(session.status).toBe('error');
-    expect(readDraft(1, 'existing')?.post).toEqual(post);
+    expect(readDraft('existing')?.post).toEqual(post);
     mount('broken');
     expect(session.status).toBe('error');
   });
@@ -139,13 +137,13 @@ describe('local article drafts', () => {
   });
 
   it('does not recreate a deleted draft from a stale editor', () => {
-    saveDraft(1, record('one', 10));
+    saveDraft(record('one', 10));
     mount('one');
-    deleteDraft(1, 'one');
+    deleteDraft('one');
     act(() => session.change({ title: 'Stale' }));
     act(() => jest.advanceTimersByTime(600));
     expect(session.status).toBe('error');
-    expect(readDraft(1, 'one')).toBeUndefined();
+    expect(readDraft('one')).toBeUndefined();
   });
 
   it('retains changes made while a server submission is pending', () => {
@@ -158,19 +156,35 @@ describe('local article drafts', () => {
     act(() => session.change({ title: 'Newer edit' }));
     act(() => expect(session.complete(submitted)).toBe(false));
     act(() => jest.advanceTimersByTime(600));
-    expect(readDraft(1, 'one')?.post.title).toBe('Newer edit');
+    expect(readDraft('one')?.post.title).toBe('Newer edit');
   });
 
   it('imports legacy drafts without discarding invalid data', () => {
     data.set('article_write_md', JSON.stringify(post));
     data.set('article_modify_rich_42', JSON.stringify(post));
     data.set('article_write_rich', '{');
-    expect(importLegacyDrafts(1)).toBe(false);
-    expect(listDrafts(1).drafts).toHaveLength(2);
-    expect(readDraft(1, 'legacy-article_modify_rich_42')).toMatchObject({ mode: 'richText', articleId: '42', post });
-    expect(draftUrl(readDraft(1, 'legacy-article_modify_rich_42')))
+    expect(importLegacyDrafts()).toBe(false);
+    expect(listDrafts().drafts).toHaveLength(2);
+    expect(readDraft('legacy-article_modify_rich_42')).toMatchObject({ mode: 'richText', articleId: '42', post });
+    expect(draftUrl(readDraft('legacy-article_modify_rich_42')))
       .toBe('/articles/42/modify?draft=legacy-article_modify_rich_42&mode=richText');
     expect(data.has('article_write_md')).toBe(false);
     expect(data.has('article_write_rich')).toBe(true);
+  });
+
+  it('moves old account drafts into site storage only on import without overwriting edits', () => {
+    const oldKey = 'today-blog:article-drafts:1:old';
+    const conflictKey = 'today-blog:article-drafts:1:conflict';
+    const old = record('old', 10, '42');
+    data.set(oldKey, JSON.stringify(old));
+    data.set(conflictKey, JSON.stringify(record('conflict', 10)));
+    saveDraft({ ...record('conflict', 20), post: { title: 'Edited' } });
+
+    expect(readDraft('old')).toBeUndefined();
+    expect(importLegacyDrafts()).toBe(false);
+    expect(readDraft('old')).toEqual(old);
+    expect(data.has(oldKey)).toBe(false);
+    expect(data.has(conflictKey)).toBe(true);
+    expect(readDraft('conflict')?.post.title).toBe('Edited');
   });
 });

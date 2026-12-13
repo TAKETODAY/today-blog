@@ -77,7 +77,7 @@ const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({ menu }) => {
 
   const { currentUser: userSession } = initialState;
 
-  if (!userSession || !userSession.name) {
+  if (!userSession) {
     return loading;
   }
 
@@ -103,7 +103,7 @@ const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({ menu }) => {
       <HeaderDropdown overlay={menuHeaderDropdown}>
         <span className={`${styles.action} ${styles.account}`}>
           <Avatar size="small" className={styles.avatar} icon={<Image alt={t('interface.avatar')} src={userSession.avatar}/>}/>
-          <span className={`${styles.name} anticon`}>{userSession.name}</span>
+          <span className={`${styles.name} anticon`}>{userSession.name || userSession.email}</span>
         </span>
       </HeaderDropdown>
   )

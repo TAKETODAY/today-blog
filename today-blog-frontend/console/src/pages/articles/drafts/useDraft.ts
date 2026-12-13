@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArticleDraft, deleteDraft, DraftPost, EditorMode, readDraft, saveDraft } from './storage';
 
-export function useDraft(userId: number, id: string, mode: EditorMode, articleId?: string) {
+export function useDraft(id: string, mode: EditorMode, articleId?: string) {
   const [initial] = useState(() => {
     try {
-      const draft = readDraft(userId, id);
+      const draft = readDraft(id);
       if (draft && (draft.articleId !== articleId || draft.mode !== mode)) {
         throw new Error('Draft belongs to another editor');
       }
@@ -32,14 +32,14 @@ export function useDraft(userId: number, id: string, mode: EditorMode, articleId
       if (initial.error) {
         throw new Error('Cannot restore draft');
       }
-      if (readDraft(userId, id)?.savedAt !== storedAt.current) {
+      if (readDraft(id)?.savedAt !== storedAt.current) {
         throw new Error('Draft changed in another editor');
       }
       const draft: ArticleDraft = {
         version: 1, id, articleId, mode, post: latest.current,
         savedAt: Math.max(Date.now(), (storedAt.current ?? 0) + 1),
       };
-      saveDraft(userId, draft);
+      saveDraft(draft);
       storedAt.current = draft.savedAt;
       pending.current = false;
       if (notify) {
@@ -86,11 +86,11 @@ export function useDraft(userId: number, id: string, mode: EditorMode, articleId
         setStatus('error');
         return false;
       }
-      if (readDraft(userId, id)?.savedAt !== storedAt.current) {
+      if (readDraft(id)?.savedAt !== storedAt.current) {
         setStatus('error');
         return false;
       }
-      deleteDraft(userId, id);
+      deleteDraft(id);
       return true;
     }
     catch {

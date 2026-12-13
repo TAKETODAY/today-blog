@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useModel } from '@umijs/max';
 import { Alert, Button, Empty, message, Modal, Popconfirm, Tag } from 'antd';
 import { DeleteOutlined, FileTextOutlined, FolderOpenOutlined, PlusOutlined } from '@ant-design/icons';
 import { articleMessage as t } from '@/utils/article-i18n';
@@ -15,11 +14,6 @@ interface Props {
 }
 
 export default function DraftDialog(props: Props) {
-  const { initialState } = useModel('@@initialState');
-  const userId = initialState?.currentUser?.id;
-  if (userId == null) {
-    return null;
-  }
   return <Modal className="draft-dialog"
                 title={<div className="draft-dialog-title">
                   <span className="draft-dialog-title-icon"><FolderOpenOutlined/></span>
@@ -29,18 +23,18 @@ export default function DraftDialog(props: Props) {
                   </div>
                 </div>}
                 open={props.open} onCancel={props.onClose} width={720} footer={null} destroyOnClose>
-    <DraftList key={userId} userId={userId} {...props}/>
+    <DraftList {...props}/>
   </Modal>;
 }
 
-function DraftList({ userId, open, onSelect, activeId, onDeleted }: Props & { userId: number }) {
+function DraftList({ open, onSelect, activeId, onDeleted }: Props) {
   const [drafts, setDrafts] = useState<ArticleDraft[]>([]);
   const [error, setError] = useState(false);
   const [damaged, setDamaged] = useState(false);
 
   function reload() {
     try {
-      const result = listDrafts(userId);
+      const result = listDrafts();
       setDrafts(result.drafts);
       setDamaged(result.damaged);
       setError(false);
@@ -61,11 +55,11 @@ function DraftList({ userId, open, onSelect, activeId, onDeleted }: Props & { us
       window.removeEventListener('storage', reload);
       window.removeEventListener('focus', reload);
     };
-  }, [userId, open]);
+  }, [open]);
 
   function remove(id: string) {
     try {
-      deleteDraft(userId, id);
+      deleteDraft(id);
       reload();
       onDeleted?.(id);
     }
@@ -76,7 +70,7 @@ function DraftList({ userId, open, onSelect, activeId, onDeleted }: Props & { us
 
   function importOldDrafts() {
     try {
-      if (importLegacyDrafts(userId)) {
+      if (importLegacyDrafts()) {
         message.success(t('legacyDraftImported'));
       }
       else {
@@ -92,7 +86,7 @@ function DraftList({ userId, open, onSelect, activeId, onDeleted }: Props & { us
   function create(mode: EditorMode) {
     const draft: ArticleDraft = { version: 1, id: newDraftId(), mode, savedAt: Date.now(), post: {} };
     try {
-      saveDraft(userId, draft);
+      saveDraft(draft);
     }
     catch {
       message.warning(t('localDraftStatus.error'));

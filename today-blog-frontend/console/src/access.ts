@@ -18,6 +18,8 @@
  * along with this program.  If not, see [http://www.gnu.org/licenses/]
  */
 
+import { isBloggerSession } from '@/services/ant-design-pro/blogger-session';
+
 /**
  * @see https://umijs.org/zh-CN/plugins/plugin-access
  */
@@ -25,6 +27,6 @@ export default function access(initialState: { currentUser?: API.CurrentUser | u
   const { currentUser } = initialState || {};
   return {
     none: true,
-    isLoggedIn: currentUser?.id != null,
+    isLoggedIn: isBloggerSession(currentUser),
   };
 }
