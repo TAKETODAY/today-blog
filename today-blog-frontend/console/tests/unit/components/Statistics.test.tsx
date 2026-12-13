@@ -6,6 +6,10 @@ import { http } from '@/utils/http';
 
 jest.mock('@/utils/http', () => ({ http: { get: jest.fn() } }));
 jest.mock('@umijs/max', () => ({ useIntl: require('../../site-intl').getTestIntl }));
+jest.mock('@/pages/workplace/components/VisitMap', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('echarts-for-react', () => ({
   __esModule: true,
   default: ({ option, onEvents }) => <>

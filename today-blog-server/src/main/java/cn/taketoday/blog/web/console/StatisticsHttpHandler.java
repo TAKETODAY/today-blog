@@ -35,6 +35,7 @@ import cn.taketoday.blog.service.AttachmentService;
 import cn.taketoday.blog.service.CommentService;
 import cn.taketoday.blog.service.LoggingService;
 import cn.taketoday.blog.service.StatisticsService;
+import cn.taketoday.blog.service.StatisticsService.VisitGeography;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.format.annotation.DateTimeFormat;
 import infra.web.annotation.GET;
@@ -105,6 +106,13 @@ class StatisticsHttpHandler {
           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate from,
           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate to) {
     return statisticsService.analyzePageView(from, to);
+  }
+
+  @GET("/visit-geography")
+  public VisitGeography visitGeography(
+          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate from,
+          @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate to) {
+    return statisticsService.analyzeVisitGeography(from, to);
   }
 
 }

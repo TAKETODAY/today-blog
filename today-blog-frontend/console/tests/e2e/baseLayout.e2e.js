@@ -3,12 +3,14 @@ let authenticated;
 let pageErrors;
 let unexpectedApi;
 let dashboardArticles;
+let visitGeography;
 
 beforeEach(async () => {
   authenticated = true;
   pageErrors = [];
   unexpectedApi = [];
   dashboardArticles = [];
+  visitGeography = { locations: [], unknownPv: 0 };
   await page.setViewport({ width: 1440, height: 1000 });
   await page.setRequestInterception(true);
   page.removeAllListeners('request');
@@ -29,6 +31,9 @@ beforeEach(async () => {
         ? { id: 1, name: 'E2E Blogger' } : null;
       else if (url.pathname === '/api/statistics/dashboard') {
         data = { articles: dashboardArticles, articleCount: dashboardArticles.length, logs: [], comments: [] };
+      }
+      else if (url.pathname === '/api/statistics/visit-geography') {
+        data = visitGeography;
       }
       else if (['/api/statistics/pv', '/api/statistics/os', '/api/statistics/browser'].includes(url.pathname)) {
         data = {};
@@ -89,6 +94,34 @@ test.each([1440, 390])('latest article cards contain long text and keep their fo
     expect(card.footerBelowTitle).toBe(true);
     expect(card.footerOffset).toBeCloseTo(cards[0].footerOffset, 0);
   }
+});
+
+test.each([1440, 390])('visit map shows country totals and drills into cities at %ipx', async width => {
+  visitGeography = {
+    locations: [
+      { country: '中国', province: '浙江省', city: '杭州市', pv: 80 },
+      { country: 'China', province: '广东省', city: '深圳市', pv: 40 },
+      { country: '美国', province: 'California', city: null, pv: 24 },
+    ],
+    unknownPv: 3,
+  };
+  await page.setViewport({ width, height: 1000 });
+  await open('/workplace');
+  const map = 'section[aria-label="访问地图"]';
+  await page.waitForSelector('.ant-pro-drawer-sider .ant-drawer-mask', { hidden: true });
+  await page.waitForSelector(`${map} canvas`, { visible: true });
+  const china = await page.waitForXPath(`//section[@aria-label="访问地图"]//button[normalize-space(.)="中国"]`);
+  expect(await page.$eval(map, section => section.scrollWidth <= section.clientWidth)).toBe(true);
+  expect(await page.$eval(map, section => section.textContent)).toContain('中国120');
+  await china.evaluate(button => button.scrollIntoView({ block: 'center' }));
+  await page.waitForFunction(button => {
+    const { left, top, width: buttonWidth, height } = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(left + buttonWidth / 2, top + height / 2));
+  }, { timeout: 5000 }, china);
+  await china.click();
+  await page.waitForFunction(selector => document.querySelector(selector)?.textContent.includes('杭州市80'),
+    { timeout: 5000 }, map);
+  expect(await page.$eval(map, section => section.textContent)).toContain('无法定位：3 PV');
 });
 
 test('login stays outside the admin layout', async () => {

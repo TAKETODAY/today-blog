@@ -23,10 +23,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import cn.taketoday.blog.model.IpLocation;
 import cn.taketoday.blog.model.enums.StatisticsField;
 import cn.taketoday.blog.model.form.PageViewStatistics;
 import cn.taketoday.blog.problem.CommonProblems;
@@ -45,6 +49,8 @@ import lombok.RequiredArgsConstructor;
 public class StatisticsService {
 
   private final JdbcOperations template;
+
+  private final IpLocationService ipLocations;
 
   public Map<String, Integer> analyze(StatisticsField type, @Nullable LocalDate from, @Nullable LocalDate to) {
     boolean hasPeriod = hasPeriod(from, to);
@@ -105,6 +111,79 @@ public class StatisticsService {
     }
   }
 
+  /**
+   * 按国家或地区、省份和城市汇总 PV。只有 IP 的历史记录按 IP 分组后再定位。
+   */
+  public VisitGeography analyzeVisitGeography(@Nullable LocalDate from, @Nullable LocalDate to) {
+    boolean hasPeriod = hasPeriod(from, to);
+    String sql = """
+            SELECT TRIM(ip_country) AS country, TRIM(ip_province) AS province, TRIM(ip_city) AS city,
+                   CASE WHEN ip_country IS NULL OR TRIM(ip_country) IN ('', '*', 'UNKNOWN', '0')
+                        THEN NULLIF(TRIM(ip), '') END AS lookup_ip, COUNT(*) AS pv
+            FROM t_page_view
+            """ + (hasPeriod ? "WHERE create_at >= ? AND create_at < ?\n" : "")
+            + "GROUP BY country, province, city, lookup_ip";
+    return template.execute(sql, (PreparedStatementCallback<VisitGeography>) ps -> {
+      if (hasPeriod) {
+        bindPeriod(ps, from, to);
+      }
+      Map<VisitLocation, Long> counts = new HashMap<>();
+      long unknownPv = 0;
+      try (ResultSet result = ps.executeQuery()) {
+        while (result.next()) {
+          VisitLocation location = visitLocation(result);
+          long pv = result.getLong("pv");
+          if (location == null) {
+            unknownPv += pv;
+          }
+          else {
+            counts.merge(location, pv, Long::sum);
+          }
+        }
+      }
+      var locations = counts.entrySet().stream()
+              .map(entry -> new LocationPageViews(entry.getKey().country(), entry.getKey().province(),
+                      entry.getKey().city(), entry.getValue()))
+              .sorted(Comparator.comparingLong(LocationPageViews::pv).reversed()
+                      .thenComparing(LocationPageViews::country)
+                      .thenComparing(LocationPageViews::province, Comparator.nullsFirst(Comparator.naturalOrder()))
+                      .thenComparing(LocationPageViews::city, Comparator.nullsFirst(Comparator.naturalOrder())))
+              .toList();
+      return new VisitGeography(locations, unknownPv);
+    });
+  }
+
+  private @Nullable VisitLocation visitLocation(ResultSet result) throws SQLException {
+    String country = regionName(result.getString("country"));
+    if (country != null) {
+      return new VisitLocation(country, regionName(result.getString("province")), regionName(result.getString("city")));
+    }
+    String ip = result.getString("lookup_ip");
+    if (ip != null) {
+      try {
+        IpLocation location = ipLocations.lookup(ip);
+        if (location != null) {
+          country = regionName(location.getCountry());
+          if (country != null) {
+            return new VisitLocation(country, regionName(location.getProvince()), regionName(location.getCity()));
+          }
+        }
+      }
+      catch (IllegalArgumentException ignored) {
+        // 历史数据可能包含无效的 IP 地址。
+      }
+    }
+    return null;
+  }
+
+  private static @Nullable String regionName(@Nullable String value) {
+    if (value == null || value.isBlank() || value.equals("0") || value.equals(IpLocation.UNKNOWN)
+            || value.equalsIgnoreCase("UNKNOWN") || value.equalsIgnoreCase(IpLocation.LAN) || value.equals("内网IP")) {
+      return null;
+    }
+    return value.strip();
+  }
+
   private static boolean hasPeriod(@Nullable LocalDate from, @Nullable LocalDate to) {
     if (from == null && to == null) {
       return false;
@@ -119,6 +198,15 @@ public class StatisticsService {
   private static void bindPeriod(PreparedStatement ps, @Nullable LocalDate from, @Nullable LocalDate to) throws SQLException {
     ps.setObject(1, from);
     ps.setObject(2, Objects.requireNonNull(to).plusDays(1));
+  }
+
+  public record VisitGeography(List<LocationPageViews> locations, long unknownPv) {
+  }
+
+  public record LocationPageViews(String country, @Nullable String province, @Nullable String city, long pv) {
+  }
+
+  private record VisitLocation(String country, @Nullable String province, @Nullable String city) {
   }
 
 }

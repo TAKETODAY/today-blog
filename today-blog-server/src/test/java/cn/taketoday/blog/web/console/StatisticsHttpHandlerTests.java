@@ -22,8 +22,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
 import java.util.Map;
 
+import cn.taketoday.blog.service.IpLocationService;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
 import infra.jdbc.core.JdbcOperations;
@@ -45,6 +47,9 @@ class StatisticsHttpHandlerTests {
 
   @Autowired
   JdbcOperations jdbc;
+
+  @Autowired
+  IpLocationService ipLocations;
 
   @BeforeEach
   void insertVisits() {
@@ -78,10 +83,45 @@ class StatisticsHttpHandlerTests {
             .extractingPath("$['Test OS']").isEqualTo(5);
   }
 
+  @Test
+  void groupsVisitsByLocationAndKeepsUnknownVisitsSeparate() {
+    jdbc.update("""
+            UPDATE t_page_view SET ip_country = '中国', ip_province = '浙江省', ip_city = '杭州市'
+            WHERE host = 'analytics.test' AND ip = '192.0.2.1'
+            """);
+    jdbc.update("""
+            UPDATE t_page_view SET ip_country = '*', ip = 'invalid-ip'
+            WHERE host = 'analytics.test' AND ip = '192.0.2.2'
+            """);
+
+    mvc.get().uri("/api/statistics/visit-geography?from=2026-11-02&to=2026-11-02")
+            .assertThat().hasStatusOk().bodyJson().convertTo(Map.class)
+            .satisfies(result -> assertThat(result).isEqualTo(Map.of(
+                    "locations", List.of(Map.of("country", "中国", "province", "浙江省", "city", "杭州市", "pv", 2)),
+                    "unknownPv", 1)));
+  }
+
+  @Test
+  void looksUpHistoricalVisitsWithoutStoredLocations() {
+    String ip = "114.114.114.114";
+    var expected = ipLocations.lookup(ip);
+    assertThat(expected).isNotNull();
+    jdbc.update("""
+            UPDATE t_page_view SET ip_country = '*', ip = ?
+            WHERE host = 'analytics.test' AND create_at >= '2026-11-02' AND create_at < '2026-11-03'
+            """, ip);
+
+    var body = mvc.get().uri("/api/statistics/visit-geography?from=2026-11-02&to=2026-11-02")
+            .assertThat().hasStatusOk().bodyJson();
+    body.extractingPath("$.locations[0].country").isEqualTo(expected.getCountry());
+    body.extractingPath("$.locations[0].pv").isEqualTo(3);
+    body.extractingPath("$.unknownPv").isEqualTo(0);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = { "?from=2026-11-03&to=2026-11-02", "?from=2026-11-02" })
   void rejectsInvalidRanges(String range) {
-    for (String type : new String[] { "pv", "os" }) {
+    for (String type : new String[] { "pv", "os", "visit-geography" }) {
       mvc.get().uri("/api/statistics/" + type + range).assertThat().hasStatus(400).bodyJson()
               .extractingPath("$.code").isEqualTo("request.date_range_invalid");
     }

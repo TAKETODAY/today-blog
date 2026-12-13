@@ -23,8 +23,10 @@ import { Alert, Button, Card, DatePicker, Empty, Spin } from 'antd';
 import moment from 'moment';
 import FieldStatistics from '../FieldStatistics';
 import PageViewStatistics from '../PageViewStatistics';
+import VisitMap from '../VisitMap';
 import { http } from '@/utils/http';
 import { useSiteTranslation } from '@/utils/use-site-translation';
+import styles from './style.less';
 
 const DATE_FORMAT = 'YYYY-MM-DD';
 
@@ -91,6 +93,7 @@ export default function Statistics({ loading }: { loading?: boolean }) {
   }, []);
 
   return <Card
+    className={styles.statistics}
     style={{ marginBottom: 24 }}
     title={t('workplace.analytics')}
     bordered={false}
@@ -98,7 +101,7 @@ export default function Statistics({ loading }: { loading?: boolean }) {
     bodyStyle={{ padding: 0 }}
     extra={
       <DatePicker.RangePicker
-        style={{ maxWidth: '52vw' }}
+        className={styles.range}
         value={range}
         open={pickerOpen}
         onOpenChange={setPickerOpen}
@@ -129,6 +132,7 @@ export default function Statistics({ loading }: { loading?: boolean }) {
       />
     }
   >
+    <VisitMap from={from} to={to}/>
     <StatisticsCharts from={from} to={to} onRestore={restoreRange}/>
   </Card>;
 }

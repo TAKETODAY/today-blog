@@ -1727,6 +1727,56 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/statistics/visit-geography:
+    get:
+      tags:
+        - 统计
+      summary: 按访问来源地区统计页面浏览量
+      description: |
+        按国家或地区、省份和城市汇总 PV，仅返回地区和计数。
+        `from` 和 `to` 必须同时提供，省略两者时统计全部记录。
+      parameters:
+        - $ref: '#/components/parameters/StatisticsFrom'
+        - $ref: '#/components/parameters/StatisticsTo'
+      security:
+        - BloggerAuth: []
+      responses:
+        '200':
+          description: 访问来源地区统计
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [locations, unknownPv]
+                properties:
+                  locations:
+                    type: array
+                    items:
+                      type: object
+                      required: [country, pv]
+                      properties:
+                        country:
+                          type: string
+                        province:
+                          type: string
+                          nullable: true
+                        city:
+                          type: string
+                          nullable: true
+                        pv:
+                          type: integer
+                          format: int64
+                  unknownPv:
+                    type: integer
+                    format: int64
+                    description: 无法定位到国家或地区的 PV
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
 components:
   parameters:
     StatisticsFrom:
