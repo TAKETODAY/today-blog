@@ -145,9 +145,9 @@ class InstallWizardTests {
                 insert into t_api_key (user_id, name, key_hash)
                 values (10, 'Old admin key', repeat('a', 64)), (11, 'Reader key', repeat('b', 64))
                 """);
-        flyway.target("4.0").load().migrate();
+         flyway.target("4.1").load().migrate();
 
-        try (var keys = statement.executeQuery("select count(*) from t_api_key where revoked_at is not null")) {
+         try (var keys = statement.executeQuery("select count(*) from t_api_key where revoked_at is not null and scopes = ''")) {
           assertThat(keys.next()).isTrue();
           assertThat(keys.getInt(1)).isEqualTo(2);
         }

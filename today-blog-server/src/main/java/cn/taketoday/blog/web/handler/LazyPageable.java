@@ -24,12 +24,11 @@ import java.io.Serializable;
 import java.util.Objects;
 
 import cn.taketoday.blog.config.BlogConfig;
-import cn.taketoday.blog.web.BloggerIdentityResolver;
-import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.util.StringUtils;
 import cn.taketoday.blog.web.Pageable;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
 import infra.aot.hint.MemberCategory;
 import infra.aot.hint.annotation.RegisterReflection;
 import infra.core.style.ToStringBuilder;
@@ -53,13 +52,13 @@ final class LazyPageable implements Pageable, Serializable {
 
   private final ServerHttpExchange request;
 
-  private final BloggerIdentityResolver identityResolver;
+  private final AuthenticationResolver identityResolver;
 
   private final String pageRequestParameterName;
 
   private final String pageSizeRequestParameterName;
 
-  public LazyPageable(BlogConfig blogConfig, BloggerIdentityResolver identityResolver,
+  public LazyPageable(BlogConfig blogConfig, AuthenticationResolver identityResolver,
           ServerHttpExchange request, String pageRequestParameterName, String pageSizeRequestParameterName) {
     this.blogConfig = blogConfig;
     this.identityResolver = identityResolver;
@@ -96,12 +95,8 @@ final class LazyPageable implements Pageable, Serializable {
           throw new ProblemException(CommonProblems.PAGE_SIZE_INVALID);
         }
 
-        if (size > blogConfig.maxPageSize) {
-          // 针对非博主的进行限制
-          Blogger loggedInBlogger = identityResolver.getLoggedInBlogger(request);
-          if (loggedInBlogger == null) {
-            throw new ProblemException(CommonProblems.PAGE_SIZE_EXCEEDED, blogConfig.maxPageSize);
-          }
+        if (size > blogConfig.maxPageSize && !identityResolver.isAuthenticated(request)) {
+          throw new ProblemException(CommonProblems.PAGE_SIZE_EXCEEDED, blogConfig.maxPageSize);
         }
       }
       return this.size = size;

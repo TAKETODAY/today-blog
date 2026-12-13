@@ -21,8 +21,8 @@ import org.jspecify.annotations.Nullable;
 
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.config.BlogConfig;
-import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.web.Pageable;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
 import infra.stereotype.Component;
 import infra.util.Assert;
 import infra.web.ServerHttpExchange;
@@ -38,15 +38,15 @@ public class PageableMethodArgumentResolver implements ParameterResolvingStrateg
 
   private final BlogConfig blogConfig;
 
-  private final BloggerIdentityResolver identityResolver;
+  private final AuthenticationResolver identityResolver;
 
   private String pageRequestParameterName = BlogConstant.PARAMETER_CURRENT;
 
   private String pageSizeRequestParameterName = BlogConstant.PARAMETER_SIZE;
 
-  public PageableMethodArgumentResolver(BlogConfig blogConfig, BloggerIdentityResolver identityResolver) {
+  public PageableMethodArgumentResolver(BlogConfig blogConfig, AuthenticationResolver identityResolver) {
     Assert.notNull(blogConfig, "BlogConfig is required");
-    Assert.notNull(identityResolver, "BloggerIdentityResolver is required");
+    Assert.notNull(identityResolver, "AuthenticationResolver is required");
     this.blogConfig = blogConfig;
     this.identityResolver = identityResolver;
   }

@@ -1,5 +1,5 @@
 /*
- * Copyright 2017 - 2025 the original author or authors.
+ * Copyright 2017 - 2026 the original author or authors.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -33,6 +33,7 @@ import lombok.RequiredArgsConstructor;
  * @since 2019-04-07 21:57
  */
 @Service
+@Deprecated
 @RequiredArgsConstructor
 public class BloggerService {
 
@@ -43,11 +44,18 @@ public class BloggerService {
   private volatile @Nullable Blogger blogger;
 
   public Blogger fetchBlogger() {
+    Blogger blogger = findCurrentAccount();
+    setBlogger(blogger);
+    Assert.state(blogger != null, "Blogger not set");
+    return blogger;
+  }
+
+  /**
+   * 直接查询当前站点账号，以确认账号仍然存在。
+   */
+  public @Nullable Blogger findCurrentAccount() {
     try (var iterator = entityManager.iterate(Blogger.class)) {
-      Blogger blogger = iterator.unique();
-      setBlogger(blogger);
-      Assert.state(blogger != null, "Blogger not set");
-      return blogger;
+      return iterator.unique();
     }
   }
 

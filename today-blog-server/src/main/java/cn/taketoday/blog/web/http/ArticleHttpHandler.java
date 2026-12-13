@@ -25,18 +25,19 @@ import java.util.stream.Collectors;
 
 import cn.taketoday.blog.model.Article;
 import cn.taketoday.blog.model.ArticleItem;
-import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.model.Label;
 import cn.taketoday.blog.model.enums.PostStatus;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ArticleProblems;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.LabelService;
-import cn.taketoday.blog.web.LoginInfo;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.ArticleFilterInterceptor;
 import cn.taketoday.blog.web.interceptor.RequestLimit;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
+import infra.web.HttpExchangeHolder;
+import infra.web.ServerHttpExchange;
 import infra.web.annotation.GET;
 import infra.web.annotation.Interceptor;
 import infra.web.annotation.PATCH;
@@ -64,6 +65,8 @@ class ArticleHttpHandler {
   private final LabelService labelService;
 
   private final ArticleService articleService;
+
+  private final AuthenticationResolver sessionResolver;
 
   /**
    * 获取主页文章列表
@@ -121,13 +124,13 @@ class ArticleHttpHandler {
    * 更新 PV
    *
    * @param id 文章ID
-   * @param author 博主
+   * @param exchange 当前请求
    */
   @RequestLimit(count = 2)
   @PATCH("/{id}/pv") // PATCH /api/articles/1560163530909/pv Referer
   public void updatePageView(@PathVariable("id") Long id,
-          @RequestHeader String Referer, @Nullable Blogger author) {
-    if (author == null) {
+          @RequestHeader String Referer, ServerHttpExchange exchange) {
+    if (!sessionResolver.isAuthenticated(exchange)) {
       articleService.updatePageView(id);
     }
   }
@@ -172,12 +175,11 @@ class ArticleHttpHandler {
    *
    * @param key 文章的密码，如果有的话
    * @param uri 文章地址
-   * @param loginInfo 自动注入登录信息
    * @return {@link Article}
    */
   @GET("/{uri}")
-  public Article detail(@Nullable String key, @PathVariable String uri, LoginInfo loginInfo) {
-    return getArticle(key, uri, loginInfo);
+  public Article detail(@Nullable String key, @PathVariable String uri) {
+    return getArticle(key, uri);
   }
 
   /**
@@ -188,16 +190,15 @@ class ArticleHttpHandler {
    *
    * @param key 文章的密码，如果有的话
    * @param uri 文章地址
-   * @param loginInfo 自动注入登录信息
    * @return 文章的 Markdown 原文
    */
   @GET(path = "/{uri}", produces = "text/markdown")
-  public String markdown(@Nullable String key, @PathVariable String uri, LoginInfo loginInfo) {
-    Article article = getArticle(key, uri, loginInfo);
+  public String markdown(@Nullable String key, @PathVariable String uri) {
+    Article article = getArticle(key, uri);
     return article.getMarkdown();
   }
 
-  private Article getArticle(@Nullable String key, String uri, LoginInfo loginInfo) {
+  private Article getArticle(@Nullable String key, String uri) {
     uri = processURI(uri);
     Article article = articleService.getByURI(uri);
     if (article == null) {
@@ -211,7 +212,7 @@ class ArticleHttpHandler {
       }
     }
 
-    if (loginInfo.isBloggerLoggedIn()) {
+    if (sessionResolver.hasBrowserSession(HttpExchangeHolder.required())) {
       return article;
     }
 

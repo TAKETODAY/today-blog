@@ -138,7 +138,8 @@ class PasskeyHttpHandlerTests {
     mvc.get().uri(BASE + "/settings").header(HEADER_AUTHENTICATION_INFO, owner)
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.enabled").isEqualTo(false);
     var key = mvc.post().uri("/api/console/api-keys").header(HEADER_AUTHENTICATION_INFO, owner)
-            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"settings-boundary\"}").exchange();
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"settings-boundary\",\"scopes\":[\"article:read\"]}").exchange();
     String apiKey = JsonMapper.builder().build().readTree(key.getResponse().getContentAsByteArray()).path("value").asString();
     mvc.get().uri(BASE + "/settings").header("X-API-Key", apiKey).assertThat().hasStatus(404);
     for (String name : SETTING_NAMES) {
@@ -181,7 +182,7 @@ class PasskeyHttpHandlerTests {
             .content("""
                     {"email":"passkey@example.test","password":"backup password"}
                     """).exchange();
-    assertThat(login).hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(bloggerId);
+    assertThat(login).hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo("passkey@example.test");
     assertThat(new String(login.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8))
             .doesNotContain("\"blogger\"", "\"bloggerAccount\"");
     String token = login.getResponse().getHeader(HEADER_AUTHENTICATION_INFO);
@@ -201,7 +202,7 @@ class PasskeyHttpHandlerTests {
             .assertThat().hasStatusOk().bodyJson().extractingPath("$[0].userAgent").isEqualTo("Test browser");
 
     mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
-            .assertThat().hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(bloggerId);
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo("passkey@example.test");
     mvc.put().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, token)
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Updated blogger\"}")
             .assertThat().hasStatusOk().bodyJson().extractingPath("$.name").isEqualTo("Updated blogger");
@@ -253,7 +254,7 @@ class PasskeyHttpHandlerTests {
   }
 
   @Test
-  void rejectsOrdinaryUserPasswordAndInvalidatesAnExistingUserOnlySession() {
+  void rejectsOrdinaryUserPasswordAndTreatsLegacySessionsAsAnonymous() {
     var session = sessions.retrieveSession("ordinary-password");
     session.setAttribute("userInfo", 123L);
     var login = mvc.post().uri("/api/auth").queryParam("v2", "")
@@ -266,7 +267,14 @@ class PasskeyHttpHandlerTests {
     assertThat(loginMails()).isEmpty();
 
     mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, session.getId()).assertThat().hasStatus(204);
-    assertThat(session.isExpired()).isTrue();
+    mvc.get().uri(BASE).header(HEADER_AUTHENTICATION_INFO, session.getId()).assertThat().hasStatus(401);
+    assertThat(session.isExpired()).isFalse();
+
+    var legacyBlogger = sessions.retrieveSession("legacy-blogger");
+    legacyBlogger.setAttribute("bloggerInfo", new Blogger(bloggerId));
+    mvc.get().uri("/api/auth").header(HEADER_AUTHENTICATION_INFO, legacyBlogger.getId()).assertThat().hasStatus(204);
+    mvc.get().uri(BASE).header(HEADER_AUTHENTICATION_INFO, legacyBlogger.getId()).assertThat().hasStatus(401);
+    assertThat(legacyBlogger.isExpired()).isFalse();
   }
 
   @Test
@@ -336,12 +344,13 @@ class PasskeyHttpHandlerTests {
   @Test
   void bloggerApiKeyWorksIndependentlyButCannotManagePasskeys() {
     var key = mvc.post().uri("/api/console/api-keys").header(HEADER_AUTHENTICATION_INFO, bloggerSession("key-owner"))
-            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"automation\"}").exchange();
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"automation\",\"scopes\":[\"article:read\"]}").exchange();
     assertThat(key).hasStatus(201);
     var json = JsonMapper.builder().build().readTree(key.getResponse().getContentAsByteArray());
     assertThat(json.path("apiKey").has("bloggerId")).isFalse();
     String token = json.path("value").asString();
-    mvc.get().uri("/api/console/api-keys").header("X-API-Key", token).assertThat().hasStatusOk();
+    mvc.get().uri("/api/console/articles").header("X-API-Key", token).assertThat().hasStatusOk();
     mvc.get().uri(BASE).header("X-API-Key", token).assertThat().hasStatus(404);
   }
 
@@ -424,7 +433,7 @@ class PasskeyHttpHandlerTests {
 
     mvc.post().uri(BASE + "/login").header("Origin", ORIGIN).header(HEADER_AUTHENTICATION_INFO, session)
             .contentType(MediaType.APPLICATION_JSON).content(assertion.toString())
-            .assertThat().hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(bloggerId);
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo("passkey@example.test");
     assertThat(credentials.lookup(credentialId)).get().extracting(PasskeyRepository.Credential::signatureCount)
             .isEqualTo(4L);
     assertThat(loginMails()).singleElement().satisfies(mail -> {

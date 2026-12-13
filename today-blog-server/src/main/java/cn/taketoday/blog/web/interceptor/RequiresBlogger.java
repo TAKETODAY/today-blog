@@ -25,19 +25,16 @@ import java.lang.annotation.Target;
 import infra.web.annotation.Interceptor;
 
 /**
- * 标记需要博主权限才能访问的资源。
- * <p>
- * 该注解用于类或方法级别，表示只有经过认证且拥有博主角色的用户才能访问被标记的资源。
- * 当请求到达时，{@link BloggerInterceptor} 拦截器将检查当前用户是否具有相应的权限。
- * </p>
+ * 保护类或方法，默认仅接受已认证的博主浏览器会话。
+ * 方法可以通过 {@link AllowsApiKey} 允许持有所需作用域的 API Key 访问。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
- * @see BloggerInterceptor
+ * @see BloggerAuthorizationInterceptor
  * @since 4.0 2022/8/11 08:52
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE, ElementType.METHOD })
-@Interceptor(BloggerInterceptor.class)
+@Interceptor(BloggerAuthorizationInterceptor.class)
 public @interface RequiresBlogger {
 
 }

@@ -22,8 +22,10 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Set;
 
 import cn.taketoday.blog.model.ApiKey;
+import cn.taketoday.blog.model.enums.ApiKeyScope;
 import cn.taketoday.blog.service.ApiKeyService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,22 +45,31 @@ class ApiKeyConsoleHttpHandlerTests {
   @Test
   void createReturnsSecretFromService() {
     ApiKey key = new ApiKey();
+    key.setId(7L);
+    key.setScopeValues("article:read");
     ApiKeyConsoleHttpHandler.CreateApiKeyRequest request = new ApiKeyConsoleHttpHandler.CreateApiKeyRequest();
     request.name = "automation";
-    when(service.create("automation")).thenReturn(new ApiKeyService.CreatedApiKey(key, "tbk_secret"));
+    request.scopes = List.of("article:read");
+    var scopes = Set.of(ApiKeyScope.ARTICLE_READ);
+    when(service.create("automation", scopes)).thenReturn(new ApiKeyService.CreatedApiKey(key, "tbk_secret"));
 
     ApiKeyConsoleHttpHandler.CreatedApiKey response = handler.create(request);
 
-    assertThat(response.apiKey()).isSameAs(key);
+    assertThat(response.apiKey().scopes()).containsExactly("article:read");
     assertThat(response.value()).isEqualTo("tbk_secret");
-    verify(service).create("automation");
+    verify(service).create("automation", scopes);
   }
 
   @Test
   void listsSiteKeys() {
-    List<ApiKey> keys = List.of(new ApiKey());
-    when(service.list()).thenReturn(keys);
-    assertThat(handler.list()).isSameAs(keys);
+    ApiKey key = new ApiKey();
+    key.setId(7L);
+    key.setName("automation");
+    when(service.list()).thenReturn(List.of(key));
+    assertThat(handler.list()).singleElement().satisfies(view -> {
+      assertThat(view.name()).isEqualTo("automation");
+      assertThat(view.scopes()).isEmpty();
+    });
   }
 
   @Test
@@ -76,13 +87,15 @@ class ApiKeyConsoleHttpHandlerTests {
   @Test
   void responsesDoNotExposeStoredDigest() throws Exception {
     ApiKey key = new ApiKey();
+    key.setId(7L);
     key.setName("automation");
     key.setKeyHash("private-digest");
     JsonMapper mapper = JsonMapper.builder().build();
 
-    assertThat(mapper.writeValueAsString(List.of(key)))
+    var view = ApiKeyConsoleHttpHandler.ApiKeyView.from(key);
+    assertThat(mapper.writeValueAsString(List.of(view)))
             .contains("automation").doesNotContain("keyHash", "private-digest", "tbk_secret");
-    assertThat(mapper.writeValueAsString(new ApiKeyConsoleHttpHandler.CreatedApiKey(key, "tbk_secret")))
+    assertThat(mapper.writeValueAsString(new ApiKeyConsoleHttpHandler.CreatedApiKey(view, "tbk_secret")))
             .contains("tbk_secret").doesNotContain("keyHash", "private-digest");
   }
 }

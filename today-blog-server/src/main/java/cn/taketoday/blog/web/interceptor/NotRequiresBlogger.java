@@ -28,14 +28,14 @@ import java.lang.annotation.Target;
 import infra.web.annotation.Interceptor;
 
 /**
- * 排除 BloggerInterceptor
+ * 排除 {@link BloggerAuthorizationInterceptor}。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2023/2/12 12:49
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
-@Interceptor(exclude = BloggerInterceptor.class)
+@Interceptor(exclude = BloggerAuthorizationInterceptor.class)
 public @interface NotRequiresBlogger {
 
 }

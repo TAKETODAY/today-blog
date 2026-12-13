@@ -12,26 +12,24 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see [https://www.gnu.org/licenses/]
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.web.http;
+package cn.taketoday.blog.web.security;
 
-import org.jspecify.annotations.Nullable;
-
-import cn.taketoday.blog.model.Blogger;
+import java.security.Principal;
 
 /**
- * 后台登录响应，仅包含可公开给当前会话的博主资料。
+ * 以稳定的账号 ID 标识已认证的博主。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
- * @since 4.0 2026/12/08
+ * @since 4.0 2026/12/13
  */
-public record BloggerSessionView(int id, @Nullable String name,
-        @Nullable String email, @Nullable String avatar, @Nullable String introduce) {
+public record BloggerPrincipal(String email) implements Principal {
 
-  public static BloggerSessionView from(Blogger account) {
-    return new BloggerSessionView(account.getId(),
-            account.getName(), account.getEmail(), account.getImage(), account.getIntroduce());
+  @Override
+  public String getName() {
+    return email;
   }
+
 }

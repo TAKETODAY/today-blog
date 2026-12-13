@@ -28,6 +28,7 @@ import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.LabelService;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
+import cn.taketoday.blog.web.interceptor.AllowsApiKey;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.context.ApplicationEventPublisher;
 import infra.http.HttpStatus;
@@ -44,6 +45,9 @@ import infra.web.annotation.ResponseStatus;
 import infra.web.annotation.RestController;
 import lombok.CustomLog;
 import lombok.RequiredArgsConstructor;
+
+import static cn.taketoday.blog.model.enums.ApiKeyScope.ARTICLE_READ;
+import static cn.taketoday.blog.model.enums.ApiKeyScope.ARTICLE_WRITE;
 
 /**
  * 后台接口
@@ -68,6 +72,7 @@ class ArticleConsoleHttpHandler {
    * 查询 文章列表 API
    */
   @GET
+  @AllowsApiKey(ARTICLE_READ)
   public Pagination<Article> articles(ArticleConditionForm from, Pageable pageable) {
     return articleService.search(from, pageable);
   }
@@ -76,6 +81,7 @@ class ArticleConsoleHttpHandler {
    * 创建文章 API
    */
   @POST
+  @AllowsApiKey(ARTICLE_WRITE)
   @ResponseStatus(HttpStatus.CREATED)
   @Logging(title = "创建文章", content = "标题: [#{#form.title}]")
   public void create(@RequestBody ArticleForm form) {
@@ -96,6 +102,7 @@ class ArticleConsoleHttpHandler {
    * 更新 API
    */
   @PUT("/{id}")
+  @AllowsApiKey(ARTICLE_WRITE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Logging(title = "更新文章", content = "更新文章: [#{#from.title}]")
   public void update(@PathVariable("id") long id, @RequestBody ArticleForm from) {
@@ -113,12 +120,14 @@ class ArticleConsoleHttpHandler {
    * @since 3.2
    */
   @PUT(path = "/{id}", params = "status")
+  @AllowsApiKey(ARTICLE_WRITE)
   @Logging(title = "更新文章状态", content = "更新文章：《#{@articleService.getById(#id)?.title}》状态为：[#{#status.description}]")
   public void updateStatus(@PathVariable Long id, PostStatus status) {
     articleService.updateStatusById(status, id);
   }
 
   @PUT(path = "/{id}", params = "pinned")
+  @AllowsApiKey(ARTICLE_WRITE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Logging(title = "更新文章置顶", content = "文章: [#{#id}]，置顶: [#{#pinned}]")
   public void updatePinned(@PathVariable long id, @RequestParam boolean pinned) {
@@ -129,6 +138,7 @@ class ArticleConsoleHttpHandler {
    * 删除 API
    */
   @DELETE("/{id}")
+  @AllowsApiKey(ARTICLE_WRITE)
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Logging(title = "删除文章", content = "删除文章: [#{#id}]")
   public void delete(@PathVariable Long id) {

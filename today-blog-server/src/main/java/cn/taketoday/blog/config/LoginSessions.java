@@ -113,7 +113,7 @@ public class LoginSessions {
     List<Session> active = new ArrayList<>();
     for (String id : sessionManager.getSessionIds()) {
       Session session = sessionManager.getSession(id);
-      if (session != null && isBloggerAuthenticated(session)) {
+      if (isBloggerAuthenticated(session)) {
         active.add(session);
       }
     }

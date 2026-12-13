@@ -52,19 +52,4 @@ export default class UserService {
     return http.delete('/api/auth')
   }
 
-  updateAvatar(data) {
-    return http.put('/api/auth?avatar', data)
-  }
-
-  updateInfo(data) {
-    return http.put('/api/auth', data)
-  }
-
-  updateEmail(data) {
-    return http.put('/api/auth?email-mobile-phone', data)
-  }
-
-  updatePassword(data) {
-    return http.put('/api/auth?password', data)
-  }
 }

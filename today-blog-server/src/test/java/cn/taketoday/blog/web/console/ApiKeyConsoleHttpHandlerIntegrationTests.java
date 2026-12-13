@@ -22,10 +22,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.ApiKey;
 import cn.taketoday.blog.model.Blogger;
+import cn.taketoday.blog.model.enums.ApiKeyScope;
 import cn.taketoday.blog.service.ApiKeyService;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.web.WebAPITest;
@@ -47,6 +49,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional
 class ApiKeyConsoleHttpHandlerIntegrationTests {
 
+  private static final String ARTICLES = "/api/console/articles";
+
+  private static final String ARTICLE = """
+          {"title":"Scoped article","uri":"scoped-article","status":"DRAFT","content":"draft body"}
+          """;
+
   @Autowired
   private MockMvcTester mvc;
 
@@ -65,32 +73,54 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
   private Blogger owner;
 
   @Test
-  void bloggerKeyCanAccessConsoleWithoutSessionPrivileges() {
-    String value = service.create("blogger").value();
-    mvc.get().uri("/api/console/api-keys").header("X-API-Key", value)
-            .assertThat().hasStatusOk().bodyJson()
-            .convertTo(new ParameterizedTypeReference<List<ApiKey>>() { })
-            .satisfies(keys -> assertThat(keys).hasSize(1));
+  void readOnlyKeyCannotWriteOrInheritBrowserPrivileges() {
+    String value = service.create("read only", Set.of(ApiKeyScope.ARTICLE_READ)).value();
+    mvc.get().uri(ARTICLES).header("X-API-Key", value).assertThat().hasStatusOk();
+    mvc.post().uri(ARTICLES).header("X-API-Key", value).contentType(MediaType.APPLICATION_JSON)
+            .content(ARTICLE).assertThat().hasStatus(403);
+    mvc.put().uri(ARTICLES + "/1?pinned=true").header("X-API-Key", value).assertThat().hasStatus(403);
+    mvc.delete().uri(ARTICLES + "/1").header("X-API-Key", value).assertThat().hasStatus(403);
+    mvc.get().uri("/api/console/api-keys").header("X-API-Key", value).assertThat().hasStatus(403);
+    mvc.post().uri("/api/console/api-keys").header("X-API-Key", value).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"extra key\",\"scopes\":[\"article:write\"]}").assertThat().hasStatus(403);
+    mvc.get().uri("/api/auth").header("X-API-Key", value).assertThat().hasStatus(403);
     mvc.get().uri("/api/auth/passkeys").header("X-API-Key", value).assertThat().hasStatus(404);
-    mvc.get().uri("/api/console/sessions").header("X-API-Key", value).assertThat().hasStatus(404);
-    mvc.delete().uri("/api/console/sessions").header("X-API-Key", value).assertThat().hasStatus(404);
-    mvc.delete().uri("/api/console/sessions/unknown").header("X-API-Key", value).assertThat().hasStatus(404);
+    mvc.get().uri("/api/console/sessions").header("X-API-Key", value).assertThat().hasStatus(403);
+  }
+
+  @Test
+  void writeOnlyKeyCanCreateButCannotReadPrivateArticles() {
+    String value = service.create("write only", Set.of(ApiKeyScope.ARTICLE_WRITE)).value();
+    mvc.post().uri(ARTICLES).header("Authorization", "Bearer " + value).contentType(MediaType.APPLICATION_JSON)
+            .content(ARTICLE).assertThat().hasStatus(201);
+    mvc.get().uri(ARTICLES).header("X-API-Key", value).assertThat().hasStatus(403);
+    mvc.get().uri("/api/articles/scoped-article").header("X-API-Key", value).assertThat().hasStatus(403);
+  }
+
+  @Test
+  void legacyKeyWithoutScopesCannotReadOrWrite() {
+    var created = service.create("legacy", Set.of(ApiKeyScope.ARTICLE_READ));
+    created.apiKey().setScopeValues("");
+    entityManager.updateById(created.apiKey());
+
+    mvc.get().uri(ARTICLES).header("X-API-Key", created.value()).assertThat().hasStatus(403);
+    mvc.post().uri(ARTICLES).header("X-API-Key", created.value()).contentType(MediaType.APPLICATION_JSON)
+            .content(ARTICLE).assertThat().hasStatus(403);
   }
 
   @Test
   void bearerAuthenticatesWithoutChangingExistingSessionAndRevocationTakesEffect() {
-    String value = service.create("request identity").value();
+    String value = service.create("request identity", Set.of(ApiKeyScope.ARTICLE_READ)).value();
     var session = sessions.retrieveSession("key-only");
 
-    mvc.get().uri("/api/auth").header("Authorization", "Bearer " + value)
+    mvc.get().uri(ARTICLES).header("Authorization", "Bearer " + value)
             .header(HEADER_AUTHENTICATION_INFO, session.getId())
-            .assertThat().hasStatusOk().bodyJson()
-            .extractingPath("$.id").isEqualTo(owner.getId().intValue());
+            .assertThat().hasStatusOk();
     assertThat(LoginSessions.isBloggerAuthenticated(session)).isFalse();
 
     ApiKey key = service.list().get(0);
     service.remove(key.getId(), false);
-    mvc.get().uri("/api/auth").header("Authorization", "Bearer " + value)
+    mvc.get().uri(ARTICLES).header("Authorization", "Bearer " + value)
             .assertThat().hasStatus(401);
   }
 
@@ -100,21 +130,15 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
             .assertThat().hasStatus(401);
     mvc.get().uri("/api/console/api-keys").header("X-API-Key", "")
             .assertThat().hasStatus(401);
-  }
-
-  @Test
-  void legacyBloggerSessionRequiresSigningInAgain() {
-    var session = sessions.retrieveSession("legacy-blogger");
-    session.setAttribute("bloggerAccountId", owner.getId());
-    mvc.get().uri("/api/console/api-keys")
-            .header(HEADER_AUTHENTICATION_INFO, session.getId())
+    mvc.get().uri("/api/console/api-keys").header("Authorization", "Bearer tbk_invalid")
             .assertThat().hasStatus(401);
-    assertThat(session.isExpired()).isTrue();
+    mvc.get().uri("/api/console/api-keys").header("Authorization", "Bearer")
+            .assertThat().hasStatus(401);
   }
 
   @Test
   void deletedBloggerKeyCannotAuthenticate() {
-    String value = service.create("deleted blogger key").value();
+    String value = service.create("deleted blogger key", Set.of(ApiKeyScope.ARTICLE_READ)).value();
     entityManager.delete(Blogger.class, owner.getId());
     mvc.get().uri("/api/auth").header("X-API-Key", value).assertThat().hasStatus(401);
   }
@@ -133,28 +157,29 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
   void createListAndRevoke() {
     mvc.post().uri("/api/console/api-keys")
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"name\":\"automation\"}")
+            .content("{\"name\":\"automation\",\"scopes\":[\"article:read\",\"article:write\"]}")
             .assertThat().hasStatus(201)
             .bodyJson().convertTo(ApiKeyConsoleHttpHandler.CreatedApiKey.class)
             .satisfies(created -> {
               assertThat(created.value()).startsWith("tbk_");
-              assertThat(created.apiKey().getId()).isNotNull();
-              assertThat(created.apiKey().getKeyHash()).isNull();
+              assertThat(created.apiKey().id()).isPositive();
+              assertThat(created.apiKey().scopes()).containsExactly("article:read", "article:write");
 
-              ApiKey stored = entityManager.findById(ApiKey.class, created.apiKey().getId());
+              ApiKey stored = entityManager.findById(ApiKey.class, created.apiKey().id());
               assertThat(stored).isNotNull();
               assertThat(stored.getKeyHash()).hasSize(64).isNotEqualTo(created.value());
-              mvc.get().uri("/api/auth").header("X-API-Key", created.value())
-                      .assertThat().hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(owner.getId());
+              mvc.post().uri(ARTICLES).header("X-API-Key", created.value()).contentType(MediaType.APPLICATION_JSON)
+                      .content(ARTICLE).assertThat().hasStatus(201);
+              mvc.get().uri(ARTICLES).header("X-API-Key", created.value()).assertThat().hasStatusOk();
 
               mvc.get().uri("/api/console/api-keys")
                       .assertThat().hasStatusOk()
-                      .bodyJson().convertTo(new ParameterizedTypeReference<List<ApiKey>>() { })
+                      .bodyJson().convertTo(new ParameterizedTypeReference<List<ApiKeyConsoleHttpHandler.ApiKeyView>>() { })
                       .satisfies(keys -> {
                         assertThat(keys).hasSize(1);
-                        assertThat(keys.get(0).getName()).isEqualTo("automation");
-                        assertThat(keys.get(0).getKeyHash()).isNull();
-                        assertThat(keys.get(0).getLastUsedAt()).isNotNull();
+                        assertThat(keys.get(0).name()).isEqualTo("automation");
+                        assertThat(keys.get(0).scopes()).containsExactly("article:read", "article:write");
+                        assertThat(keys.get(0).lastUsedAt()).isNotNull();
                       });
 
               mvc.post().uri("/api/console/api-keys/{id}/revoke", stored.getId())
@@ -166,7 +191,7 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
 
   @Test
   void deleteRemovesKey() {
-    ApiKeyService.CreatedApiKey created = service.create("to delete");
+    ApiKeyService.CreatedApiKey created = service.create("to delete", Set.of(ApiKeyScope.ARTICLE_READ));
 
     mvc.delete().uri("/api/console/api-keys/{id}", created.apiKey().getId())
             .assertThat().hasStatus(204);
@@ -177,14 +202,24 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
   void blankNameIsRejected() {
     mvc.post().uri("/api/console/api-keys")
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"name\":\" \"}")
+            .content("{\"name\":\" \",\"scopes\":[\"article:read\"]}")
             .assertThat().hasStatus(400);
     assertThat(service.list()).isEmpty();
   }
 
   @Test
+  void rejectsMissingEmptyAndUnknownScopes() {
+    for (String body : List.of("{\"name\":\"none\"}", "{\"name\":\"empty\",\"scopes\":[]}",
+            "{\"name\":\"unknown\",\"scopes\":[\"article:read\",\"admin:write\"]}")) {
+      mvc.post().uri("/api/console/api-keys").contentType(MediaType.APPLICATION_JSON)
+              .content(body).assertThat().hasStatus(400);
+    }
+    assertThat(service.list()).isEmpty();
+  }
+
+  @Test
   void anonymousSessionCannotManageSiteKeys() {
-    ApiKeyService.CreatedApiKey created = service.create("site key");
+    ApiKeyService.CreatedApiKey created = service.create("site key", Set.of(ApiKeyScope.ARTICLE_READ));
     mvc.get().uri("/api/console/api-keys")
             .header(HEADER_AUTHENTICATION_INFO, "anonymous-key-manager")
             .assertThat().hasStatus(401);

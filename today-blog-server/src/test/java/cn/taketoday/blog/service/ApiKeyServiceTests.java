@@ -28,8 +28,10 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import cn.taketoday.blog.model.ApiKey;
+import cn.taketoday.blog.model.enums.ApiKeyScope;
 import infra.persistence.EntityManager;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,11 +52,13 @@ class ApiKeyServiceTests {
 
   @Test
   void createStoresDigestAndReturnsDistinctSecrets() throws Exception {
-    ApiKeyService.CreatedApiKey first = service.create("automation");
-    ApiKeyService.CreatedApiKey second = service.create("automation");
+    var scopes = Set.of(ApiKeyScope.ARTICLE_READ);
+    ApiKeyService.CreatedApiKey first = service.create("automation", scopes);
+    ApiKeyService.CreatedApiKey second = service.create("automation", scopes);
 
     assertThat(first.value()).startsWith("tbk_").isNotEqualTo(second.value());
     assertThat(first.apiKey().getName()).isEqualTo("automation");
+    assertThat(first.apiKey().scopes()).containsExactly(ApiKeyScope.ARTICLE_READ);
     assertThat(first.apiKey().getCreatedAt()).isNotNull();
     assertThat(first.apiKey().getKeyHash()).isEqualTo(digest(first.value()))
             .isNotEqualTo(first.value());
@@ -103,7 +107,7 @@ class ApiKeyServiceTests {
     assertThat(key.getLastUsedAt()).isNotNull();
     verify(entities).updateById(org.mockito.ArgumentMatchers.argThat((ApiKey update) ->
             update.getId().equals(key.getId()) && update.getLastUsedAt().equals(key.getLastUsedAt())
-                    && update.getRevokedAt() == null && update.getKeyHash() == null));
+                    && update.getRevokedAt() == null && update.getKeyHash() == null && update.getScopeValues() == null));
   }
 
   @Test

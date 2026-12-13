@@ -27,8 +27,8 @@ import cn.taketoday.blog.model.PageView;
 import cn.taketoday.blog.service.IpLocationService;
 import cn.taketoday.blog.util.BlogUtils;
 import cn.taketoday.blog.util.StringUtils;
-import cn.taketoday.blog.web.LoginInfo;
 import cn.taketoday.blog.web.interceptor.RequestLimit;
+import cn.taketoday.blog.web.security.Authentication;
 import eu.bitwalker.useragentutils.Browser;
 import eu.bitwalker.useragentutils.UserAgent;
 import eu.bitwalker.useragentutils.Version;
@@ -60,9 +60,8 @@ class PageViewHttpHandler {
 
   @POST
   @RequestLimit(count = 5)
-  public void create(@Nullable String referer, ServerHttpExchange request, LoginInfo loginInfo) {
-    if (!loginInfo.isBloggerLoggedIn()) {
-
+  public void create(@Nullable String referer, ServerHttpExchange request, Authentication authentication) {
+    if (!authentication.isAuthenticated()) {
       String url = request.getHeader(HttpHeaders.REFERER);
       if (StringUtils.isEmpty(url)) {
         return;

@@ -27,12 +27,15 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import cn.taketoday.blog.model.ApiKey;
+import cn.taketoday.blog.model.enums.ApiKeyScope;
 import infra.persistence.EntityManager;
 import infra.stereotype.Service;
 import infra.transaction.annotation.Transactional;
+import infra.util.StringUtils;
 
 /**
  * API Key 创建、验证和撤销服务。
@@ -51,20 +54,24 @@ public class ApiKeyService {
   }
 
   @Transactional
-  public CreatedApiKey create(String name) {
+  public CreatedApiKey create(String name, Set<ApiKeyScope> scopes) {
+    if (scopes.isEmpty()) {
+      throw new IllegalArgumentException("At least one API Key scope is required");
+    }
     ApiKey apiKey = new ApiKey();
     String value = PREFIX + UUID.randomUUID().toString().replace("-", "")
             + Long.toUnsignedString(RANDOM.nextLong(), 36);
 
     apiKey.setName(name);
     apiKey.setKeyHash(hash(value));
+    apiKey.setScopeValues(ApiKeyScope.encode(scopes));
     apiKey.setCreatedAt(Instant.now());
     entityManager.persist(apiKey);
     return new CreatedApiKey(apiKey, value);
   }
 
   public @Nullable ApiKey findActive(@Nullable String value) {
-    if (value == null || value.isBlank()) {
+    if (StringUtils.isBlank(value)) {
       return null;
     }
     ApiKey apiKey = entityManager.findFirst(ApiKey.class, Map.of("keyHash", hash(value)));
@@ -102,7 +109,7 @@ public class ApiKeyService {
   }
 
   public static @Nullable String extractValue(@Nullable String authorization, @Nullable String apiKey) {
-    if (apiKey != null && !apiKey.isBlank()) {
+    if (StringUtils.hasText(apiKey)) {
       return apiKey;
     }
     if (authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {

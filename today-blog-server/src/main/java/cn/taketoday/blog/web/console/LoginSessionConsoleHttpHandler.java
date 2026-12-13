@@ -22,8 +22,10 @@ import java.util.List;
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
+import cn.taketoday.blog.web.security.Authentication;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
+import cn.taketoday.blog.web.security.SessionAuthentication;
 import infra.http.HttpHeaders;
 import infra.http.HttpStatus;
 import infra.session.Session;
@@ -50,7 +52,7 @@ class LoginSessionConsoleHttpHandler {
 
   private final LoginSessions loginSessions;
 
-  private final BloggerIdentityResolver identities;
+  private final AuthenticationResolver identities;
 
   @GET
   public List<LoginSessions.SessionView> list(ServerHttpExchange exchange) {
@@ -71,13 +73,10 @@ class LoginSessionConsoleHttpHandler {
 
   private Session getCurrentSession(ServerHttpExchange exchange) {
     exchange.setHeader(HttpHeaders.CACHE_CONTROL, HttpHeaders.NO_STORE);
-    if (identities.usesApiKey(exchange)) {
-      throw new ProblemException(CommonProblems.NOT_FOUND);
+    Authentication authentication = identities.resolve(exchange);
+    if (authentication instanceof SessionAuthentication browser) {
+      return browser.session();
     }
-    Session session = exchange.getSession(false);
-    if (!LoginSessions.isBloggerAuthenticated(session)) {
-      throw new ProblemException(CommonProblems.AUTH_REQUIRED);
-    }
-    return session;
+    throw new ProblemException(CommonProblems.AUTH_REQUIRED);
   }
 }

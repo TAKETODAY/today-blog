@@ -20,7 +20,10 @@ package cn.taketoday.blog.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Set;
 
+import cn.taketoday.blog.model.enums.ApiKeyScope;
 import infra.persistence.annotation.Column;
 import infra.persistence.annotation.Table;
 import lombok.Getter;
@@ -40,6 +43,10 @@ public class ApiKey extends BasicGeneratedIdModel {
   @Column("key_hash")
   private String keyHash;
 
+  @JsonIgnore
+  @Column("scopes")
+  private String scopeValues;
+
   @Column("created_at")
   private Instant createdAt;
 
@@ -51,6 +58,19 @@ public class ApiKey extends BasicGeneratedIdModel {
 
   public boolean revoked() {
     return revokedAt != null;
+  }
+
+  public Set<ApiKeyScope> scopes() {
+    if (scopeValues == null || scopeValues.isEmpty()) {
+      return Set.of();
+    }
+    try {
+      return ApiKeyScope.parse(List.of(scopeValues.split(",", -1)));
+    }
+    catch (IllegalArgumentException ex) {
+      // 无法识别的存储值不得授予任何权限。
+      return Set.of();
+    }
   }
 
 }

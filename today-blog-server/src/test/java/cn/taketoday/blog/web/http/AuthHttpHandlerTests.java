@@ -19,13 +19,14 @@ package cn.taketoday.blog.web.http;
 
 import org.junit.jupiter.api.Test;
 
-import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.web.LoginInfo;
+import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
 import infra.http.HttpStatus;
 import infra.http.MediaType;
 import infra.test.web.mock.assertj.MockMvcTester;
+
+import static infra.session.HeaderSessionIdResolver.HEADER_AUTHENTICATION_INFO;
 
 @WebAPITest
 class AuthHttpHandlerTests {
@@ -33,24 +34,21 @@ class AuthHttpHandlerTests {
   @Autowired
   private MockMvcTester mvc;
 
+  @Autowired
+  private BloggerService bloggers;
+
   @Test
   void anonymousSessionProbeReturnsNoContent() {
     mvc.get().uri("/api/auth")
-            .requestAttr(LoginInfo.class.getName(), new LoginInfo())
+            .header(HEADER_AUTHENTICATION_INFO, "anonymous-auth")
             .assertThat().hasStatus(HttpStatus.NO_CONTENT).body().isEmpty();
   }
 
   @Test
   void authenticatedSessionProbeReturnsBlogger() {
-    Blogger blogger = new Blogger(42);
-    blogger.setName("tester");
-    LoginInfo identity = new LoginInfo();
-    identity.setBlogger(blogger);
-
     mvc.get().uri("/api/auth")
-            .requestAttr(LoginInfo.class.getName(), identity)
             .assertThat().hasStatusOk().bodyJson()
-            .extractingPath("$.name").isEqualTo("tester");
+            .extractingPath("$.email").isEqualTo(bloggers.findCurrentAccount().getEmail());
   }
 
   @Test
@@ -61,7 +59,7 @@ class AuthHttpHandlerTests {
   @Test
   void anonymousProfileUpdateStillRequiresAuthentication() {
     mvc.put().uri("/api/auth")
-            .requestAttr(LoginInfo.class.getName(), new LoginInfo())
+            .header(HEADER_AUTHENTICATION_INFO, "anonymous-auth")
             .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"tester\"}")
             .assertThat().hasStatus(HttpStatus.UNAUTHORIZED);
   }

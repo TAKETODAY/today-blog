@@ -2,15 +2,15 @@ import React, { useRef, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-layout';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Form, Input, message, Modal, Popconfirm, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Checkbox, Form, Input, message, Modal, Popconfirm, Space, Tag, Typography } from 'antd';
 import { format } from '@/utils';
 import { useSiteTranslation } from '@/utils/use-site-translation';
-import { ApiKeyItem, CreatedApiKey, createApiKey, deleteApiKey, listApiKeys, revokeApiKey } from './service';
+import { ApiKeyItem, ApiKeyScope, CreatedApiKey, createApiKey, deleteApiKey, listApiKeys, revokeApiKey } from './service';
 
 const ApiKeyManagement: React.FC = () => {
   const t = useSiteTranslation();
   const actionRef = useRef<ActionType>();
-  const [form] = Form.useForm<{ name: string }>();
+  const [form] = Form.useForm<{ name: string; scopes: ApiKeyScope[] }>();
   const [createVisible, setCreateVisible] = useState(false);
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<CreatedApiKey | null>(null);
@@ -22,7 +22,7 @@ const ApiKeyManagement: React.FC = () => {
     if (!values) return;
     setCreating(true);
     try {
-      const result = await createApiKey(values.name.trim());
+      const result = await createApiKey(values.name.trim(), values.scopes);
       setCreated(result);
       setCreateVisible(false);
       form.resetFields();
@@ -62,6 +62,12 @@ const ApiKeyManagement: React.FC = () => {
 
   const columns: ProColumns<ApiKeyItem>[] = [
     { title: t('apiKeys.name'), dataIndex: 'name', ellipsis: true },
+    {
+      title: t('apiKeys.scopes'),
+      render: (_, item) => item.scopes.length > 0
+        ? <Space wrap>{item.scopes.map(scope => <Tag key={scope}>{scope}</Tag>)}</Space>
+        : <Typography.Text type="secondary">{t('apiKeys.noScopes')}</Typography.Text>,
+    },
     { title: t('apiKeys.status'), width: 100, render: (_, item) => item.revokedAt ? <Tag>{t('apiKeys.revoked')}</Tag> : <Tag color="success">{t('apiKeys.active')}</Tag> },
     { title: t('apiKeys.created'), width: 260, render: (_, item) => format(item.createdAt) },
     { title: t('apiKeys.lastUsed'), width: 260, render: (_, item) => item.lastUsedAt ? format(item.lastUsedAt) : t('apiKeys.neverUsed') },
@@ -90,7 +96,7 @@ const ApiKeyManagement: React.FC = () => {
     <PageContainer header={{ title: t('apiKeys.apiKeys') }}>
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Alert type="info" showIcon message={t('apiKeys.useAPIKeysWithScripts')}
-          description={t('apiKeys.aKeyInheritsTheAccount')} />
+          description={t('apiKeys.scopeHelp')} />
         <ProTable<ApiKeyItem> rowKey="id" headerTitle={t('apiKeys.myAPIKeys')} actionRef={actionRef}
           columns={columns} search={false} pagination={false} scroll={{ x: 1000 }}
           request={async () => {
@@ -109,6 +115,13 @@ const ApiKeyManagement: React.FC = () => {
           <Form.Item label={t('apiKeys.name')} name="name" extra={t('apiKeys.forExamplePublishingScriptOr')}
             rules={[{ required: true, whitespace: true, message: t('apiKeys.enterAKeyName') }, { max: 100, message: t('apiKeys.useAtMost100Characters') }]}>
             <Input maxLength={100} placeholder={t('apiKeys.nameTheToolThatWill')} disabled={creating} />
+          </Form.Item>
+          <Form.Item label={t('apiKeys.scopes')} name="scopes"
+            rules={[{ type: 'array', required: true, min: 1, message: t('apiKeys.selectScopes') }]}>
+            <Checkbox.Group disabled={creating} options={[
+              { label: t('apiKeys.articleRead'), value: 'article:read' },
+              { label: t('apiKeys.articleWrite'), value: 'article:write' },
+            ]} />
           </Form.Item>
         </Form>
       </Modal>

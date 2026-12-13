@@ -19,45 +19,52 @@ package cn.taketoday.blog.web.interceptor;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Arrays;
+
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.web.BloggerIdentityResolver;
+import cn.taketoday.blog.web.security.APIKeyAuthentication;
+import cn.taketoday.blog.web.security.Authentication;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
+import cn.taketoday.blog.web.security.SessionAuthentication;
 import infra.aot.hint.MemberCategory;
 import infra.aot.hint.annotation.RegisterReflection;
-import infra.session.Session;
 import infra.web.HandlerInterceptor;
 import infra.web.InterceptorChain;
 import infra.web.ServerHttpExchange;
+import infra.web.handler.method.HandlerMethod;
 import infra.web.resource.ResourceHttpRequestHandler;
 
 /**
- * 博主拦截器，用于验证请求是否来自已登录的博主。
- * <p>
- * 该拦截器检查会话中是否存在有效的用户信息以及是否为博主身份。
- * 如果是博主，则更新最后访问时间并继续处理请求；
- * 如果是普通用户但非博主，则返回 404 Not Found；
- * 如果未登录且访问的不是静态资源，则抛出未授权异常。
+ * 对需要博主权限的请求执行授权检查。
+ * 默认接受已认证的浏览器会话，方法可通过 {@link AllowsApiKey} 允许 API Key 访问。
+ * 匿名访问受保护的静态资源返回 404，其余受保护请求返回 401。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 2018-09-16 21:38
  */
 @RegisterReflection(memberCategories = MemberCategory.INVOKE_DECLARED_CONSTRUCTORS)
-final class BloggerInterceptor implements HandlerInterceptor {
+final class BloggerAuthorizationInterceptor implements HandlerInterceptor {
 
-  private final BloggerIdentityResolver identities;
+  private final AuthenticationResolver authentications;
 
-  BloggerInterceptor(BloggerIdentityResolver identities) {
-    this.identities = identities;
+  BloggerAuthorizationInterceptor(AuthenticationResolver authentications) {
+    this.authentications = authentications;
   }
 
   @Override
   public @Nullable Object intercept(ServerHttpExchange exchange, InterceptorChain chain) throws Exception {
-    if (identities.getLoggedInBlogger(exchange) != null) {
-      if (!identities.usesApiKey(exchange)) {
-        Session session = exchange.getSession(false);
-        if (session != null) {
-          session.updateLastAccessTime();
-        }
+    Authentication authentication = authentications.resolve(exchange);
+    if (authentication instanceof SessionAuthentication browser) {
+      browser.session().updateLastAccessTime();
+      return chain.proceed(exchange);
+    }
+    if (authentication instanceof APIKeyAuthentication key) {
+      HandlerMethod handler = HandlerMethod.resolve(chain.getHandler());
+      AllowsApiKey permission = handler != null ? handler.getAnnotation(AllowsApiKey.class) : null;
+      if (permission == null || permission.value().length == 0
+              || !key.scopes().containsAll(Arrays.asList(permission.value()))) {
+        throw new ProblemException(CommonProblems.ACCESS_DENIED);
       }
       return chain.proceed(exchange);
     }

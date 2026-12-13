@@ -36,7 +36,7 @@ export default class UserService {
   }
 
   updateEmail(data) {
-    return http.put('/api/auth?email-mobile-phone', data)
+    return http.put('/api/auth?email', data)
   }
 
   updatePassword(data) {

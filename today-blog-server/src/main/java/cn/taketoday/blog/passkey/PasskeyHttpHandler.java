@@ -12,7 +12,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see [https://www.gnu.org/licenses/]
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
 package cn.taketoday.blog.passkey;
@@ -27,9 +27,10 @@ import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.web.BloggerIdentityResolver;
-import cn.taketoday.blog.web.http.BloggerSessionView;
+import cn.taketoday.blog.web.BloggerSession;
 import cn.taketoday.blog.web.interceptor.RequestLimit;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
+import cn.taketoday.blog.web.security.SessionAuthentication;
 import infra.http.HttpHeaders;
 import infra.http.HttpStatus;
 import infra.http.MediaType;
@@ -69,7 +70,7 @@ class PasskeyHttpHandler {
 
   private final LoginSessions loginSessions;
 
-  private final BloggerIdentityResolver identities;
+  private final AuthenticationResolver identities;
 
   /**
    * 查询 Passkey 功能是否启用，以及当前是否有可用于登录的凭据。
@@ -134,7 +135,7 @@ class PasskeyHttpHandler {
    */
   @POST(path = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
   @RequestLimit(count = 15, unit = TimeUnit.MINUTES, authentication = true)
-  public BloggerSessionView login(ServerHttpExchange exchange, @RequestBody String response) {
+  public BloggerSession login(ServerHttpExchange exchange, @RequestBody String response) {
     String origin = trustedOrigin(exchange, settings.current());
     Session session = exchange.getSession(false);
     if (session == null) {
@@ -142,7 +143,7 @@ class PasskeyHttpHandler {
     }
     Blogger blogger = passkeys.finishLogin(session, origin, response);
     loginSessions.signInBlogger(exchange, "passkey", blogger.getEmail());
-    return BloggerSessionView.from(blogger);
+    return BloggerSession.of(blogger);
   }
 
   /**
@@ -219,11 +220,10 @@ class PasskeyHttpHandler {
 
   private Session managementSession(ServerHttpExchange exchange) {
     browserOnly(exchange);
-    Session session = exchange.getSession(false);
-    if (session == null || identities.getLoggedInBlogger(exchange) == null) {
-      throw new ProblemException(CommonProblems.AUTH_REQUIRED);
+    if (identities.resolve(exchange) instanceof SessionAuthentication browser) {
+      return browser.session();
     }
-    return session;
+    throw new ProblemException(CommonProblems.AUTH_REQUIRED);
   }
 
   private String trustedOrigin(ServerHttpExchange exchange, PasskeySettings.Policy policy) {

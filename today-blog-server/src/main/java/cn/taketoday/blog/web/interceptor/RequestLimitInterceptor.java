@@ -29,10 +29,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
-import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.util.BlogUtils;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
 import infra.lang.Constant;
 import infra.stereotype.Component;
 import infra.util.Assert;
@@ -62,9 +62,9 @@ final class RequestLimitInterceptor implements HandlerInterceptor {
 
   private final ConcurrentHashMap<RequestKey, RequestLimitEntry> requestLimitCache = new ConcurrentHashMap<>();
 
-  private final BloggerIdentityResolver identities;
+  private final AuthenticationResolver identities;
 
-  RequestLimitInterceptor(BloggerIdentityResolver identities) {
+  RequestLimitInterceptor(AuthenticationResolver identities) {
     this.identities = identities;
   }
 
@@ -89,7 +89,7 @@ final class RequestLimitInterceptor implements HandlerInterceptor {
     HandlerMethod handlerMethod = HandlerMethod.resolve(chain.getHandler());
     if (handlerMethod != null) {
       RequestLimit requestLimit = requestLimitConfigCache.get(handlerMethod);
-      if (requestLimit != null && (requestLimit.authentication() || identities.getLoggedInBlogger(request) == null)
+      if (requestLimit != null && (requestLimit.authentication() || !identities.isAuthenticated(request))
               && hasTooManyRequests(request, handlerMethod, requestLimit)) {
         throw tooManyRequests(requestLimit);
       }

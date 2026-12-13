@@ -32,6 +32,13 @@ _避免_：Option、Variable。
 
 ## 账号与认证
 
-**博主身份（BloggerIdentity）**：
-当前请求代表博主账号的认证身份，可来自浏览器登录会话或有效的 API Key。
+**博主主体（BloggerPrincipal）**：
+ 当前请求所代表的博主账号身份。同一账号通过浏览器登录会话或 API Key 认证时，具有相同的博主身份。
 _避免_：用户会话（UserSession）。
+
+**请求认证结果（Authentication）**：
+  当前请求的认证状态，分为匿名、通过浏览器登录会话认证和通过 API Key 认证。无效凭据不算匿名。
+
+**API Key 作用域（API Key Scope）**：
+ 授予单个 API Key 的操作权限，例如读取或修改文章。同一博主的不同 API Key 可以拥有不同的作用域。
+ 受 `@RequiresBlogger` 保护的方法通过 `@AllowsApiKey` 声明 API Key 访问所需的全部作用域；默认只接受博主浏览器会话。

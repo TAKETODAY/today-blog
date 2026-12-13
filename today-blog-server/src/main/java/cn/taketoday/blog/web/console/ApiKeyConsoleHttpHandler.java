@@ -17,9 +17,16 @@
 
 package cn.taketoday.blog.web.console;
 
+import org.jspecify.annotations.Nullable;
+
+import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 import cn.taketoday.blog.model.ApiKey;
+import cn.taketoday.blog.model.enums.ApiKeyScope;
+import cn.taketoday.blog.problem.CommonProblems;
+import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ApiKeyService;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.http.HttpStatus;
@@ -33,6 +40,8 @@ import infra.web.annotation.ResponseStatus;
 import infra.web.annotation.RestController;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 /**
@@ -47,15 +56,22 @@ class ApiKeyConsoleHttpHandler {
   private final ApiKeyService apiKeyService;
 
   @GET
-  public List<ApiKey> list() {
-    return apiKeyService.list();
+  public List<ApiKeyView> list() {
+    return apiKeyService.list().stream().map(ApiKeyView::from).toList();
   }
 
   @POST
   @ResponseStatus(HttpStatus.CREATED)
   public CreatedApiKey create(@Valid @RequestBody CreateApiKeyRequest request) {
-    ApiKeyService.CreatedApiKey created = apiKeyService.create(request.name);
-    return new CreatedApiKey(created.apiKey(), created.value());
+    Set<ApiKeyScope> scopes;
+    try {
+      scopes = ApiKeyScope.parse(request.scopes);
+    }
+    catch (IllegalArgumentException ex) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
+    ApiKeyService.CreatedApiKey created = apiKeyService.create(request.name, scopes);
+    return new CreatedApiKey(ApiKeyView.from(created.apiKey()), created.value());
   }
 
   @DELETE("/{id}")
@@ -72,9 +88,22 @@ class ApiKeyConsoleHttpHandler {
 
   static class CreateApiKeyRequest {
     @NotBlank
+    @Size(max = 100)
     public String name;
+
+    @NotEmpty
+    public List<String> scopes;
   }
 
-  record CreatedApiKey(ApiKey apiKey, String value) {
+  record CreatedApiKey(ApiKeyView apiKey, String value) {
+  }
+
+  record ApiKeyView(long id, String name, List<String> scopes, Instant createdAt,
+          @Nullable Instant lastUsedAt, @Nullable Instant revokedAt) {
+
+    static ApiKeyView from(ApiKey key) {
+      var scopes = key.scopes().stream().sorted().map(ApiKeyScope::value).toList();
+      return new ApiKeyView(key.getId(), key.getName(), scopes, key.getCreatedAt(), key.getLastUsedAt(), key.getRevokedAt());
+    }
   }
 }

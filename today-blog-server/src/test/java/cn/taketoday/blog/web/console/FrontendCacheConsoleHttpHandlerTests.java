@@ -25,15 +25,15 @@ import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.util.ObjectUtils;
-import cn.taketoday.blog.web.LoginInfo;
 import cn.taketoday.blog.web.WebAPITest;
-import infra.beans.factory.annotation.Autowired;
 import infra.beans.factory.ObjectProvider;
+import infra.beans.factory.annotation.Autowired;
 import infra.http.HttpHeaders;
 import infra.http.MediaType;
 import infra.persistence.EntityManager;
 import infra.test.web.mock.assertj.MockMvcTester;
 
+import static infra.session.HeaderSessionIdResolver.HEADER_AUTHENTICATION_INFO;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.mockito.Mockito.mock;
@@ -99,8 +99,10 @@ class FrontendCacheConsoleHttpHandlerTests {
 
   @Test
   void requiresBloggerAuthentication() {
-    mvc.get().uri(URL).requestAttr(LoginInfo.class.getName(), new LoginInfo()).assertThat().hasStatus(401);
-    update("{}").requestAttr(LoginInfo.class.getName(), new LoginInfo()).assertThat().hasStatus(401);
+    mvc.get().uri(URL).header(HEADER_AUTHENTICATION_INFO, "anonymous-frontend-cache")
+            .assertThat().hasStatus(401);
+    update("{}").header(HEADER_AUTHENTICATION_INFO, "anonymous-frontend-cache")
+            .assertThat().hasStatus(401);
   }
 
   private MockMvcTester.MockMvcRequestBuilder update(String json) {

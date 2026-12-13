@@ -21,13 +21,13 @@ import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.jspecify.annotations.Nullable;
 
-import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.model.IpLocation;
 import cn.taketoday.blog.model.OperationLogging;
 import cn.taketoday.blog.model.enums.LoggingType;
 import cn.taketoday.blog.service.IpLocationService;
 import cn.taketoday.blog.util.StringUtils;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
 import infra.beans.factory.BeanFactory;
 import infra.beans.factory.ObjectProvider;
 import infra.beans.factory.annotation.Qualifier;
@@ -41,8 +41,8 @@ import infra.lang.Constant;
 import infra.stereotype.Component;
 import infra.util.concurrent.Future;
 import infra.util.function.SingletonSupplier;
-import infra.web.ServerHttpExchange;
 import infra.web.HttpExchangeHolder;
+import infra.web.ServerHttpExchange;
 import lombok.CustomLog;
 
 import static cn.taketoday.blog.util.BlogUtils.remoteAddress;
@@ -60,7 +60,7 @@ final class LoggingInterceptor implements MethodInterceptor {
 
   private final ObjectProvider<LoggingPersister> loggingPersister;
 
-  private final SingletonSupplier<BloggerIdentityResolver> identityResolver;
+  private final SingletonSupplier<AuthenticationResolver> identityResolver;
 
   private final LoggingExpressionEvaluator expressionEvaluator;
 
@@ -70,7 +70,7 @@ final class LoggingInterceptor implements MethodInterceptor {
           ObjectProvider<IpLocationService> ipLocationService,
           @Qualifier("applicationTaskExecutor") ObjectProvider<TaskExecutor> executor,
           ObjectProvider<LoggingPersister> loggingPersister,
-          ObjectProvider<BloggerIdentityResolver> identityResolver) {
+          ObjectProvider<AuthenticationResolver> identityResolver) {
 
     this.loggingPersister = loggingPersister;
     this.ipLocationService = ipLocationService;

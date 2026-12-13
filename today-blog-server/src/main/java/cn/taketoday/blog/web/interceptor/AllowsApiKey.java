@@ -15,26 +15,29 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.web;
+package cn.taketoday.blog.web.interceptor;
 
-import org.jspecify.annotations.Nullable;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 
-import cn.taketoday.blog.model.Blogger;
-import lombok.Data;
+import cn.taketoday.blog.model.enums.ApiKeyScope;
 
 /**
- * 当前请求的博主身份。
+ * 允许持有所需作用域的 API Key 访问受 {@link RequiresBlogger} 保护的方法。
+ * 不能单独使用，也不能与 {@link NotRequiresBlogger} 搭配使用。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
- * @since 4.0 2022/8/11 08:05
+ * @since 4.0 2026/12/13
  */
-@Data
-public class LoginInfo {
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+public @interface AllowsApiKey {
 
-  private @Nullable Blogger blogger;
-
-  public boolean isBloggerLoggedIn() {
-    return blogger != null;
-  }
+  /**
+   * API Key 必须持有的全部作用域，至少声明一项。
+   */
+  ApiKeyScope[] value();
 
 }

@@ -197,6 +197,7 @@ create table t_api_key
     id           bigint unsigned auto_increment primary key,
     name         varchar(100) not null,
     key_hash     char(64)     not null,
+    scopes       varchar(255) not null default '',
     created_at   datetime     not null default CURRENT_TIMESTAMP,
     last_used_at datetime     null,
     revoked_at   datetime     null,

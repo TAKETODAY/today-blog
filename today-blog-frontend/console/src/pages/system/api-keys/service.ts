@@ -1,8 +1,11 @@
 import { http } from '@/utils';
 
+export type ApiKeyScope = 'article:read' | 'article:write';
+
 export interface ApiKeyItem {
   id: number;
   name: string;
+  scopes: ApiKeyScope[];
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
@@ -18,8 +21,8 @@ export async function listApiKeys(): Promise<ApiKeyItem[]> {
   return response.data;
 }
 
-export async function createApiKey(name: string): Promise<CreatedApiKey> {
-  const response = await http.post('/api/console/api-keys', { name });
+export async function createApiKey(name: string, scopes: ApiKeyScope[]): Promise<CreatedApiKey> {
+  const response = await http.post('/api/console/api-keys', { name, scopes });
   return response.data;
 }
 

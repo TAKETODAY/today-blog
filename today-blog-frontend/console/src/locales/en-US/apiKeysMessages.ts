@@ -1,7 +1,12 @@
 export default {
   'apiKeys.actions': 'Actions',
   'apiKeys.active': 'Active',
-  'apiKeys.aKeyInheritsTheAccount': 'A key inherits the account’s permissions. Blogger keys have full administrative access. Keys are shown only when created; use a separate key for each tool.',
+  'apiKeys.scopeHelp': 'Keys can only perform the selected operations. Existing keys do not gain scopes automatically. Create new keys for tools you still use.',
+  'apiKeys.scopes': 'Scopes',
+  'apiKeys.noScopes': 'No scopes',
+  'apiKeys.selectScopes': 'Select at least one scope',
+  'apiKeys.articleRead': 'Read console articles (article:read)',
+  'apiKeys.articleWrite': 'Create, update, and delete articles (article:write)',
   'apiKeys.apiKeyCreated': 'API key created',
   'apiKeys.apiKeyDeleted': 'API key deleted',
   'apiKeys.apiKeyRevoked': 'API key revoked',

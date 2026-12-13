@@ -195,7 +195,7 @@ public class PasskeyService {
       throw failure;
     }
     var authenticator = Objects.requireNonNull(response.getAuthenticatorData());
-    Blogger current = bloggers.getBlogger();
+    Blogger current = bloggers.findCurrentAccount();
     if (current == null || !Arrays.equals(pending.userHandle, current.getPasskeyAccountId())
             || !pending.policy.equals(settings.current())
             || !credentials.recordUse(credentialId, authenticator.getSignCount(), authenticator.isFlagBS())) {

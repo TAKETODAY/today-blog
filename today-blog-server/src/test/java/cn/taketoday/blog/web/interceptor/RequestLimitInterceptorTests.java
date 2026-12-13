@@ -34,10 +34,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import cn.taketoday.blog.web.BloggerIdentityResolver;
-import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
 import infra.http.HttpStatus;
 import infra.test.util.ReflectionTestUtils;
 import infra.web.InterceptorChain;
@@ -67,7 +66,7 @@ class RequestLimitInterceptorTests {
 
   private static final Object HANDLER_RESULT = new Object();
 
-  private final BloggerIdentityResolver identities = mock(BloggerIdentityResolver.class);
+  private final AuthenticationResolver identities = mock(AuthenticationResolver.class);
 
   private final RequestLimitInterceptor interceptor = new RequestLimitInterceptor(identities);
 
@@ -179,7 +178,7 @@ class RequestLimitInterceptorTests {
     var loggedIn = requestFrom(REMOTE_IP);
     var anonymous = requestFrom(REMOTE_IP);
     var handler = new HandlerMethod(new Endpoints(), "shortWindow");
-    when(identities.getLoggedInBlogger(loggedIn)).thenReturn(new Blogger(42));
+    when(identities.isAuthenticated(loggedIn)).thenReturn(true);
 
     assertAllowed(loggedIn, handler);
     assertAllowed(loggedIn, handler);
@@ -194,7 +193,7 @@ class RequestLimitInterceptorTests {
     var sameConnectionIp = requestFrom(REMOTE_IP, "198.51.100.2");
     var otherConnectionIp = requestFrom(OTHER_REMOTE_IP, "198.51.100.1");
     var handler = new HandlerMethod(new Endpoints(), "authentication");
-    when(identities.getLoggedInBlogger(sameConnectionIp)).thenReturn(new Blogger(42));
+    when(identities.isAuthenticated(sameConnectionIp)).thenReturn(true);
 
     assertAllowed(first, handler);
     assertRejected(sameConnectionIp, handler, null);

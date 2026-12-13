@@ -60,16 +60,13 @@ create table t_upgrade_record
     finished_at                  datetime        null
 );
 
-create table t_api_key
-(
-    id           bigint unsigned auto_increment primary key,
-    name         varchar(100)    not null,
-    key_hash     char(64)        not null,
-    created_at   datetime        not null default CURRENT_TIMESTAMP,
-    last_used_at datetime        null,
-    revoked_at   datetime        null,
-    constraint t_api_key_hash_idx unique (key_hash)
-);
+update t_api_key set revoked_at = current_timestamp where revoked_at is null;
+
+alter table t_api_key
+    drop foreign key api_key_user_fk;
+
+alter table t_api_key
+    drop column user_id;
 
 create table t_passkey
 (

@@ -33,8 +33,9 @@ import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.CommentService;
 import cn.taketoday.blog.service.ContentProblems;
 import cn.taketoday.blog.util.StringUtils;
-import cn.taketoday.blog.web.LoginInfo;
 import cn.taketoday.blog.web.interceptor.RequestLimit;
+import cn.taketoday.blog.web.security.Authentication;
+import cn.taketoday.blog.web.security.SessionAuthentication;
 import infra.http.HttpStatus;
 import infra.validation.annotation.Validated;
 import infra.web.annotation.GET;
@@ -110,7 +111,7 @@ class CommentHttpHandler {
    * <p>
    * 十秒钟评论一次
    *
-   * @param loginInfo 登录用户信息
+   * @param authentication 登录用户信息
    * @param from 评论表单
    */
   @POST
@@ -118,7 +119,7 @@ class CommentHttpHandler {
   @ResponseStatus(HttpStatus.CREATED)
   @Logging(title = "用户评论", content = "用户：[#{#from.commenter}] " +
           "评论了文章:[#{@articleService.getById(#from.articleId)?.title}] 回复了:[#{#from.commentId}]")
-  public void create(LoginInfo loginInfo, @RequestBody @Validated CommentFrom from) {
+  public void create(Authentication authentication, @RequestBody @Validated CommentFrom from) {
     Article article = articleService.obtainById(from.articleId);
 
     Comment comment = new Comment();
@@ -141,7 +142,7 @@ class CommentHttpHandler {
       }
     }
 
-    if (loginInfo.isBloggerLoggedIn()) {
+    if (authentication instanceof SessionAuthentication) {
       comment.setStatus(CommentStatus.CHECKED);
     }
     else {

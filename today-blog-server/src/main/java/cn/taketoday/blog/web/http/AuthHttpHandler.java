@@ -12,7 +12,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see [https://www.gnu.org/licenses/]
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
 package cn.taketoday.blog.web.http;
@@ -23,7 +23,6 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
-import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.CommonProblems;
@@ -33,12 +32,16 @@ import cn.taketoday.blog.service.AttachmentService;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.util.HashUtils;
 import cn.taketoday.blog.util.PasswordEncoder;
+import cn.taketoday.blog.web.BloggerSession;
 import cn.taketoday.blog.web.interceptor.RequestLimit;
+import cn.taketoday.blog.web.security.APIKeyAuthentication;
+import cn.taketoday.blog.web.security.Authentication;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
+import cn.taketoday.blog.web.security.SessionAuthentication;
 import infra.http.HttpHeaders;
 import infra.http.HttpStatus;
 import infra.http.MediaType;
 import infra.http.ResponseEntity;
-import infra.session.Session;
 import infra.web.ServerHttpExchange;
 import infra.web.annotation.DELETE;
 import infra.web.annotation.GET;
@@ -72,38 +75,39 @@ class AuthHttpHandler {
 
   private final LoginSessions sessions;
 
-  private final BloggerIdentityResolver identities;
+  private final AuthenticationResolver identities;
 
   private final PasswordEncoder passwords;
 
   private final AttachmentService attachments;
 
   /**
-   * 查询当前请求认证身份对应的博主账号，支持浏览器会话及 API Key。
+   * 查询当前浏览器会话对应的博主账号。
    *
+   * @param authentication 当前请求的认证结果
    * @param exchange 当前 HTTP 请求上下文
    * @return 当前博主资料；未登录时返回 204
    */
   @GET
-  public ResponseEntity<?> currentAccount(ServerHttpExchange exchange) {
+  public ResponseEntity<?> currentAccount(Authentication authentication, ServerHttpExchange exchange) {
     exchange.setHeader(HttpHeaders.CACHE_CONTROL, HttpHeaders.NO_STORE);
-    Blogger blogger = identities.getLoggedInBlogger(exchange);
-    if (blogger != null && blogger.getId() != null) {
-      return ResponseEntity.ok(BloggerSessionView.from(blogger));
+    if (authentication instanceof SessionAuthentication) {
+      return ResponseEntity.ok(BloggerSession.of(Objects.requireNonNull(identities.getLoggedInBlogger(exchange))));
+    }
+    if (authentication instanceof APIKeyAuthentication) {
+      throw new ProblemException(CommonProblems.ACCESS_DENIED);
     }
     return ResponseEntity.noContent().build();
   }
 
   /**
    * 注销当前浏览器会话。
-   *
-   * @param session 当前浏览器会话
-   * @param exchange 当前 HTTP 请求上下文
    */
   @DELETE
-  public void logout(Session session, ServerHttpExchange exchange) {
-    exchange.setHeader(HttpHeaders.CACHE_CONTROL, HttpHeaders.NO_STORE);
-    session.invalidate();
+  public void logout(Authentication authentication) {
+    if (authentication instanceof SessionAuthentication sessionAuthentication) {
+      sessionAuthentication.session().invalidate();
+    }
   }
 
   /**
@@ -115,14 +119,14 @@ class AuthHttpHandler {
    */
   @POST(params = "v2", consumes = MediaType.APPLICATION_JSON_VALUE)
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
-  public BloggerSessionView login(@Valid @RequestBody Credentials form, ServerHttpExchange exchange) {
+  public BloggerSession login(@Valid @RequestBody Credentials form, ServerHttpExchange exchange) {
     exchange.setHeader(HttpHeaders.CACHE_CONTROL, HttpHeaders.NO_STORE);
-    Blogger account = bloggers.getBlogger();
+    Blogger account = bloggers.findCurrentAccount();
     if (account == null || !passwords.matches(form.password, account.getPasswd()) || !form.email.equalsIgnoreCase(account.getEmail())) {
       throw new ProblemException(CommonProblems.INVALID_CREDENTIALS);
     }
     sessions.signInBlogger(exchange, "password", account.getEmail());
-    return BloggerSessionView.from(account);
+    return BloggerSession.of(account);
   }
 
   /**
@@ -133,7 +137,7 @@ class AuthHttpHandler {
    * @return 更新后的博主会话视图
    */
   @PUT(consumes = MediaType.APPLICATION_JSON_VALUE)
-  public BloggerSessionView profile(@Valid @RequestBody Profile form, ServerHttpExchange exchange) {
+  public BloggerSession profile(@Valid @RequestBody Profile form, ServerHttpExchange exchange) {
     Blogger account = account(exchange);
     Blogger update = new Blogger(account.getId());
     update.setName(form.name);
@@ -141,7 +145,7 @@ class AuthHttpHandler {
     bloggers.updateAccount(update);
     account.setName(form.name);
     account.setIntroduce(form.introduce);
-    return BloggerSessionView.from(account);
+    return BloggerSession.of(account);
   }
 
   /**
@@ -171,16 +175,16 @@ class AuthHttpHandler {
    * @param exchange 已登录博主的浏览器请求上下文
    * @return 更新后的博主会话视图
    */
-  @PUT(params = "email-mobile-phone", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @PUT(params = "email", consumes = MediaType.APPLICATION_JSON_VALUE)
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
-  public BloggerSessionView changeEmail(@Valid @RequestBody EmailChange form, ServerHttpExchange exchange) {
+  public BloggerSession changeEmail(@Valid @RequestBody EmailChange form, ServerHttpExchange exchange) {
     Blogger account = account(exchange);
     confirmPassword(account, form.password);
     Blogger update = new Blogger(account.getId());
     update.setEmail(form.email);
     bloggers.updateAccount(update);
     account.setEmail(form.email);
-    return BloggerSessionView.from(account);
+    return BloggerSession.of(account);
   }
 
   /**
@@ -192,18 +196,19 @@ class AuthHttpHandler {
    */
   @PUT(params = "avatar")
   @RequestLimit(count = 5, unit = TimeUnit.MINUTES, authentication = true)
-  public BloggerSessionView changeAvatar(Part avatar, ServerHttpExchange exchange) {
+  public BloggerSession changeAvatar(Part avatar, ServerHttpExchange exchange) {
     Blogger account = account(exchange);
     var attachment = attachments.upload(avatar, HashUtils.getRandomHashString(16) + avatar.getOriginalFilename());
     Blogger update = new Blogger(account.getId());
     update.setImage(attachment.getUri());
     bloggers.updateAccount(update);
     account.setImage(attachment.getUri());
-    return BloggerSessionView.from(account);
+    return BloggerSession.of(account);
   }
 
   private Blogger account(ServerHttpExchange exchange) {
-    if (identities.usesApiKey(exchange)) {
+    if (identities.usesApiKey(exchange)
+            || !(identities.resolve(exchange) instanceof SessionAuthentication)) {
       throw new ProblemException(CommonProblems.AUTH_REQUIRED);
     }
     Blogger blogger = identities.getLoggedInBlogger(exchange);

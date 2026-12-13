@@ -21,12 +21,12 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-import cn.taketoday.blog.web.BloggerIdentityResolver;
 import cn.taketoday.blog.event.ArticleUpdateEvent;
 import cn.taketoday.blog.model.Article;
 import cn.taketoday.blog.model.ArticleItem;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.web.ListableHttpResult;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
 import infra.aot.hint.MemberCategory;
 import infra.aot.hint.annotation.RegisterReflection;
 import infra.context.ApplicationListener;
@@ -43,7 +43,7 @@ public class ArticleFilterInterceptor implements HandlerInterceptor, Application
 
   private final ArticleService articleService;
 
-  private final BloggerIdentityResolver identities;
+  private final AuthenticationResolver identities;
 
   private final MapCache<Long, Boolean, ArticleItem> passwordCache = new MapCache<>() {
 
@@ -54,7 +54,7 @@ public class ArticleFilterInterceptor implements HandlerInterceptor, Application
     }
   };
 
-  public ArticleFilterInterceptor(ArticleService articleService, BloggerIdentityResolver identities) {
+  public ArticleFilterInterceptor(ArticleService articleService, AuthenticationResolver identities) {
     this.articleService = articleService;
     this.identities = identities;
   }
@@ -69,7 +69,7 @@ public class ArticleFilterInterceptor implements HandlerInterceptor, Application
   @SuppressWarnings("unchecked")
   public void postProcessing(ServerHttpExchange context, Object handler, @Nullable Object result) {
     if (result instanceof ListableHttpResult<?> listable
-            && identities.getLoggedInBlogger(context) == null) {
+            && !identities.hasBrowserSession(context)) {
 
       // 过滤
       List<?> objects = listable.getData();

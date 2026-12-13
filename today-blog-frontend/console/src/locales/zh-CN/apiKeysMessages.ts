@@ -1,7 +1,12 @@
 export default {
   'apiKeys.actions': '操作',
   'apiKeys.active': '有效',
-  'apiKeys.aKeyInheritsTheAccount': '密钥具有所属账号的权限；博主密钥具有完整管理权限。密钥原文仅在创建时显示，请为不同工具分别创建密钥。',
+  'apiKeys.scopeHelp': '密钥只能执行所选操作。旧密钥不会自动获得作用域，请为仍在使用的工具创建新密钥。',
+  'apiKeys.scopes': '作用域',
+  'apiKeys.noScopes': '无作用域',
+  'apiKeys.selectScopes': '请至少选择一个作用域',
+  'apiKeys.articleRead': '读取后台文章（article:read）',
+  'apiKeys.articleWrite': '创建、更新和删除文章（article:write）',
   'apiKeys.apiKeyCreated': 'API Key 已创建',
   'apiKeys.apiKeyDeleted': 'API Key 已删除',
   'apiKeys.apiKeyRevoked': 'API Key 已撤销',

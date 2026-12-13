@@ -20,47 +20,45 @@ package cn.taketoday.blog.web.handler;
 import org.jspecify.annotations.Nullable;
 
 import cn.taketoday.blog.UnauthorizedException;
-import cn.taketoday.blog.web.BloggerIdentityResolver;
-import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.web.LoginInfo;
+import cn.taketoday.blog.web.security.Authentication;
+import cn.taketoday.blog.web.security.AuthenticationResolver;
+import cn.taketoday.blog.web.security.BloggerPrincipal;
 import infra.stereotype.Component;
 import infra.web.ServerHttpExchange;
 import infra.web.handler.method.HandlerParameter;
 import infra.web.handler.method.ParameterResolvingStrategy;
 
 /**
- * 登录信息参数解析
+ * 博主身份与账号参数解析。
  * <p>
  * <ul>
- *   <li>{@code Blogger} 需要博主身份。</li>
- *   <li>{@code @Nullable Blogger} 和 {@code LoginInfo} 支持匿名请求。</li>
+ *   <li>{@code BloggerPrincipal} 和 {@code Blogger} 默认要求已认证。</li>
+ *   <li>标记为可空的参数允许匿名请求。</li>
  * </ul>
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 2019-07-25 00:56
  */
 @Component
-class LoginInfoParameterResolver implements ParameterResolvingStrategy {
+class AuthenticationParameterResolver implements ParameterResolvingStrategy {
 
-  private final BloggerIdentityResolver identities;
+  private final AuthenticationResolver authentications;
 
-  LoginInfoParameterResolver(BloggerIdentityResolver identities) {
-    this.identities = identities;
+  AuthenticationParameterResolver(AuthenticationResolver authentications) {
+    this.authentications = authentications;
   }
 
   @Override
   public boolean supportsParameter(HandlerParameter parameter) {
-    return parameter.is(Blogger.class)
-            || parameter.is(LoginInfo.class);
+    return parameter.is(Authentication.class)
+            || parameter.is(BloggerPrincipal.class);
   }
 
   @Override
   public @Nullable Object resolveArgument(ServerHttpExchange context, HandlerParameter parameter) {
-    LoginInfo identity = identities.resolve(context);
-    if (parameter.is(LoginInfo.class)) {
-      return identity;
-    }
-    Blogger value = identity.getBlogger();
+    Object value = parameter.is(BloggerPrincipal.class)
+            ? authentications.resolve(context).principal()
+            : authentications.resolve(context);
     if (value != null || parameter.isNotRequired()) {
       return value;
     }
