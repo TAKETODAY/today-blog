@@ -25,6 +25,7 @@ export default {
   'settings.categories': '设置分组',
   'settings.search': '跨组搜索设置项名称',
   'settings.searchResults': '搜索结果',
+  'settings.resizeColumn': '调整「{column}」列宽',
   'settings.groupsLoadFailed': '无法加载设置分组',
   'settings.retry': '重试',
   'settings.accountSettings': '账号设置',

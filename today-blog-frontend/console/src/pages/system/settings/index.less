@@ -1,0 +1,30 @@
+@import '~antd/es/style/themes/default.less';
+
+.resizeHandle {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+
+  &::after {
+    position: absolute;
+    top: 25%;
+    right: 0;
+    bottom: 25%;
+    width: 2px;
+    border-radius: 2px;
+    background: @border-color-base;
+    content: '';
+  }
+
+  &:hover::after,
+  &:active::after,
+  &:focus-visible::after {
+    background: @primary-color;
+  }
+}

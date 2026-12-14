@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-layout';
-import { Alert, Button, Input, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Grid, Input, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
 import { querySettings, queryGroups } from './service';
@@ -12,6 +12,9 @@ import { applySiteSettings } from '@/utils/site-display';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 import { SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
 import { SMTP_PASSWORD } from './mailSettings';
+import ColumnResizeHandle from './ColumnResizeHandle';
+
+type SettingsColumn = ProColumns<SettingItem> & { key: string; width: number; title: string };
 
 const groupOrder = ['site', 'article', 'comment', 'auth', 'mail', 'upload', 'frontend', 'maintenance'];
 const DEFAULT_GROUP = 'site';
@@ -49,6 +52,8 @@ const ConfigManagement: React.FC = () => {
   const [name, setName] = useState('');
   const [groupsLoading, setGroupsLoading] = useState(true);
   const [groupsFailed, setGroupsFailed] = useState(false);
+  const [columnWidths, setColumnWidths] = useState<Partial<Record<string, number>>>({});
+  const { md } = Grid.useBreakpoint();
   const t = useSiteTranslation();
   const invalidGroup = !groupsLoading && !groupsFailed && !!requestedGroup
     && !groups.some(item => item.group === requestedGroup);
@@ -138,9 +143,9 @@ const ConfigManagement: React.FC = () => {
     setEditModalVisible(true);
   }
 
-  const columns: ProColumns<SettingItem>[] = [
+  const columns: SettingsColumn[] = [
     {
-      fixed: 'left',
+      fixed: md ? 'left' : undefined,
       title: t('settings.name'),
       key: 'name',
       width: 220,
@@ -189,6 +194,7 @@ const ConfigManagement: React.FC = () => {
     },
     {
       title: t('settings.visibility'),
+      key: 'visibility',
       width: 100,
       align: 'center',
       hideInSearch: true,
@@ -196,6 +202,7 @@ const ConfigManagement: React.FC = () => {
     },
     {
       title: t('settings.updated'),
+      key: 'updated',
       width: 180,
       hideInSearch: true,
       render: (_, record: SettingItem) => (record.updateAt ? format(record.updateAt)
@@ -218,6 +225,26 @@ const ConfigManagement: React.FC = () => {
       ),
     },
   ];
+
+  const resizableColumns = columns.map(column => {
+    const width = columnWidths[column.key] ?? column.width;
+    return {
+      ...column,
+      width,
+      title: <>
+        {column.title}
+        <ColumnResizeHandle label={t('settings.resizeColumn', { column: column.title })} width={width}
+                            onResize={nextWidth => {
+                              setColumnWidths(widths => {
+                                if ((widths[column.key] ?? column.width) === nextWidth) {
+                                  return widths;
+                                }
+                                return { ...widths, [column.key]: nextWidth };
+                              });
+                            }}/>
+      </>,
+    };
+  });
 
   return (
       <PageContainer header={{
@@ -258,8 +285,9 @@ const ConfigManagement: React.FC = () => {
             params={name ? { name } : { group }}
             pagination={false}
             search={false}
-            columns={columns}
-            scroll={{ x: 1090 }}
+            columns={resizableColumns}
+            tableLayout="fixed"
+            scroll={{ x: resizableColumns.reduce((total, column) => total + column.width, 0) }}
         />
 
         <SettingEditModal setting={currentSetting} visible={editModalVisible} onSuccess={({ name, value }) => {
