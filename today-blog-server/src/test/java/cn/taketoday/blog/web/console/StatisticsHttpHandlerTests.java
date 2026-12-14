@@ -128,11 +128,17 @@ class StatisticsHttpHandlerTests {
     }
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = { "/api/console/statistics", "/api/statistics" })
-  void bothPrefixesRequireBloggerSession(String prefix) {
-    mvc.get().uri(prefix + "/dashboard").assertThat().hasStatusOk();
-    mvc.get().uri(prefix + "/dashboard").header(HEADER_AUTHENTICATION_INFO, "anonymous-statistics")
+  @Test
+  void dashboardRequiresBloggerSession() {
+    String path = "/api/console/statistics/dashboard";
+    mvc.get().uri(path).assertThat().hasStatusOk();
+    mvc.get().uri(path).header(HEADER_AUTHENTICATION_INFO, "anonymous-statistics")
             .assertThat().hasStatus(401);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "/dashboard", "/os", "/pv", "/visit-geography" })
+  void legacyStatisticsRoutesAreNotFound(String path) {
+    mvc.get().uri("/api/statistics" + path).assertThat().hasStatus(404);
   }
 }

@@ -55,7 +55,7 @@ import static cn.taketoday.blog.model.enums.ApiKeyScope.STATISTICS_READ;
 @RestController
 @RequiresBlogger
 @RequiredArgsConstructor
-@RequestMapping({ "/api/console/statistics", "/api/statistics" })
+@RequestMapping("/api/console/statistics")
 class StatisticsHttpHandler {
 
   private final BlogConfig blogConfig;

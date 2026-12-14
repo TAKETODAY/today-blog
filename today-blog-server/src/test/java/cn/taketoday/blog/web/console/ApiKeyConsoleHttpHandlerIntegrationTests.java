@@ -187,11 +187,10 @@ class ApiKeyConsoleHttpHandlerIntegrationTests {
   @Test
   void statisticsReadKeyCanOnlyReadDailyAggregates() {
     String value = service.create("statistics reader", Set.of(ApiKeyScope.STATISTICS_READ)).value();
-    for (String prefix : List.of("/api/console/statistics", "/api/statistics")) {
-      mvc.get().uri(prefix + "/pv").header("X-API-Key", value).assertThat().hasStatusOk();
-      for (String path : List.of("/dashboard", "/os", "/visit-geography")) {
-        mvc.get().uri(prefix + path).header("X-API-Key", value).assertThat().hasStatus(403);
-      }
+    String prefix = "/api/console/statistics";
+    mvc.get().uri(prefix + "/pv").header("X-API-Key", value).assertThat().hasStatusOk();
+    for (String path : List.of("/dashboard", "/os", "/visit-geography")) {
+      mvc.get().uri(prefix + path).header("X-API-Key", value).assertThat().hasStatus(403);
     }
     mvc.get().uri("/api/console/pv").header("X-API-Key", value).assertThat().hasStatus(403);
   }

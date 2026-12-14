@@ -1783,7 +1783,6 @@ paths:
       tags:
         - 统计
       summary: 获取仪表盘统计数据
-      description: 旧版客户端仍可使用 `/api/statistics/dashboard`，认证要求相同。
       security:
         - BloggerAuth: []
       responses:
