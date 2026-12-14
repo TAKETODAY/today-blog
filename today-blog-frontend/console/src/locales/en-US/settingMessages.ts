@@ -25,6 +25,7 @@ export default {
   'settings.categories': 'Categories',
   'settings.search': 'Search all groups by setting name',
   'settings.searchResults': 'Search results',
+  'settings.selectAllowedValue': 'Select an allowed value',
   'settings.resizeColumn': 'Resize {column} column',
   'settings.groupsLoadFailed': 'Unable to load categories',
   'settings.retry': 'Retry',

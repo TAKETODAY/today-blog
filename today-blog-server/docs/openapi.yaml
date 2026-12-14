@@ -2637,6 +2637,7 @@ components:
         - bool
         - string
         - number
+        - enum
 
     Setting:
       type: object
@@ -2662,6 +2663,12 @@ components:
         valueType:
           $ref: '#/components/schemas/SettingValueType'
           nullable: true
+        allowedValues:
+          type: array
+          readOnly: true
+          description: 枚举设置允许的值，顺序与设置项定义一致
+          items:
+            type: string
 
     SettingGroup:
       type: object

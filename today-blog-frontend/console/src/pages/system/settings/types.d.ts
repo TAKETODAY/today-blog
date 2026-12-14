@@ -1,4 +1,4 @@
-export type SettingValueType = 'bool' | 'string' | 'number';
+export type SettingValueType = 'bool' | 'string' | 'number' | 'enum';
 
 export interface SettingGroup {
   group: string;
@@ -12,6 +12,7 @@ export interface SettingItem {
   name: string;
   value: string;
   valueType: SettingValueType;
+  readonly allowedValues?: readonly string[];
   description: string | null;
   open: boolean;
   updateAt?: Date;

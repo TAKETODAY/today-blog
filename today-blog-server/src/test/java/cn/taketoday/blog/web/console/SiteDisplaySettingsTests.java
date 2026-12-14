@@ -79,6 +79,26 @@ class SiteDisplaySettingsTests {
   }
 
   @Test
+  void exposesDeclaredEnumOptionsAndRejectsClientOverrides() {
+    var locale = mvc.get().uri("/api/console/settings/items?group=site&name=locale")
+            .assertThat().hasStatusOk().bodyJson();
+    locale.extractingPath("$[0].valueType").isEqualTo("enum");
+    locale.extractingPath("$[0].allowedValues").isEqualTo(List.of("zh-CN", "en-US"));
+
+    var security = mvc.get().uri("/api/console/settings?group=mail&name=smtp.security")
+            .assertThat().hasStatusOk().bodyJson();
+    security.extractingPath("$.data[0].valueType").isEqualTo("enum");
+    security.extractingPath("$.data[0].allowedValues").isEqualTo(List.of("ssl", "starttls", "none"));
+
+    String original = settings.getSettingValue(SITE_LOCALE);
+    mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                    {"name":"site.locale","value":"fr-FR","valueType":"enum","allowedValues":["fr-FR"]}
+                    """).assertThat().hasStatus(400);
+    assertThat(settings.getSettingValue(SITE_LOCALE)).isEqualTo(original);
+  }
+
+  @Test
   void upgradeDefaultsAreManagedByTheUpgradeSettingsPage() {
     mvc.get().uri("/api/console/settings?group=maintenance").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$.total").isEqualTo(4);

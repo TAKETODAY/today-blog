@@ -53,6 +53,33 @@
         "valueType"
       ],
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "valueType": { "const": "number" } } },
+          "then": { "properties": { "rules": { "propertyNames": { "enum": ["integer", "minimum", "maximum"] } } } }
+        },
+        {
+          "if": { "properties": { "valueType": { "const": "string" } } },
+          "then": { "properties": { "rules": { "propertyNames": { "enum": ["maxLength", "allowedValues"] } } } }
+        },
+        {
+          "if": { "properties": { "valueType": { "const": "enum" } } },
+          "then": {
+            "required": ["rules"],
+            "properties": {
+              "defaultValue": { "type": "string" },
+              "rules": {
+                "required": ["allowedValues"],
+                "propertyNames": { "const": "allowedValues" }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "valueType": { "const": "bool" } } },
+          "then": { "properties": { "rules": { "maxProperties": 0 } } }
+        }
+      ],
       "properties": {
         "name": {
           "type": "string",
@@ -76,9 +103,44 @@
           "enum": [
             "bool",
             "string",
-            "number"
+            "number",
+            "enum"
           ],
           "description": "设置值的类型。"
+        },
+        "rules": {
+          "type": "object",
+          "description": "可选的值校验规则，适用于初始值和保存的新值。",
+          "additionalProperties": false,
+          "properties": {
+            "integer": {
+              "type": "boolean",
+              "description": "仅用于 number；为 true 时要求输入 32 位有符号整数。"
+            },
+            "minimum": {
+              "type": "number",
+              "description": "仅用于 number；允许的最小值（含）。"
+            },
+            "maximum": {
+              "type": "number",
+              "description": "仅用于 number；允许的最大值（含）。"
+            },
+            "maxLength": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "description": "仅用于 string；允许的最大长度（按 UTF-16 代码单元计）。"
+            },
+            "allowedValues": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string"
+              },
+              "description": "用于 string 和 enum；枚举必须声明允许的值，区分大小写。"
+            }
+          }
         },
         "description": {
           "type": [

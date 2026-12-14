@@ -17,14 +17,19 @@
 
 package cn.taketoday.blog.setting;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 
 import infra.persistence.annotation.Column;
 import infra.persistence.annotation.Id;
 import infra.persistence.annotation.Table;
+import infra.persistence.annotation.Transient;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -50,6 +55,11 @@ public class Setting {
   private Instant updateAt;
 
   private SettingValueType valueType;
+
+  @Transient
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  @JsonInclude(JsonInclude.Include.NON_EMPTY)
+  private List<String> allowedValues = List.of();
 
   public Setting() {
   }

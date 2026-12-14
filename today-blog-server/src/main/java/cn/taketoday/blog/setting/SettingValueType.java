@@ -17,6 +17,8 @@
 
 package cn.taketoday.blog.setting;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import infra.jdbc.type.EnumType;
 import infra.jdbc.type.Enumerated;
 
@@ -31,4 +33,17 @@ public enum SettingValueType {
   string,
 
   number,
+
+  @JsonProperty("enum")
+  enumeration;
+
+  static SettingValueType fromDefinition(String name) {
+    return switch (name) {
+      case "bool" -> bool;
+      case "string" -> string;
+      case "number" -> number;
+      case "enum" -> enumeration;
+      default -> throw new IllegalArgumentException("Unknown setting value type: " + name);
+    };
+  }
 }

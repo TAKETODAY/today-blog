@@ -76,7 +76,7 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
 
       setSaving(true);
       const updated = { ...setting, name, value: converted, description, open: isSiteSetting || (!isSmtp && open), valueType };
-      await updateSetting(updated);
+      await updateSetting({ name, value: converted, open: updated.open });
       message.success(t('settings.saved'));
       onSuccess?.(isSmtpPassword ? { ...updated, value: '' } : updated);
     }
@@ -97,22 +97,32 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
     }
   };
 
+  const enumLabel = (name: string, value: string) => {
+    if (name === SITE_LOCALE) {
+      return localeOptions.find(option => option.value === value)?.label ?? value;
+    }
+    if (name === `${SMTP_PREFIX}security`) {
+      switch (value) {
+        case 'ssl':
+          return 'SSL/TLS';
+        case 'starttls':
+          return 'STARTTLS';
+        case 'none':
+          return t('settings.smtp.noEncryption');
+      }
+    }
+    return value;
+  };
+
   const renderValueInput = (setting: SettingItem) => {
-    if (setting.name === SITE_LOCALE) {
-      return <Select options={localeOptions}/>;
+    if (setting.valueType === 'enum') {
+      return <Select options={setting.allowedValues?.map(value => ({ value, label: enumLabel(setting.name, value) }))}/>;
     }
     if (setting.name === SITE_TIME_ZONE) {
       return <Input placeholder="Asia/Shanghai"/>;
     }
     if (isSmtpPassword) {
       return <Input.Password autoComplete="new-password" placeholder={t('settings.smtp.passwordPlaceholder')}/>;
-    }
-    if (setting.name === `${SMTP_PREFIX}security`) {
-      return <Select options={[
-        { value: 'ssl', label: 'SSL/TLS' },
-        { value: 'starttls', label: 'STARTTLS' },
-        { value: 'none', label: t('settings.smtp.noEncryption') },
-      ]}/>;
     }
     if (setting.name === `${SMTP_PREFIX}port`) {
       return <InputNumber style={{ width: '100%' }} min={1} max={65535} precision={0}/>;
@@ -147,7 +157,10 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
             getValueProps: value => ({ checked: value === 'true' }),
             normalize: checked => checked ? 'true' : 'false',
           } : {})} rules={[
-            { required: !allowsEmptyValue, message: t('settings.enterAValue') },
+            ...(setting.valueType === 'enum' ? [{
+              validator: (_, value) => setting.allowedValues?.includes(value) ? Promise.resolve()
+                : Promise.reject(new Error(t('settings.selectAllowedValue'))),
+            }] : [{ required: !allowsEmptyValue, message: t('settings.enterAValue') }]),
             ...(setting.name === SITE_TIME_ZONE ? [{
               validator: (_, value) => !value || isTimeZone(value) ? Promise.resolve()
                 : Promise.reject(new Error(t('settings.enterAValidIANATime'))),

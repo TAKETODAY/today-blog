@@ -120,9 +120,6 @@ public final class MailSettings {
     }
     boolean valid = switch (setting.getName().toLowerCase(Locale.ROOT)) {
       case HOST -> value.strip().matches("[a-zA-Z0-9._:%\\[\\]-]{0,253}");
-      case PORT -> validPort(value);
-      case SECURITY -> "ssl".equals(value) || "starttls".equals(value) || "none".equals(value);
-      case AUTH -> "true".equals(value) || "false".equals(value);
       case FROM -> validFrom(value.strip());
       default -> true;
     };
@@ -145,16 +142,6 @@ public final class MailSettings {
   private static String value(Map<String, Setting> settings, String name) {
     Setting setting = settings.get(name);
     return setting == null || setting.getValue() == null ? "" : setting.getValue();
-  }
-
-  private static boolean validPort(String value) {
-    try {
-      int port = Integer.parseInt(value);
-      return port >= 1 && port <= 65535;
-    }
-    catch (NumberFormatException ex) {
-      return false;
-    }
   }
 
   private static boolean validFrom(String value) {

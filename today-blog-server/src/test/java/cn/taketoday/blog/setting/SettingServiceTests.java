@@ -177,6 +177,28 @@ class SettingServiceTests {
   }
 
   @Test
+  void validatesDeclaredValueRulesWithoutReplacingExistingValues() {
+    jdbc.update("insert into t_setting (name, value) values ('site.list.size', '0')");
+    var service = startService();
+    assertThat(service.getSettingValue("site.list.size")).isEqualTo("0");
+
+    for (String invalid : List.of("0", "-1", "1.5", "2147483648")) {
+      assertThatThrownBy(() -> service.update(Map.of("site.list.size", invalid)))
+              .isInstanceOf(ProblemException.class);
+    }
+    assertThatThrownBy(() -> service.update(Map.of("comment.check", "yes"))).isInstanceOf(ProblemException.class);
+    assertThatThrownBy(() -> service.update(Map.of("mail.smtp.security", "tls"))).isInstanceOf(ProblemException.class);
+    assertThatThrownBy(() -> service.update(Map.of("maintenance.upgrade.note", "x".repeat(501))))
+            .isInstanceOf(ProblemException.class);
+    assertThat(service.getSettingsMap()).containsEntry("site.list.size", "0")
+            .containsEntry("comment.check", "true").containsEntry("mail.smtp.security", "ssl");
+
+    service.update(Map.of("site.list.size", "1", "mail.smtp.port", "65535", "maintenance.upgrade.note", "x".repeat(500)));
+    assertThat(startService().getSettingsMap()).containsEntry("site.list.size", "1")
+            .containsEntry("mail.smtp.port", "65535").containsEntry("maintenance.upgrade.note", "x".repeat(500));
+  }
+
+  @Test
   void servicePersistsUpdatesAndRejectsInvalidBatches() {
     var service = startService();
     service.update(Map.of("site.locale", "en-US", "site.name", "我的博客"));

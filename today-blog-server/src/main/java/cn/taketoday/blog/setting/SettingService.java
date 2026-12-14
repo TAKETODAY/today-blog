@@ -192,14 +192,23 @@ public class SettingService {
           throw new ProblemException(CommonProblems.INVALID_REQUEST);
         }
         Setting merged = copySetting(existing);
-        if (setting.getValue() != null) {
-          merged.setValue(setting.getValue());
+        String value = setting.getValue();
+        if (value != null) {
+          SettingDefinition definition = definitions.find(name);
+          // 继续校验历史数据中使用不同大小写保存的语言和 SMTP 设置。
+          if (definition == null && (SITE_LOCALE.equalsIgnoreCase(name) || MailSettings.isPrivate(name))) {
+            definition = definitions.find(name.toLowerCase(Locale.ROOT));
+          }
+          if (definition != null) {
+            definition.rules().validate(definition.name(), definition.valueType(), value);
+          }
+          merged.setValue(value);
         }
         if (setting.getOpen() != null) {
           merged.setOpen(setting.getOpen());
         }
         validateSetting(merged);
-        Setting changed = new Setting(name, setting.getValue());
+        Setting changed = new Setting(name, value);
         changed.setOpen(setting.getOpen());
         changed.setUpdateAt(Instant.now());
         entityManager.updateById(changed, VALUE_UPDATE);
@@ -238,17 +247,12 @@ public class SettingService {
       MailSettings.validate(setting);
       return;
     }
-    if (SITE_LOCALE.equalsIgnoreCase(name)) {
-      if (!"zh-CN".equals(value) && !"en-US".equals(value)) {
-        throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.site_locale.invalid");
-      }
-    }
-    else if (SITE_TIME_ZONE.equalsIgnoreCase(name)) {
+    if (SITE_TIME_ZONE.equalsIgnoreCase(name)) {
       if (value == null || !SITE_TIME_ZONES.contains(value)) {
         throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.site_timezone.invalid");
       }
     }
-    else {
+    else if (!SITE_LOCALE.equalsIgnoreCase(name)) {
       return;
     }
     if (Boolean.FALSE.equals(setting.getOpen())) {
@@ -306,7 +310,16 @@ public class SettingService {
     String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
     return listSettings().stream()
             .filter(setting -> group == null || group.isEmpty() || group.equals(settingGroup(setting.getName())))
-            .filter(setting -> setting.getName().toLowerCase(Locale.ROOT).contains(search)).toList();
+            .filter(setting -> setting.getName().toLowerCase(Locale.ROOT).contains(search))
+            .map(setting -> {
+              if (setting.getValueType() == SettingValueType.enumeration) {
+                SettingDefinition definition = definitions.find(setting.getName());
+                if (definition != null) {
+                  setting.setAllowedValues(definition.rules().allowedValues());
+                }
+              }
+              return setting;
+            }).toList();
   }
 
   public List<SettingGroup> settingGroups() {

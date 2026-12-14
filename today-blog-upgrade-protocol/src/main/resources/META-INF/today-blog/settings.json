@@ -15,6 +15,7 @@
         "defaultValue": "600",
         "public": false,
         "valueType": "number",
+        "rules": { "integer": true, "minimum": 30, "maximum": 3600 },
         "description": "升级备份超时（秒）"
       },
       {
@@ -22,6 +23,7 @@
         "defaultValue": "90",
         "public": false,
         "valueType": "number",
+        "rules": { "integer": true, "minimum": 10, "maximum": 600 },
         "description": "升级后健康检查超时（秒）"
       },
       {
@@ -29,6 +31,7 @@
         "defaultValue": "",
         "public": false,
         "valueType": "string",
+        "rules": { "maxLength": 500 },
         "description": "默认升级备注"
       }
     ]

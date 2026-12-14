@@ -28,9 +28,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
+import cn.taketoday.blog.problem.ProblemException;
 import infra.aot.hint.RuntimeHints;
 import infra.aot.hint.RuntimeHintsRegistrar;
 import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -52,7 +54,8 @@ final class SettingDefinitions {
   SettingDefinitions() {
     try {
       var resources = SettingDefinitions.class.getClassLoader().getResources(DEFINITIONS);
-      var mapper = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
+      var mapper = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+              .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
       while (resources.hasMoreElements()) {
         URL resource = resources.nextElement();
         try (InputStream input = resource.openStream()) {
@@ -70,6 +73,10 @@ final class SettingDefinitions {
 
   Collection<SettingDefinition> entries() {
     return List.copyOf(definitions.values());
+  }
+
+  @Nullable SettingDefinition find(String name) {
+    return definitions.get(name);
   }
 
   private void readDefinitions(Map<?, ?> groups, URL resource) {
@@ -103,8 +110,20 @@ final class SettingDefinitions {
         if (!(settingFields.get("valueType") instanceof String valueType)) {
           throw new IllegalArgumentException("Invalid valueType: " + name + " in " + resource);
         }
-        definitions.put(name, new SettingDefinition(name, scalar(settingFields.get("defaultValue")), open,
-                scalar(settingFields.get("description")), SettingValueType.valueOf(valueType)));
+        try {
+          SettingValueType type = SettingValueType.fromDefinition(valueType);
+          SettingValueRules rules = SettingValueRules.forDefinition(settingFields, type);
+          if (type == SettingValueType.enumeration && !(settingFields.get("defaultValue") instanceof String)) {
+            throw new IllegalArgumentException("Enum settings require a string defaultValue");
+          }
+          String defaultValue = scalar(settingFields.get("defaultValue"));
+          rules.validate(name, type, defaultValue);
+          definitions.put(name, new SettingDefinition(name, defaultValue, open,
+                  scalar(settingFields.get("description")), type, rules));
+        }
+        catch (IllegalArgumentException | ProblemException ex) {
+          throw new IllegalArgumentException("Invalid definition for " + name + " in " + resource, ex);
+        }
       }
     }
   }
