@@ -12,7 +12,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see [https://www.gnu.org/licenses/]
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
 package cn.taketoday.blog.passkey;
@@ -196,13 +196,13 @@ public class PasskeyRepository {
     }
 
     @Override
-    public StatementSequence render(EntityMetadata metadata) {
-      StatementSequence select = super.render(metadata);
+    public StatementSequence render(RenderContext context) {
+      StatementSequence select = super.render(context);
       return platform -> select.toStatementString(platform) + platform.getForUpdateString();
     }
 
     @Override
-    protected void renderInternal(EntityMetadata metadata, SimpleSelect select) {
+    protected void renderInternal(RenderContext context, SimpleSelect select) {
       select.addRestriction(column);
     }
 

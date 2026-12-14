@@ -35,7 +35,7 @@ public class Queries {
     return new SimpleSelectQueryStatement() {
 
       @Override
-      protected void renderInternal(EntityMetadata metadata, SimpleSelect select) {
+      protected void renderInternal(RenderContext metadata, SimpleSelect select) {
         consumer.accept(select);
       }
 

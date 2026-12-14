@@ -628,7 +628,7 @@ public class ArticleService implements InitializingBean {
     }
 
     @Override
-    protected void renderInternal(EntityMetadata metadata, SimpleSelect select) {
+    protected void renderInternal(RenderContext metadata, SimpleSelect select) {
       select.addRestriction("status");
       select.limit(limit);
       select.orderBy("id", Order.DESC);
