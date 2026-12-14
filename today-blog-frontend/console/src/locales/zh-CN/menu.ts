@@ -14,6 +14,8 @@ export default {
   'menu.system.settings':'系统配置管理',
   'menu.system.frontend-cache': '缓存设置',
   'menu.system.api-keys': 'API Key 管理',
+  'menu.system.upgrade': '系统升级',
+  'menu.system.backups': '系统备份',
   'menu.system.account': '账号管理',
   'menu.system.account.settings': '账号设置',
 

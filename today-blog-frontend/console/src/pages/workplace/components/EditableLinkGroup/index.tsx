@@ -13,16 +13,14 @@ export interface EditableLink {
 
 interface EditableLinkGroupProps {
   onAdd?: () => void;
-  links: EditableLink[];
-  linkElement: any;
+  links?: EditableLink[];
+  linkElement?: React.ElementType;
   editable?: boolean;
 }
 
 const EditableLinkGroup: React.FC<EditableLinkGroupProps> = (props) => {
   const {
-    links, linkElement, editable = false,
-    onAdd = () => {
-    }
+    links = [], linkElement = 'a', editable = false, onAdd,
   } = props;
   return (
       <div className={styles.linkGroup}>
@@ -45,13 +43,6 @@ const EditableLinkGroup: React.FC<EditableLinkGroupProps> = (props) => {
         }
       </div>
   );
-};
-
-EditableLinkGroup.defaultProps = {
-  links: [],
-  onAdd: () => {
-  },
-  linkElement: 'a',
 };
 
 export default EditableLinkGroup;

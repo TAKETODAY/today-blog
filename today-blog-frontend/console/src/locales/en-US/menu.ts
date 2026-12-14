@@ -14,6 +14,8 @@ export default {
   'menu.system.settings': 'System settings',
   'menu.system.frontend-cache': 'Cache Settings',
   'menu.system.api-keys': 'API Keys',
+  'menu.system.upgrade': 'System Upgrade',
+  'menu.system.backups': 'System Backups',
   'menu.system.account': 'Account',
   'menu.system.account.settings': 'Account Settings',
   'menu.workplace': 'Workspace',

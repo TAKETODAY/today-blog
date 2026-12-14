@@ -145,12 +145,12 @@ export default [
         component: './system/api-keys',
       },
       {
-        name: '系统升级',
+        name: 'upgrade',
         path: '/system/upgrade',
         component: './system/upgrade',
       },
       {
-        name: '系统备份',
+        name: 'backups',
         path: '/system/backups',
         component: './system/backups',
       },

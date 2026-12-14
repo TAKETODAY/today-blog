@@ -14,6 +14,8 @@ export default {
   'menu.system.logging': '日誌管理',
   'menu.system.settings': '系統配置管理',
   'menu.system.api-keys': 'API 金鑰管理',
+  'menu.system.upgrade': '系統升級',
+  'menu.system.backups': '系統備份',
   'menu.system.account': '帳號管理',
   'menu.system.account.settings': '帳號設定',
   'menu.workplace': '工作空間',

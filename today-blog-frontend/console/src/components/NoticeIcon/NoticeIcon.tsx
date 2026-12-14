@@ -126,11 +126,11 @@ const NoticeIcon: React.FC<NoticeIconProps> & {
   return (
     <HeaderDropdown
       placement="bottomRight"
-      overlay={notificationBox}
+      dropdownRender={() => notificationBox}
       overlayClassName={styles.popover}
       trigger={['click']}
       open={visible}
-      onVisibleChange={setVisible}
+      onOpenChange={setVisible}
     >
       {trigger}
     </HeaderDropdown>

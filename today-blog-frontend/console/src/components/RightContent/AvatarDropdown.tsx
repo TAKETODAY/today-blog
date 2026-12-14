@@ -20,7 +20,7 @@
 
 import React from 'react';
 import { LogoutOutlined, SettingOutlined } from '@ant-design/icons';
-import { Avatar, Menu, Modal, Spin } from 'antd';
+import { Avatar, Modal, Spin } from 'antd';
 import { history, Link, useModel } from '@umijs/max';
 import HeaderDropdown from '../HeaderDropdown';
 import styles from './index.less';
@@ -95,12 +95,8 @@ const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({ menu }) => {
     }
   ]
 
-  const menuHeaderDropdown = (
-      <Menu className={styles.menu} selectedKeys={[]} items={menuItems}/>
-  )
-
   return (
-      <HeaderDropdown overlay={menuHeaderDropdown}>
+      <HeaderDropdown menu={{ className: styles.menu, selectedKeys: [], items: menuItems }}>
         <span className={`${styles.action} ${styles.account}`}>
           <Avatar size="small" className={styles.avatar} icon={<Image alt={t('interface.avatar')} src={userSession.avatar}/>}/>
           <span className={`${styles.name} anticon`}>{userSession.name || userSession.email}</span>
