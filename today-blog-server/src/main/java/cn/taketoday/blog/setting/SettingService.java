@@ -289,10 +289,7 @@ public class SettingService {
    * 按命名空间和名称分页查询配置。空分组表示全部配置，点号表示无命名空间的配置。
    */
   public Pagination<Setting> querySettings(@Nullable String name, @Nullable String group, Pageable pageable) {
-    String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
-    List<Setting> matches = listSettings().stream()
-            .filter(setting -> group == null || group.isEmpty() || group.equals(settingGroup(setting.getName())))
-            .filter(setting -> setting.getName().toLowerCase(Locale.ROOT).contains(search)).toList();
+    List<Setting> matches = listSettings(name, group);
     int total = matches.size();
     int size = pageable.pageSize();
     int current = pageable.pageNumber();
@@ -300,6 +297,16 @@ public class SettingService {
     int to = (int) Math.min(total, (long) from + size);
     int pages = total == 0 ? 0 : (total - 1) / size + 1;
     return new Pagination<>(pages, total, size, current, matches.subList(from, to));
+  }
+
+  /**
+   * 按命名空间和名称查询完整配置列表。省略分组时跨组查询，点号表示无命名空间的配置。
+   */
+  public List<Setting> listSettings(@Nullable String name, @Nullable String group) {
+    String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
+    return listSettings().stream()
+            .filter(setting -> group == null || group.isEmpty() || group.equals(settingGroup(setting.getName())))
+            .filter(setting -> setting.getName().toLowerCase(Locale.ROOT).contains(search)).toList();
   }
 
   public List<SettingGroup> settingGroups() {

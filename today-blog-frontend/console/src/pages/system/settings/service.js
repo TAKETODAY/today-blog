@@ -21,17 +21,9 @@ export async function queryGroups() {
   return http.get('/api/console/settings/groups').then(extractData)
 }
 
-export async function query(params, sort) {
-  const { pageSize, current, ...rest } = params
-  params = { ...rest, sort, size: pageSize, page: current }
-  return http.get('/api/console/settings', { params }).then(extractData).then(data => {
-    return {
-      ...data,
-      success: true,
-      pageSize: data.size,
-      current: data.current
-    }
-  })
+export async function querySettings({ group, name }) {
+  const data = await http.get('/api/console/settings/items', { params: { group, name } }).then(extractData);
+  return { data, success: true };
 }
 
 

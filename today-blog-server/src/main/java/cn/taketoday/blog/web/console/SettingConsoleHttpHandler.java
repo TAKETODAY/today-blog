@@ -67,6 +67,11 @@ class SettingConsoleHttpHandler {
     return settingService.querySettings(name, group, pageable);
   }
 
+  @GET("/items")
+  public List<Setting> items(@Nullable String name, @Nullable String group) {
+    return settingService.listSettings(name, group);
+  }
+
   @GET("/groups")
   public List<SettingService.SettingGroup> groups() {
     return settingService.settingGroups();

@@ -1702,6 +1702,38 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /api/console/settings/items:
+    get:
+      tags:
+        - 后台-设置
+      summary: 查询完整设置列表
+      security:
+        - BloggerAuth: []
+      parameters:
+        - name: name
+          in: query
+          description: 按设置项名称模糊匹配，不区分大小写
+          schema:
+            type: string
+        - name: group
+          in: query
+          description: 分组标识，省略时跨组查询，点号表示未分组
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 符合条件的完整设置项列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Setting'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /api/console/settings/groups:
     get:
       tags:
@@ -1775,7 +1807,6 @@ paths:
         按指定维度分析页面访问记录，返回维度值 -> 计数的映射。
         例如 `GET /api/console/statistics/os` 返回 `{ "Windows": 123, "macOS": 45 }`。
         `from` 和 `to` 必须同时提供，省略两者时统计全部记录。
-        旧版客户端仍可使用 `/api/statistics/{type}`，认证要求相同。
 
         注意 `/api/console/statistics/pv` 为更具体的日期区间统计接口（见下一路径），
         `{type}` 实际可取 `os`、`url`、`user`、`device`、`referer`、`browser`、`user_agent`。
@@ -1815,7 +1846,6 @@ paths:
         按天统计独立 IP 和 PV，返回日期 -> 统计的映射。
         使用 API Key 时需要 `statistics:read`，该权限不适用于其他统计接口。
         `from` 和 `to` 必须同时提供，省略两者时统计全部记录。
-        旧版客户端仍可使用 `/api/statistics/pv`，认证要求相同。
       parameters:
         - $ref: '#/components/parameters/StatisticsFrom'
         - $ref: '#/components/parameters/StatisticsTo'
@@ -1847,7 +1877,6 @@ paths:
       description: |
         按国家或地区、省份和城市汇总 PV，仅返回地区和计数。
         `from` 和 `to` 必须同时提供，省略两者时统计全部记录。
-        旧版客户端仍可使用 `/api/statistics/visit-geography`，认证要求相同。
       parameters:
         - $ref: '#/components/parameters/StatisticsFrom'
         - $ref: '#/components/parameters/StatisticsTo'

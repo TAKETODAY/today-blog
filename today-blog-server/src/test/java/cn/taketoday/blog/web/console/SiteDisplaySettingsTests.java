@@ -64,6 +64,21 @@ class SiteDisplaySettingsTests {
   }
 
   @Test
+  void listsCompleteGroupAndSearchesAcrossGroups() {
+    List<String> siteNames = settings.settings().stream().map(setting -> setting.getName())
+            .filter(name -> name.startsWith("site.")).toList();
+    mvc.get().uri("/api/console/settings/items?group=site&size=1&page=2").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$[*].name").isEqualTo(siteNames);
+
+    var matches = mvc.get().uri("/api/console/settings/items?name=TIME").assertThat().hasStatusOk().bodyJson();
+    matches.extractingPath("$[?(@.name == 'site.timezone')].name").isEqualTo(List.of(SITE_TIME_ZONE));
+    matches.extractingPath("$[?(@.name == 'maintenance.upgrade.healthTimeoutSeconds')].name")
+            .isEqualTo(List.of("maintenance.upgrade.healthTimeoutSeconds"));
+    mvc.get().uri("/api/console/settings/items?group=missing").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
+  }
+
+  @Test
   void upgradeDefaultsAreManagedByTheUpgradeSettingsPage() {
     mvc.get().uri("/api/console/settings?group=maintenance").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$.total").isEqualTo(4);
@@ -88,6 +103,8 @@ class SiteDisplaySettingsTests {
       update(key, "test-app-password", true).assertThat().hasStatus(400);
       mvc.get().uri("/api/console/settings?group=mail&name=smtp.password").assertThat().hasStatusOk()
               .bodyJson().extractingPath("$.data[0].value").isEqualTo("");
+      mvc.get().uri("/api/console/settings/items?group=mail&name=smtp.password").assertThat().hasStatusOk()
+              .bodyJson().extractingPath("$[0].value").isEqualTo("");
       mvc.get().uri("/api/settings").assertThat().hasStatusOk()
               .bodyJson().doesNotHavePath("$['mail.smtp.password']");
     }

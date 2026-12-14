@@ -3,7 +3,7 @@ import { PageContainer } from '@ant-design/pro-layout';
 import { Alert, Button, Input, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
-import { query, queryGroups } from "./service";
+import { querySettings, queryGroups } from './service';
 import SettingEditModal from "./SettingEditModal";
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
 import { format } from "@/utils";
@@ -14,7 +14,7 @@ import { SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings
 import { SMTP_PASSWORD } from './mailSettings';
 
 const groupOrder = ['site', 'article', 'comment', 'auth', 'mail', 'upload', 'frontend', 'maintenance'];
-const ALL = '';
+const DEFAULT_GROUP = 'site';
 const UNGROUPED = '.';
 const PASSKEY = 'auth.passkey';
 const UPGRADE_PREFIX = 'maintenance.upgrade.';
@@ -43,32 +43,38 @@ const ConfigManagement: React.FC = () => {
   const [currentSetting, setCurrentSetting] = useState<SettingItem | null>(null);
   const [groups, setGroups] = useState<SettingGroup[]>([]);
   const { pathname, search, hash } = useLocation();
-  const requestedGroup = new URLSearchParams(search).get('group') || ALL;
+  const requestedGroup = new URLSearchParams(search).get('group');
+  const defaultGroup = groups[0]?.group ?? DEFAULT_GROUP;
+  const [searchInput, setSearchInput] = useState('');
   const [name, setName] = useState('');
   const [groupsLoading, setGroupsLoading] = useState(true);
   const [groupsFailed, setGroupsFailed] = useState(false);
   const t = useSiteTranslation();
-  const invalidGroup = !groupsLoading && !groupsFailed && requestedGroup !== ALL
+  const invalidGroup = !groupsLoading && !groupsFailed && !!requestedGroup
     && !groups.some(item => item.group === requestedGroup);
-  const group = invalidGroup ? ALL : requestedGroup;
+  const group = (!invalidGroup && requestedGroup) || defaultGroup;
 
   const selectGroup = useCallback((nextGroup: string, replace = false) => {
     const params = new URLSearchParams(search);
-    if (nextGroup === ALL) {
+    if (nextGroup === defaultGroup) {
       params.delete('group');
     }
     else {
       params.set('group', nextGroup);
     }
-    const nextSearch = params.toString();
-    const location = { pathname, search: nextSearch ? `?${nextSearch}` : '', hash };
+    const queryString = params.toString();
+    const nextSearch = queryString ? `?${queryString}` : '';
+    if (nextSearch === search) {
+      return;
+    }
+    const location = { pathname, search: nextSearch, hash };
     if (replace) {
       history.replace(location);
     }
     else {
       history.push(location);
     }
-  }, [pathname, search, hash]);
+  }, [defaultGroup, pathname, search, hash]);
 
   const loadGroups = useCallback(async () => {
     setGroupsLoading(true);
@@ -91,14 +97,17 @@ const ConfigManagement: React.FC = () => {
 
   useEffect(() => {
     if (invalidGroup) {
-      selectGroup(ALL, true);
+      selectGroup(defaultGroup, true);
     }
-  }, [invalidGroup, selectGroup]);
+  }, [defaultGroup, invalidGroup, selectGroup]);
+
+  const submitSearch = (value: string) => {
+    const trimmed = value.trim();
+    setSearchInput(trimmed);
+    setName(trimmed);
+  };
 
   const groupTitle = (key: string) => {
-    if (key === ALL) {
-      return t('settings.group.all');
-    }
     if (key === UNGROUPED) {
       return t('settings.group.other');
     }
@@ -108,18 +117,17 @@ const ConfigManagement: React.FC = () => {
     return groups.find(item => item.group === key)?.name || key;
   };
 
-  const groupDescription = group === ALL || group === UNGROUPED || groupOrder.includes(group)
-    ? t(`settings.groupDescription.${group === ALL ? 'all' : group === UNGROUPED ? 'other' : group}`)
+  const groupDescription = group === UNGROUPED || groupOrder.includes(group)
+    ? t(`settings.groupDescription.${group === UNGROUPED ? 'other' : group}`)
     : groups.find(item => item.group === group)?.description || `${group}.*`;
 
-  const tabList = [{ group: ALL, count: groups.reduce((total, item) => total + item.count, 0) }, ...groups]
-    .map(item => ({
-      key: `group:${item.group}`,
-      tab: <Space size={6}>
-        {groupTitle(item.group)}
-        {!groupsLoading && !groupsFailed && <Typography.Text type="secondary">{item.count}</Typography.Text>}
-      </Space>,
-    }));
+  const tabList = groups.map(item => ({
+    key: item.group,
+    tab: <Space size={6}>
+      {groupTitle(item.group)}
+      <Typography.Text type="secondary">{item.count}</Typography.Text>
+    </Space>,
+  }));
 
   const reload = useCallback(async () => {
     await actionRef.current?.reload()
@@ -137,11 +145,20 @@ const ConfigManagement: React.FC = () => {
       key: 'name',
       width: 220,
       ellipsis: true,
-      render: (_, record) => (
-          <Tooltip title={record.name} key={record.name}>
-            <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{record.name}</span>
+      render: (_, record) => {
+        const separator = record.name.indexOf('.');
+        const recordGroup = separator > 0 ? record.name.slice(0, separator) : UNGROUPED;
+        return <>
+          <Tooltip title={record.name}>
+            <Typography.Text ellipsis style={{ display: 'block', fontFamily: 'monospace', fontSize: 13 }}>
+              {record.name}
+            </Typography.Text>
           </Tooltip>
-      ),
+          {name && <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {groupTitle(recordGroup)}
+          </Typography.Text>}
+        </>;
+      },
     },
     {
       title: t('settings.value'),
@@ -203,32 +220,44 @@ const ConfigManagement: React.FC = () => {
   ];
 
   return (
-      <PageContainer header={{ title: t('settings.systemSettings') }}
+      <PageContainer header={{
+        title: t('settings.systemSettings'),
+        extra: <Input.Search allowClear value={searchInput} aria-label={t('settings.search')}
+                            placeholder={t('settings.search')} onSearch={submitSearch}
+                            onChange={event => {
+                              const value = event.target.value;
+                              setSearchInput(value);
+                              if (!value) {
+                                setName('');
+                              }
+                            }} style={{ width: 240, maxWidth: '100%' }}/>,
+      }}
                      tabList={tabList}
-                     tabActiveKey={`group:${group}`}
-                     onTabChange={key => selectGroup(key.slice('group:'.length))}
+                     tabActiveKey={name ? '' : group}
+                     onTabChange={key => {
+                       submitSearch('');
+                       selectGroup(key);
+                     }}
                      tabBarExtraContent={groupsLoading ? <Spin size="small"/> : undefined}>
         {groupsFailed && <Alert type="error" showIcon message={t('settings.groupsLoadFailed')}
                                 style={{ marginBottom: 16 }}
                                 action={<Button size="small" onClick={loadGroups}>{t('settings.retry')}</Button>}/>}
         <ProTable<SettingItem>
-            key={JSON.stringify([group, name])}
+            key={JSON.stringify(name ? ['search', name] : ['group', group])}
             rowKey="name"
             headerTitle={<div>
-              <Typography.Title level={5} style={{ marginBottom: 4 }}>{groupTitle(group)}</Typography.Title>
-              <Typography.Text type="secondary" style={{ fontSize: 13 }}>{groupDescription}</Typography.Text>
+              <Typography.Title level={5} style={{ marginBottom: 4 }}>
+                {name ? t('settings.searchResults') : groupTitle(group)}
+              </Typography.Title>
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                {name || groupDescription}
+              </Typography.Text>
             </div>}
             actionRef={actionRef}
-            request={query}
-            params={{ group: group || undefined, name: name || undefined }}
+            request={querySettings}
+            params={name ? { name } : { group }}
+            pagination={false}
             search={false}
-            toolBarRender={() => [<Input.Search key="search" allowClear defaultValue={name}
-                placeholder={t('settings.search')} onSearch={value => setName(value.trim())}
-                onChange={event => {
-                  if (!event.target.value) {
-                    setName('');
-                  }
-                }} style={{ width: 220, maxWidth: '100%' }}/>]}
             columns={columns}
             scroll={{ x: 1090 }}
         />
