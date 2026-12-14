@@ -19,6 +19,8 @@
 
 ## 📁 项目结构
 
+[![TODAY BLOG 项目架构：公开博客、管理后台、Java 服务与独立运维 CLI](src/docs/architecture.svg)](src/docs/architecture.svg)
+
 ```text
 today-blog-opensource
 ├── today-blog-core/                 # 公共基础能力（密码编码、日期、字符串和通用返回值）
