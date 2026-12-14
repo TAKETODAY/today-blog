@@ -184,6 +184,7 @@ public class SettingService {
     }
     storedSettings = transaction.execute(status -> {
       var current = readSettings();
+      boolean smtpChanged = false;
       for (Setting setting : settings) {
         String name = setting.getName();
         Setting existing = name == null ? null : current.get(name);
@@ -203,6 +204,10 @@ public class SettingService {
         changed.setUpdateAt(Instant.now());
         entityManager.updateById(changed, VALUE_UPDATE);
         current.put(name, merged);
+        smtpChanged |= MailSettings.isPrivate(name);
+      }
+      if (smtpChanged) {
+        MailSettings.validateCredentials(current);
       }
       return readSettings();
     });

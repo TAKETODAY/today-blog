@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Form, Input, InputNumber, message, Modal, Select, Switch } from 'antd';
+import { isAxiosError } from 'axios';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 import { isTimeZone, localeOptions, SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
 import { SMTP_PASSWORD, SMTP_PREFIX } from './mailSettings';
@@ -81,7 +82,8 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
     }
     catch (error) {
       if (isSmtp) {
-        message.error(t('settings.smtp.saveFailed'));
+        const detail = isAxiosError(error) ? error.response?.data?.detail : undefined;
+        message.error(typeof detail === 'string' && detail ? detail : t('settings.smtp.saveFailed'));
       }
       else {
         console.error('Could not save setting', error);

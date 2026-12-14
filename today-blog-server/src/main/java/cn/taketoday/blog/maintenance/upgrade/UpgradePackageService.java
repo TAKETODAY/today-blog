@@ -33,6 +33,7 @@ import infra.persistence.EntityManager;
 import infra.persistence.PropertyUpdateStrategy;
 import infra.stereotype.Service;
 import infra.transaction.annotation.Transactional;
+import lombok.CustomLog;
 
 /**
  * 升级包的数据库记录与本地文件。
@@ -41,6 +42,7 @@ import infra.transaction.annotation.Transactional;
  * @since 4.0
  */
 @Service
+@CustomLog
 public class UpgradePackageService {
 
   private final EntityManager entityManager;
@@ -130,7 +132,8 @@ public class UpgradePackageService {
       Files.deleteIfExists(location.getParent());
     }
     catch (IOException failure) {
-      throw new IllegalStateException("升级包文件删除失败", failure);
+      log.error("升级包文件删除失败", failure);
+      throw new ProblemException(MaintenanceProblems.PACKAGE_DELETE_FAILED);
     }
   }
 

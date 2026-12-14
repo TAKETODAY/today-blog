@@ -43,6 +43,7 @@ public interface MaintenanceProblems {
   Problem PACKAGE_NAME_INVALID = Problem.of("maintenance.upgrade.package.name_invalid", HttpStatus.BAD_REQUEST);
   Problem PACKAGE_NOTE_INVALID = Problem.of("maintenance.upgrade.package.note_invalid", HttpStatus.BAD_REQUEST);
   Problem PACKAGE_SIZE_INVALID = Problem.of("maintenance.upgrade.package.size_invalid", HttpStatus.BAD_REQUEST);
+  Problem PACKAGE_DELETE_FAILED = Problem.of("maintenance.upgrade.package.delete_failed", HttpStatus.INTERNAL_SERVER_ERROR);
 
   Problem RECORD_NOT_FOUND = Problem.of("maintenance.upgrade.record.not_found", HttpStatus.NOT_FOUND);
 

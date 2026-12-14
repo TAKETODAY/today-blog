@@ -71,6 +71,16 @@ class SiteDisplaySettingsTests {
   }
 
   @Test
+  void rejectsSmtpHostWithoutCredentialsAndKeepsPreviousValue() {
+    var response = update("mail.smtp.host", "smtp.example.test", false, "en-US").assertThat().hasStatus(400)
+            .hasHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON.toString()).bodyJson();
+    response.extractingPath("$.code").isEqualTo("request.invalid");
+    response.extractingPath("$.detail")
+            .isEqualTo("Enter a username and a password or app password when SMTP authentication is enabled.");
+    assertThat(settings.getSettingValue("mail.smtp.host")).isEmpty();
+  }
+
+  @Test
   void smtpPasswordCanBeSavedButIsNeverReturnedBySettingsEndpoints() {
     String key = "mail.smtp.password";
     try {
@@ -115,8 +125,12 @@ class SiteDisplaySettingsTests {
   }
 
   private MockMvcTester.MockMvcRequestBuilder update(String name, String value, boolean open) {
+    return update(name, value, open, "site");
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder update(String name, String value, boolean open, String locale) {
     return mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
-            .header(BlogLocaleResolver.LOCALE_HEADER, "site")
+            .header(BlogLocaleResolver.LOCALE_HEADER, locale)
             .content("""
                     {"name":"%s", "value":"%s", "open":%s, "valueType":"string"}
                     """.formatted(name, value, open));

@@ -20,6 +20,7 @@ package cn.taketoday.blog.setting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 
 import cn.taketoday.blog.problem.CommonProblems;
@@ -76,7 +77,7 @@ public final class MailSettings {
     String username = values.getOrDefault(USERNAME, "").strip();
     String password = values.getOrDefault(PASSWORD, "");
     String from = values.getOrDefault(FROM, "").strip();
-    if (auth && (username.isEmpty() || password.isEmpty())) {
+    if (auth && !hasCredentials(username, password)) {
       throw new IllegalStateException("SMTP 认证需要用户名和密码");
     }
 
@@ -128,6 +129,22 @@ public final class MailSettings {
     if (!valid) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
+  }
+
+  static void validateCredentials(Map<String, Setting> settings) {
+    if (!value(settings, HOST).isBlank() && Boolean.parseBoolean(value(settings, AUTH))
+            && !hasCredentials(value(settings, USERNAME), value(settings, PASSWORD))) {
+      throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.smtp.credentials_required");
+    }
+  }
+
+  private static boolean hasCredentials(String username, String password) {
+    return !username.isBlank() && !password.isEmpty();
+  }
+
+  private static String value(Map<String, Setting> settings, String name) {
+    Setting setting = settings.get(name);
+    return setting == null || setting.getValue() == null ? "" : setting.getValue();
   }
 
   private static boolean validPort(String value) {

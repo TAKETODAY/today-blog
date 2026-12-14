@@ -17,30 +17,44 @@
 
 package cn.taketoday.blog.web.http;
 
+import java.io.IOException;
 import java.nio.file.Path;
+import java.sql.SQLException;
 
 import javax.sql.DataSource;
 
 import cn.taketoday.blog.config.BlogEnvironment;
+import cn.taketoday.blog.problem.CommonProblems;
+import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.updater.UpgradeFiles;
 import infra.web.annotation.GET;
 import infra.web.annotation.RestController;
+import lombok.CustomLog;
 import lombok.RequiredArgsConstructor;
 
 /** 不返回配置或异常详情；反向代理必须阻止外部访问此路径。 */
 @RestController
 @RequiredArgsConstructor
+@CustomLog
 class HealthHttpHandler {
   private final DataSource dataSource;
 
   private final UpgradeFiles files;
 
   @GET("/api/internal/health")
-  public String health() throws Exception {
-    try (var connection = dataSource.getConnection()) {
-      if (!connection.isValid(2)) throw new IllegalStateException("数据库不可用");
+  public String health() {
+    try {
+      try (var connection = dataSource.getConnection()) {
+        if (!connection.isValid(2)) {
+          throw new ProblemException(CommonProblems.SERVICE_UNAVAILABLE);
+        }
+      }
+      Path release = BlogEnvironment.system().releaseDir();
+      return "UP:" + (release == null ? "0" : files.read(release.resolve("release.properties")).getProperty("build"));
     }
-    Path release = BlogEnvironment.system().releaseDir();
-    return "UP:" + (release == null ? "0" : files.read(release.resolve("release.properties")).getProperty("build"));
+    catch (SQLException | IOException ex) {
+      log.warn("健康检查失败", ex);
+      throw new ProblemException(CommonProblems.SERVICE_UNAVAILABLE);
+    }
   }
 }
