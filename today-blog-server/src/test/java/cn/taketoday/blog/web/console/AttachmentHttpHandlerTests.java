@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import cn.taketoday.blog.model.Attachment;
 import cn.taketoday.blog.service.AttachmentService;
 import cn.taketoday.blog.setting.SettingService;
+import cn.taketoday.blog.web.security.SessionAuthentication;
 import infra.web.multipart.Part;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -46,13 +47,14 @@ class AttachmentHttpHandlerTests {
     attachment.setUri(uri);
     when(service.upload(part, null)).thenReturn(attachment);
     var handler = new AttachmentHttpHandler(service, settings);
+    var session = mock(SessionAuthentication.class);
 
     when(settings.getSettingValue("site.cdn")).thenReturn(null, "https://cdn.example.com", "https://next.example.com", " ");
 
-    assertThat(handler.upload(part)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, uri));
-    assertThat(handler.upload(part)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, "https://cdn.example.com" + uri));
-    assertThat(handler.upload(part)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, "https://next.example.com" + uri));
-    assertThat(handler.upload(part)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, uri));
+    assertThat(handler.upload(part, session)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, uri));
+    assertThat(handler.upload(part, session)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, "https://cdn.example.com" + uri));
+    assertThat(handler.upload(part, session)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, "https://next.example.com" + uri));
+    assertThat(handler.upload(part, session)).isEqualTo(new AttachmentHttpHandler.UploadReturnValue(uri, uri));
   }
 
 }

@@ -163,7 +163,7 @@ export default function VisitMap({ from, to }: { from?: string; to?: string }) {
     const controller = new AbortController();
     setFailed(false);
     const params = from && to ? { from, to } : undefined;
-    http.get<VisitGeography>('/api/statistics/visit-geography', { params, signal: controller.signal })
+    http.get<VisitGeography>('/api/console/statistics/visit-geography', { params, signal: controller.signal })
       .then(response => {
         if (!controller.signal.aborted) {
           setData(response.data);

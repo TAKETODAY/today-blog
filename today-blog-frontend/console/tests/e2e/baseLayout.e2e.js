@@ -40,13 +40,13 @@ beforeEach(async () => {
         }
         data = bloggerSession;
       }
-      else if (url.pathname === '/api/statistics/dashboard') {
+      else if (url.pathname === '/api/console/statistics/dashboard') {
         data = { articles: dashboardArticles, articleCount: dashboardArticles.length, logs: [], comments: [] };
       }
-      else if (url.pathname === '/api/statistics/visit-geography') {
+      else if (url.pathname === '/api/console/statistics/visit-geography') {
         data = visitGeography;
       }
-      else if (['/api/statistics/pv', '/api/statistics/os', '/api/statistics/browser'].includes(url.pathname)) {
+      else if (['/api/console/statistics/pv', '/api/console/statistics/os', '/api/console/statistics/browser'].includes(url.pathname)) {
         data = {};
       }
       else {

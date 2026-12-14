@@ -36,6 +36,7 @@ import cn.taketoday.blog.service.CommentService;
 import cn.taketoday.blog.service.LoggingService;
 import cn.taketoday.blog.service.StatisticsService;
 import cn.taketoday.blog.service.StatisticsService.VisitGeography;
+import cn.taketoday.blog.web.interceptor.AllowsApiKey;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.format.annotation.DateTimeFormat;
 import infra.web.annotation.GET;
@@ -45,6 +46,8 @@ import infra.web.annotation.RequestParam;
 import infra.web.annotation.RestController;
 import lombok.RequiredArgsConstructor;
 
+import static cn.taketoday.blog.model.enums.ApiKeyScope.STATISTICS_READ;
+
 /**
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 2020-08-24 20:59
@@ -52,7 +55,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequiresBlogger
 @RequiredArgsConstructor
-@RequestMapping("/api/statistics")
+@RequestMapping({ "/api/console/statistics", "/api/statistics" })
 class StatisticsHttpHandler {
 
   private final BlogConfig blogConfig;
@@ -102,6 +105,7 @@ class StatisticsHttpHandler {
   }
 
   @GET("/pv")
+  @AllowsApiKey(STATISTICS_READ)
   public Map<String, PageViewStatistics> statistics(
           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate from,
           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @Nullable LocalDate to) {

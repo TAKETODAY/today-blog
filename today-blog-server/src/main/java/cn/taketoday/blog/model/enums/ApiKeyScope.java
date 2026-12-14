@@ -33,7 +33,19 @@ public enum ApiKeyScope {
 
   ARTICLE_READ("article:read"),
 
-  ARTICLE_WRITE("article:write");
+  ARTICLE_WRITE("article:write"),
+
+  ATTACHMENT_UPLOAD("attachment:upload"),
+
+  ARTICLE_DRAFT("article:draft"),
+
+  ATTACHMENT_READ("attachment:read"),
+
+  STATISTICS_READ("statistics:read"),
+
+  COMMENT_READ("comment:read"),
+
+  COMMENT_MODERATE("comment:moderate");
 
   private final String value;
 

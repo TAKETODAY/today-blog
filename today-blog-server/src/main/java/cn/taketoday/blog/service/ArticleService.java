@@ -39,6 +39,7 @@ import cn.taketoday.blog.model.feed.Entry;
 import cn.taketoday.blog.model.feed.Item;
 import cn.taketoday.blog.model.feed.Rss;
 import cn.taketoday.blog.model.form.ArticleConditionForm;
+import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
@@ -102,9 +103,22 @@ public class ArticleService implements InitializingBean {
   @Transactional
   @CacheEvict(allEntries = true)
   public void update(Article article) {
+    updateLocked(article, false);
+  }
+
+  @Transactional
+  @CacheEvict(allEntries = true)
+  public void updateDraft(Article article) {
+    updateLocked(article, true);
+  }
+
+  private void updateLocked(Article article, boolean draftOnly) {
     Assert.notNull(article, "文章不能为空");
     Assert.notNull(article.getId(), "文章ID不能为空");
     Article oldArticle = lockArticle(article.getId());
+    if (draftOnly && (oldArticle.getStatus() != PostStatus.DRAFT || article.getStatus() != PostStatus.DRAFT)) {
+      throw new ProblemException(CommonProblems.ACCESS_DENIED);
+    }
     applyTags(oldArticle);
 
     entityManager.updateById(article, ArticleUpdateStrategy.instance);

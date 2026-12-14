@@ -32,6 +32,7 @@ import infra.jdbc.core.JdbcOperations;
 import infra.test.web.mock.assertj.MockMvcTester;
 import infra.transaction.annotation.Transactional;
 
+import static infra.session.HeaderSessionIdResolver.HEADER_AUTHENTICATION_INFO;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -66,20 +67,20 @@ class StatisticsHttpHandlerTests {
   @Test
   void includesTheWholeEndDateForTrendsAndDimensions() {
     String range = "?from=2026-11-02&to=2026-11-02";
-    mvc.get().uri("/api/statistics/pv" + range).assertThat().hasStatusOk().bodyJson()
+    mvc.get().uri("/api/console/statistics/pv" + range).assertThat().hasStatusOk().bodyJson()
             .convertTo(Map.class).satisfies(result -> assertThat(result)
                     .isEqualTo(Map.of("2026-11-02", Map.of("pv", 3, "ip", 2))));
-    mvc.get().uri("/api/statistics/os" + range).assertThat().hasStatusOk().bodyJson()
+    mvc.get().uri("/api/console/statistics/os" + range).assertThat().hasStatusOk().bodyJson()
             .extractingPath("$['Test OS']").isEqualTo(3);
-    mvc.get().uri("/api/statistics/browser" + range).assertThat().hasStatusOk().bodyJson()
+    mvc.get().uri("/api/console/statistics/browser" + range).assertThat().hasStatusOk().bodyJson()
             .extractingPath("$['Test Browser']").isEqualTo(3);
   }
 
   @Test
   void queriesAllDatesWhenNoRangeIsProvided() {
-    mvc.get().uri("/api/statistics/pv").assertThat().hasStatusOk().bodyJson()
+    mvc.get().uri("/api/console/statistics/pv").assertThat().hasStatusOk().bodyJson()
             .extractingPath("$['2026-11-03'].pv").isEqualTo(1);
-    mvc.get().uri("/api/statistics/os").assertThat().hasStatusOk().bodyJson()
+    mvc.get().uri("/api/console/statistics/os").assertThat().hasStatusOk().bodyJson()
             .extractingPath("$['Test OS']").isEqualTo(5);
   }
 
@@ -94,7 +95,7 @@ class StatisticsHttpHandlerTests {
             WHERE host = 'analytics.test' AND ip = '192.0.2.2'
             """);
 
-    mvc.get().uri("/api/statistics/visit-geography?from=2026-11-02&to=2026-11-02")
+    mvc.get().uri("/api/console/statistics/visit-geography?from=2026-11-02&to=2026-11-02")
             .assertThat().hasStatusOk().bodyJson().convertTo(Map.class)
             .satisfies(result -> assertThat(result).isEqualTo(Map.of(
                     "locations", List.of(Map.of("country", "中国", "province", "浙江省", "city", "杭州市", "pv", 2)),
@@ -111,7 +112,7 @@ class StatisticsHttpHandlerTests {
             WHERE host = 'analytics.test' AND create_at >= '2026-11-02' AND create_at < '2026-11-03'
             """, ip);
 
-    var body = mvc.get().uri("/api/statistics/visit-geography?from=2026-11-02&to=2026-11-02")
+    var body = mvc.get().uri("/api/console/statistics/visit-geography?from=2026-11-02&to=2026-11-02")
             .assertThat().hasStatusOk().bodyJson();
     body.extractingPath("$.locations[0].country").isEqualTo(expected.getCountry());
     body.extractingPath("$.locations[0].pv").isEqualTo(3);
@@ -122,8 +123,16 @@ class StatisticsHttpHandlerTests {
   @ValueSource(strings = { "?from=2026-11-03&to=2026-11-02", "?from=2026-11-02" })
   void rejectsInvalidRanges(String range) {
     for (String type : new String[] { "pv", "os", "visit-geography" }) {
-      mvc.get().uri("/api/statistics/" + type + range).assertThat().hasStatus(400).bodyJson()
+      mvc.get().uri("/api/console/statistics/" + type + range).assertThat().hasStatus(400).bodyJson()
               .extractingPath("$.code").isEqualTo("request.date_range_invalid");
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "/api/console/statistics", "/api/statistics" })
+  void bothPrefixesRequireBloggerSession(String prefix) {
+    mvc.get().uri(prefix + "/dashboard").assertThat().hasStatusOk();
+    mvc.get().uri(prefix + "/dashboard").header(HEADER_AUTHENTICATION_INFO, "anonymous-statistics")
+            .assertThat().hasStatus(401);
   }
 }

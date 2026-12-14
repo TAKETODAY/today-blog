@@ -49,9 +49,9 @@ function StatisticsCharts({ from, to, onRestore }: { from?: string; to?: string;
     setFailed(false);
     const params = from && to ? { from, to } : undefined;
     Promise.all([
-      http.get<DailyPageViews>('/api/statistics/pv', { params }),
-      http.get<Counts>('/api/statistics/os', { params }),
-      http.get<Counts>('/api/statistics/browser', { params }),
+      http.get<DailyPageViews>('/api/console/statistics/pv', { params }),
+      http.get<Counts>('/api/console/statistics/os', { params }),
+      http.get<Counts>('/api/console/statistics/browser', { params }),
     ]).then(([pv, os, browser]) => {
       if (active) {
         setStatistics({ pv: pv.data, os: os.data, browser: browser.data });

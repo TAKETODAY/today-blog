@@ -3,7 +3,7 @@ import { DashboardStatistics } from './data.d';
 import request from "umi-request";
 
 async function queryStatistics() {
-  return request('/api/statistics/dashboard');
+  return request('/api/console/statistics/dashboard');
 }
 
 export interface ModalState {

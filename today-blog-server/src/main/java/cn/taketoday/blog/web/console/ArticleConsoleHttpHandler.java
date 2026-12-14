@@ -24,6 +24,8 @@ import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.model.Article;
 import cn.taketoday.blog.model.enums.PostStatus;
 import cn.taketoday.blog.model.form.ArticleConditionForm;
+import cn.taketoday.blog.problem.CommonProblems;
+import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.LabelService;
 import cn.taketoday.blog.web.Pageable;
@@ -32,6 +34,7 @@ import cn.taketoday.blog.web.interceptor.AllowsApiKey;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.context.ApplicationEventPublisher;
 import infra.http.HttpStatus;
+import infra.transaction.annotation.Transactional;
 import infra.util.StringUtils;
 import infra.web.annotation.DELETE;
 import infra.web.annotation.GET;
@@ -46,6 +49,7 @@ import infra.web.annotation.RestController;
 import lombok.CustomLog;
 import lombok.RequiredArgsConstructor;
 
+import static cn.taketoday.blog.model.enums.ApiKeyScope.ARTICLE_DRAFT;
 import static cn.taketoday.blog.model.enums.ApiKeyScope.ARTICLE_READ;
 import static cn.taketoday.blog.model.enums.ApiKeyScope.ARTICLE_WRITE;
 
@@ -96,6 +100,42 @@ class ArticleConsoleHttpHandler {
     }
 
     articleService.createArticle(article);
+  }
+
+  @POST("/drafts")
+  @AllowsApiKey(ARTICLE_DRAFT)
+  @ResponseStatus(HttpStatus.CREATED)
+  @Logging(title = "创建草稿", content = "标题: [#{#form.title}]")
+  @Transactional
+  public DraftCreated createDraft(@RequestBody ArticleForm form) {
+    Article article = toDraft(form);
+    articleService.createArticle(article);
+    return new DraftCreated(article.getId());
+  }
+
+  @PUT("/drafts/{id}")
+  @AllowsApiKey(ARTICLE_DRAFT)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Logging(title = "更新草稿", content = "标题: [#{#form.title}]")
+  @Transactional
+  public void updateDraft(@PathVariable long id, @RequestBody ArticleForm form) {
+    Article article = toDraft(form);
+    article.setId(id);
+    article.setUpdateAt(Instant.now());
+    articleService.updateDraft(article);
+    eventPublisher.publishEvent(new ArticleUpdateEvent(this, id));
+  }
+
+  private Article toDraft(ArticleForm form) {
+    if (form.status != null && form.status != PostStatus.DRAFT) {
+      throw new ProblemException(CommonProblems.ACCESS_DENIED);
+    }
+    Article article = ArticleForm.forArticle(form, labelService);
+    article.setStatus(PostStatus.DRAFT);
+    return article;
+  }
+
+  record DraftCreated(long id) {
   }
 
   /**

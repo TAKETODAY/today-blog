@@ -58,7 +58,7 @@ describe('Statistics', () => {
     const today = moment().startOf('day');
     const twoMonthsAgo = today.clone().subtract(2, 'months').add(1, 'day');
     const twoYearsAgo = today.clone().subtract(2, 'years').add(1, 'day');
-    const paths = ['/api/statistics/pv', '/api/statistics/os', '/api/statistics/browser'];
+    const paths = ['/api/console/statistics/pv', '/api/console/statistics/os', '/api/console/statistics/browser'];
 
     for (const [label, start] of [
       ['最近两个月', twoMonthsAgo],
@@ -111,7 +111,7 @@ describe('Statistics', () => {
     const to = today.format('YYYY-MM-DD');
     const from = today.clone().subtract(1, 'month').add(1, 'day').format('YYYY-MM-DD');
     get.mockImplementation(path => Promise.resolve({
-      data: path === '/api/statistics/pv' ? { [to]: { pv: 8, ip: 4 } } : {},
+      data: path === '/api/console/statistics/pv' ? { [to]: { pv: 8, ip: 4 } } : {},
     }));
     await act(async () => {
       root.render(<Statistics/>);
@@ -129,7 +129,7 @@ describe('Statistics', () => {
     });
 
     expect(container.querySelector('output')?.textContent).toBe(`${from} / ${to}`);
-    expect(get.mock.calls).toEqual(['/api/statistics/pv', '/api/statistics/os', '/api/statistics/browser']
+    expect(get.mock.calls).toEqual(['/api/console/statistics/pv', '/api/console/statistics/os', '/api/console/statistics/browser']
       .map(path => [path, { params: { from, to } }]));
   });
 
@@ -146,7 +146,7 @@ describe('Statistics', () => {
       root.render(<Statistics/>);
     });
 
-    const paths = ['/api/statistics/pv', '/api/statistics/os', '/api/statistics/browser'];
+    const paths = ['/api/console/statistics/pv', '/api/console/statistics/os', '/api/console/statistics/browser'];
     expect(get.mock.calls).toEqual(paths.map(path => [path, { params: { from: month, to: today } }]));
     get.mockResolvedValueOnce({ data: { [today]: { pv: 8, ip: 4 } } })
       .mockResolvedValueOnce({ data: { macOS: 8 } })

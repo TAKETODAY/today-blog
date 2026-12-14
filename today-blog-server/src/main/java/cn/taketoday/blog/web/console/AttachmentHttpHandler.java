@@ -16,6 +16,11 @@
  */
 package cn.taketoday.blog.web.console;
 
+import org.jspecify.annotations.Nullable;
+
+import java.util.UUID;
+import java.util.regex.Pattern;
+
 import cn.taketoday.blog.log.Logging;
 import cn.taketoday.blog.model.Attachment;
 import cn.taketoday.blog.model.form.AttachmentForm;
@@ -25,7 +30,10 @@ import cn.taketoday.blog.service.ContentProblems;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
+import cn.taketoday.blog.web.interceptor.AllowsApiKey;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
+import cn.taketoday.blog.web.security.APIKeyAuthentication;
+import cn.taketoday.blog.web.security.Authentication;
 import infra.http.HttpStatus;
 import infra.web.annotation.DELETE;
 import infra.web.annotation.GET;
@@ -40,6 +48,9 @@ import infra.web.annotation.RestController;
 import infra.web.multipart.Part;
 import lombok.CustomLog;
 import lombok.RequiredArgsConstructor;
+
+import static cn.taketoday.blog.model.enums.ApiKeyScope.ATTACHMENT_READ;
+import static cn.taketoday.blog.model.enums.ApiKeyScope.ATTACHMENT_UPLOAD;
 
 /**
  * 附件管理 HTTP 处理器
@@ -57,6 +68,8 @@ import lombok.RequiredArgsConstructor;
 @RequiresBlogger
 class AttachmentHttpHandler {
 
+  private static final Pattern FILE_EXTENSION = Pattern.compile("\\.[A-Za-z0-9]{1,16}$");
+
   private final AttachmentService attachmentService;
 
   private final SettingService settingService;
@@ -69,6 +82,7 @@ class AttachmentHttpHandler {
    * @return 附件分页数据
    */
   @GET
+  @AllowsApiKey(ATTACHMENT_READ)
   public Pagination<Attachment> filter(AttachmentForm form, Pageable pageable) {
     return attachmentService.filter(form, pageable);
   }
@@ -77,19 +91,34 @@ class AttachmentHttpHandler {
    * 上传文件
    */
   @POST
+  @AllowsApiKey(ATTACHMENT_UPLOAD)
   @ResponseStatus(HttpStatus.CREATED)
   @Logging(title = "上传附件", content = "文件名: [#{#file.originalFilename}]")
-  public UploadReturnValue upload(Part file) {
-    Attachment attachment = attachmentService.upload(file, null);
+  public UploadReturnValue upload(Part file, Authentication authentication) {
+    // An upload-only key must not be able to overwrite an existing attachment by name.
+    String name = authentication instanceof APIKeyAuthentication ? uniqueFileName(file.getOriginalFilename()) : null;
+    Attachment attachment = attachmentService.upload(file, name);
     String uri = attachment.getUri();
     String cdnHostPrefix = settingService.getSettingValue("site.cdn");
     return new UploadReturnValue(uri, cdnHostPrefix == null || cdnHostPrefix.isBlank() ? uri : cdnHostPrefix + uri);
+  }
+
+  private static String uniqueFileName(@Nullable String originalName) {
+    String name = UUID.randomUUID().toString();
+    if (originalName != null) {
+      var extension = FILE_EXTENSION.matcher(originalName);
+      if (extension.find()) {
+        return name + extension.group();
+      }
+    }
+    return name;
   }
 
   public record UploadReturnValue(String uri, String cdnURL) {
   }
 
   @GET("/{id}")
+  @AllowsApiKey(ATTACHMENT_READ)
   public Attachment obtainById(@PathVariable long id) {
     Attachment attachment = attachmentService.getById(id);
     ProblemException.notNull(attachment, ContentProblems.ATTACHMENT_NOT_FOUND);

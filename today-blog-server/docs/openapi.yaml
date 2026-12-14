@@ -736,6 +736,76 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/console/articles/drafts:
+    post:
+      tags:
+        - 后台-文章
+      summary: 创建草稿
+      description: 使用 API Key 时需要 `article:draft`。省略 `status` 时默认为 `DRAFT`，其他状态不允许。
+      security:
+        - BloggerAuth: []
+        - ScopedApiKey: []
+        - ScopedBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticleForm'
+      responses:
+        '201':
+          description: 草稿已创建
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: integer
+                    format: int64
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/console/articles/drafts/{id}:
+    put:
+      tags:
+        - 后台-文章
+      summary: 更新草稿
+      description: 使用 API Key 时需要 `article:draft`。只允许更新状态仍为 `DRAFT` 的文章；请求中的 `status` 只能省略或为 `DRAFT`。
+      security:
+        - BloggerAuth: []
+        - ScopedApiKey: []
+        - ScopedBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArticleForm'
+      responses:
+        '204':
+          description: 草稿已更新
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   # ----------------------------- 后台-API Key ------------------------------
   /api/console/api-keys:
     get:
@@ -780,6 +850,27 @@ paths:
                 $ref: '#/components/schemas/CreatedApiKey'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/console/api-keys/scopes:
+    get:
+      tags:
+        - 后台-API Key
+      summary: 获取可授予的 API Key 作用域
+      security:
+        - BloggerAuth: []
+      responses:
+        '200':
+          description: 可选作用域列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApiKeyScope'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -841,8 +932,11 @@ paths:
       tags:
         - 后台-附件
       summary: 条件分页查询附件列表
+      description: 使用 API Key 时需要 `attachment:read`。
       security:
         - BloggerAuth: []
+        - ScopedApiKey: []
+        - ScopedBearer: []
       parameters:
         - name: fileType
           in: query
@@ -874,9 +968,11 @@ paths:
       tags:
         - 后台-附件
       summary: 上传文件
-      description: multipart/form-data 上传，字段名为 `file`。创建成功返回 201。
+      description: multipart/form-data 上传，字段名为 `file`。使用 API Key 时需要 `attachment:upload`，文件由服务端生成存储名称。
       security:
         - BloggerAuth: []
+        - ScopedApiKey: []
+        - ScopedBearer: []
       requestBody:
         required: true
         content:
@@ -909,8 +1005,11 @@ paths:
       tags:
         - 后台-附件
       summary: 按 ID 获取附件
+      description: 使用 API Key 时需要 `attachment:read`。
       security:
         - BloggerAuth: []
+        - ScopedApiKey: []
+        - ScopedBearer: []
       parameters:
         - name: id
           in: path
@@ -1142,8 +1241,11 @@ paths:
       tags:
         - 后台-评论
       summary: 条件分页查询评论列表
+      description: 使用 API Key 时需要 `comment:read`，响应中不包含评论者邮箱或网站，也不支持按这些字段筛选。
       security:
         - BloggerAuth: []
+        - ScopedApiKey: []
+        - ScopedBearer: []
       parameters:
         - name: status
           in: query
@@ -1177,7 +1279,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CommentPage'
+                anyOf:
+                  - $ref: '#/components/schemas/CommentPage'
+                  - $ref: '#/components/schemas/ModerationCommentPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1189,10 +1293,12 @@ paths:
         - 后台-评论
       summary: 更新评论
       description: |
-        更新评论。若查询参数携带 `status`，则为"更新评论状态"接口（须传入
-        `CommentStatus` 枚举值），否则为完整更新评论。
+        携带 `status` 查询参数时仅修改状态，API Key 需要 `comment:moderate`。
+        不带 `status` 时执行完整更新，仅接受博主浏览器会话。
       security:
         - BloggerAuth: []
+        - ScopedApiKey: []
+        - ScopedBearer: []
       parameters:
         - name: id
           in: path
@@ -1640,11 +1746,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
 
   # ----------------------------- 统计 ------------------------------
-  /api/statistics/dashboard:
+  /api/console/statistics/dashboard:
     get:
       tags:
         - 统计
       summary: 获取仪表盘统计数据
+      description: 旧版客户端仍可使用 `/api/statistics/dashboard`，认证要求相同。
       security:
         - BloggerAuth: []
       responses:
@@ -1659,17 +1766,18 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
-  /api/statistics/{type}:
+  /api/console/statistics/{type}:
     get:
       tags:
         - 统计
       summary: 按维度统计页面访问数据
       description: |
         按指定维度分析页面访问记录，返回维度值 -> 计数的映射。
-        例如 `GET /api/statistics/os` 返回 `{ "Windows": 123, "macOS": 45 }`。
+        例如 `GET /api/console/statistics/os` 返回 `{ "Windows": 123, "macOS": 45 }`。
         `from` 和 `to` 必须同时提供，省略两者时统计全部记录。
+        旧版客户端仍可使用 `/api/statistics/{type}`，认证要求相同。
 
-        注意 `/api/statistics/pv` 为更具体的日期区间统计接口（见下一路径），
+        注意 `/api/console/statistics/pv` 为更具体的日期区间统计接口（见下一路径），
         `{type}` 实际可取 `os`、`url`、`user`、`device`、`referer`、`browser`、`user_agent`。
       parameters:
         - name: type
@@ -1698,19 +1806,23 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
-  /api/statistics/pv:
+  /api/console/statistics/pv:
     get:
       tags:
         - 统计
       summary: 按日期区间统计页面访问
       description: |
         按天统计独立 IP 和 PV，返回日期 -> 统计的映射。
+        使用 API Key 时需要 `statistics:read`，该权限不适用于其他统计接口。
         `from` 和 `to` 必须同时提供，省略两者时统计全部记录。
+        旧版客户端仍可使用 `/api/statistics/pv`，认证要求相同。
       parameters:
         - $ref: '#/components/parameters/StatisticsFrom'
         - $ref: '#/components/parameters/StatisticsTo'
       security:
         - BloggerAuth: []
+        - ScopedApiKey: []
+        - ScopedBearer: []
       responses:
         '200':
           description: 日期 -> 页面统计映射
@@ -1727,7 +1839,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
-  /api/statistics/visit-geography:
+  /api/console/statistics/visit-geography:
     get:
       tags:
         - 统计
@@ -1735,6 +1847,7 @@ paths:
       description: |
         按国家或地区、省份和城市汇总 PV，仅返回地区和计数。
         `from` 和 `to` 必须同时提供，省略两者时统计全部记录。
+        旧版客户端仍可使用 `/api/statistics/visit-geography`，认证要求相同。
       parameters:
         - $ref: '#/components/parameters/StatisticsFrom'
         - $ref: '#/components/parameters/StatisticsTo'
@@ -1793,6 +1906,26 @@ components:
       schema:
         type: string
         format: date
+    Page:
+      name: page
+      in: query
+      required: false
+      description: 当前页码（从 1 开始）
+      schema:
+        type: integer
+        format: int32
+        default: 1
+        minimum: 1
+    Size:
+      name: size
+      in: query
+      required: false
+      description: 每页条数
+      schema:
+        type: integer
+        format: int32
+        default: 10
+        minimum: 1
   securitySchemes:
     AuthenticationInfo:
       type: apiKey
@@ -1815,28 +1948,6 @@ components:
       type: http
       scheme: bearer
       description: 使用 API Key 作为 Bearer 凭据，操作所需的作用域见对应接口说明。
-
-  parameters:
-    Page:
-      name: page
-      in: query
-      required: false
-      description: 当前页码（从 1 开始）
-      schema:
-        type: integer
-        format: int32
-        default: 1
-        minimum: 1
-    Size:
-      name: size
-      in: query
-      required: false
-      description: 每页条数
-      schema:
-        type: integer
-        format: int32
-        default: 10
-        minimum: 1
 
   responses:
     BadRequest:
@@ -2315,10 +2426,16 @@ components:
 
     ApiKeyScope:
       type: string
-      description: 文章读写作用域独立授予，`article:write` 不包含 `article:read`。
+      description: 各作用域独立授予，具体权限见各接口说明。
       enum:
         - article:read
         - article:write
+        - attachment:upload
+        - article:draft
+        - attachment:read
+        - statistics:read
+        - comment:read
+        - comment:moderate
 
     CreatedApiKey:
       type: object
@@ -2715,6 +2832,35 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/Comment'
+    ModerationCommentPage:
+      allOf:
+        - $ref: '#/components/schemas/Pagination'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    format: int64
+                  content:
+                    type: string
+                  status:
+                    $ref: '#/components/schemas/CommentStatus'
+                  articleId:
+                    type: integer
+                    format: int64
+                  articleTitle:
+                    type: string
+                    nullable: true
+                  commenter:
+                    type: string
+                  createAt:
+                    type: string
+                    format: date-time
+                    nullable: true
     AttachmentPage:
       allOf:
         - $ref: '#/components/schemas/Pagination'

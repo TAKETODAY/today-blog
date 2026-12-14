@@ -20,6 +20,7 @@ package cn.taketoday.blog.web.console;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -58,6 +59,11 @@ class ApiKeyConsoleHttpHandler {
   @GET
   public List<ApiKeyView> list() {
     return apiKeyService.list().stream().map(ApiKeyView::from).toList();
+  }
+
+  @GET("/scopes")
+  public List<String> scopes() {
+    return Arrays.stream(ApiKeyScope.values()).map(ApiKeyScope::value).toList();
   }
 
   @POST

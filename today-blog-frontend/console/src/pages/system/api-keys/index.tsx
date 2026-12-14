@@ -1,25 +1,64 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useIntl } from '@umijs/max';
 import { PageContainer } from '@ant-design/pro-layout';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Checkbox, Form, Input, message, Modal, Popconfirm, Space, Tag, Typography } from 'antd';
+import { Alert, Button, Checkbox, Form, Input, message, Modal, Popconfirm, Space, Spin, Tag, Typography } from 'antd';
 import { format } from '@/utils';
 import { useSiteTranslation } from '@/utils/use-site-translation';
-import { ApiKeyItem, ApiKeyScope, CreatedApiKey, createApiKey, deleteApiKey, listApiKeys, revokeApiKey } from './service';
+import { ApiKeyItem, ApiKeyScope, CreatedApiKey, createApiKey, deleteApiKey, listApiKeys, listApiKeyScopes, revokeApiKey } from './service';
 
 const ApiKeyManagement: React.FC = () => {
   const t = useSiteTranslation();
+  const { messages } = useIntl();
   const actionRef = useRef<ActionType>();
   const [form] = Form.useForm<{ name: string; scopes: ApiKeyScope[] }>();
   const [createVisible, setCreateVisible] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [availableScopes, setAvailableScopes] = useState<ApiKeyScope[] | null>(null);
+  const [loadingScopes, setLoadingScopes] = useState(true);
+  const [scopeAttempts, setScopeAttempts] = useState(0);
   const [created, setCreated] = useState<CreatedApiKey | null>(null);
   const [revoking, setRevoking] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
 
+  useEffect(() => {
+    if (!createVisible) {
+      return undefined;
+    }
+    let current = true;
+    listApiKeyScopes().then(settledScopes => {
+      if (current) {
+        setAvailableScopes(settledScopes);
+        setLoadingScopes(false);
+      }
+    }).catch(() => {
+      if (current) {
+        setAvailableScopes(null);
+        setLoadingScopes(false);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [createVisible, scopeAttempts]);
+
+  const openCreate = () => {
+    setAvailableScopes(null);
+    setLoadingScopes(true);
+    setCreateVisible(true);
+  };
+
+  const retryScopes = () => {
+    setLoadingScopes(true);
+    setScopeAttempts(attempts => attempts + 1);
+  };
+
   const handleCreate = async () => {
     const values = await form.validateFields().catch(() => null);
-    if (!values) return;
+    if (!values) {
+      return;
+    }
     setCreating(true);
     try {
       const result = await createApiKey(values.name.trim(), values.scopes);
@@ -104,25 +143,53 @@ const ApiKeyManagement: React.FC = () => {
             return { data, success: true, total: data.length };
           }}
           toolBarRender={() => [
-            <Button key="create" type="primary" icon={<PlusOutlined />} onClick={() => setCreateVisible(true)}>{t('apiKeys.createAPIKey')}</Button>,
+            <Button key="create" type="primary" icon={<PlusOutlined />} onClick={openCreate}>{t('apiKeys.createAPIKey')}</Button>,
           ]} />
       </Space>
 
       <Modal title={t('apiKeys.createAPIKey')} visible={createVisible} onOk={handleCreate} confirmLoading={creating}
         okText={t('apiKeys.create')} cancelText={t('apiKeys.cancel')} closable={!creating} maskClosable={!creating}
-        cancelButtonProps={{ disabled: creating }} onCancel={() => { if (!creating) setCreateVisible(false); }}>
+        okButtonProps={{ disabled: loadingScopes || !availableScopes?.length }}
+        cancelButtonProps={{ disabled: creating }}
+        onCancel={() => {
+          if (!creating) {
+            form.resetFields();
+            setCreateVisible(false);
+          }
+        }}>
         <Form form={form} layout="vertical">
           <Form.Item label={t('apiKeys.name')} name="name" extra={t('apiKeys.forExamplePublishingScriptOr')}
             rules={[{ required: true, whitespace: true, message: t('apiKeys.enterAKeyName') }, { max: 100, message: t('apiKeys.useAtMost100Characters') }]}>
             <Input maxLength={100} placeholder={t('apiKeys.nameTheToolThatWill')} disabled={creating} />
           </Form.Item>
-          <Form.Item label={t('apiKeys.scopes')} name="scopes"
-            rules={[{ type: 'array', required: true, min: 1, message: t('apiKeys.selectScopes') }]}>
-            <Checkbox.Group disabled={creating} options={[
-              { label: t('apiKeys.articleRead'), value: 'article:read' },
-              { label: t('apiKeys.articleWrite'), value: 'article:write' },
-            ]} />
-          </Form.Item>
+          {loadingScopes && <Space role="status"><Spin size="small" />{t('apiKeys.loadingScopes')}</Space>}
+          {!loadingScopes && availableScopes === null && (
+            <Alert type="error" showIcon message={t('apiKeys.couldNotLoadScopes')}
+              action={<Button size="small" onClick={retryScopes}>{t('apiKeys.retry')}</Button>} />
+          )}
+          {availableScopes?.length === 0 && <Alert type="info" showIcon message={t('apiKeys.noAvailableScopes')} />}
+          {!!availableScopes?.length && (
+            <Form.Item label={t('apiKeys.scopes')} name="scopes"
+              rules={[{ type: 'array', required: true, min: 1, message: t('apiKeys.selectScopes') }]}>
+              <Checkbox.Group disabled={creating}>
+                <Space direction="vertical" size="middle">
+                  {availableScopes.map(scope => {
+                    const label = `apiKeys.scope.${scope}.label`;
+                    const description = `apiKeys.scope.${scope}.description`;
+                    return (
+                      <Checkbox key={scope} value={scope}>
+                        {messages[label] && <span>{t(label)} </span>}
+                        <Typography.Text code>{scope}</Typography.Text>
+                        <Typography.Text type="secondary" style={{ display: 'block' }}>
+                          {t(messages[description] ? description : 'apiKeys.scopeDescriptionUnavailable')}
+                        </Typography.Text>
+                      </Checkbox>
+                    );
+                  })}
+                </Space>
+              </Checkbox.Group>
+            </Form.Item>
+          )}
         </Form>
       </Modal>
 
