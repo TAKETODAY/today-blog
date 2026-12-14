@@ -11,8 +11,10 @@ import java.util.List;
 import cn.taketoday.blog.model.Mail;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.model.enums.MailStatus;
+import cn.taketoday.blog.setting.MailSettings;
 import infra.beans.factory.BeanFactory;
 import infra.mail.javamail.JavaMailSender;
+import infra.mail.javamail.JavaMailSenderImpl;
 import infra.mail.javamail.MimeMessagePreparator;
 import infra.persistence.EntityManager;
 import infra.persistence.PropertyUpdateStrategy;
@@ -35,7 +37,8 @@ class MailQueueServiceTests {
   final EntityManager entityManager = mock(EntityManager.class);
   final BeanFactory beanFactory = mock(BeanFactory.class);
   final JavaMailSender sender = mock(JavaMailSender.class);
-  final MailQueueService queue = new MailQueueService(entityManager, beanFactory);
+  final MailSettings settings = mock(MailSettings.class);
+  final MailQueueService queue = new MailQueueService(entityManager, beanFactory, settings);
 
   @Test
   void enqueueStoresRenderedContentWithoutContactingSmtp() {
@@ -94,6 +97,21 @@ class MailQueueServiceTests {
     assertThat(captor.getAllValues().getLast().getSentAt()).isNotNull();
     assertThat(captor.getAllValues().getLast().getLastError()).isNull();
     assertThat(captor.getAllValues().getLast().getAttempts()).isEqualTo(1);
+  }
+
+  @Test
+  void sendsWithTheConfiguredSenderAndFromAddress() throws Exception {
+    when(settings.delivery()).thenReturn(new MailSettings.Delivery(sender, "notify@example.test"));
+    when(entityManager.findById(Mail.class, 1L)).thenReturn(pendingMail(1L));
+
+    queue.sendPending(1L);
+
+    var preparator = ArgumentCaptor.forClass(MimeMessagePreparator.class);
+    verify(sender).send(preparator.capture());
+    var message = new JavaMailSenderImpl().createMimeMessage();
+    preparator.getValue().prepare(message);
+    assertThat(message.getFrom()).extracting(Object::toString).containsExactly("notify@example.test");
+    verifyNoInteractions(beanFactory);
   }
 
   @Test

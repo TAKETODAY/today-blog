@@ -51,13 +51,62 @@
   },
   "mail": {
     "name": "邮件设置",
-    "description": "邮件配置：控制站点邮件发送功能。",
+    "description": "配置站点发信使用的 SMTP 服务。",
     "keys": [
       {
         "name": "enable",
         "defaultValue": "true",
         "public": true,
         "valueType": "bool"
+      },
+      {
+        "name": "smtp.host",
+        "defaultValue": "",
+        "public": false,
+        "valueType": "string",
+        "description": "SMTP 主机名或 IP 地址。留空时沿用部署配置。"
+      },
+      {
+        "name": "smtp.port",
+        "defaultValue": 465,
+        "public": false,
+        "valueType": "number",
+        "description": "SMTP 端口，通常 SSL/TLS 使用 465，STARTTLS 使用 587。"
+      },
+      {
+        "name": "smtp.security",
+        "defaultValue": "ssl",
+        "public": false,
+        "valueType": "string",
+        "description": "SMTP 连接加密方式。"
+      },
+      {
+        "name": "smtp.auth",
+        "defaultValue": true,
+        "public": false,
+        "valueType": "bool",
+        "description": "是否需要 SMTP 认证。"
+      },
+      {
+        "name": "smtp.username",
+        "defaultValue": "",
+        "public": false,
+        "valueType": "string",
+        "description": "SMTP 登录用户名，通常为邮箱地址。"
+      },
+      {
+        "name": "smtp.password",
+        "defaultValue": "",
+        "public": false,
+        "valueType": "string",
+        "description": "SMTP 密码或邮箱授权码。已保存的值不会回显。"
+      },
+      {
+        "name": "smtp.from",
+        "defaultValue": "",
+        "public": false,
+        "valueType": "string",
+        "description": "发件人邮箱。留空时使用 SMTP 用户名。"
       }
     ]
   },

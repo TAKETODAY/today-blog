@@ -76,22 +76,6 @@ aliyun:
     endpoint:
     secretAccessKey:
 
-mail:
-  username: 1
-  password: 1
-  protocol: smtp
-  host: smtp.qq.com
-  port: 465
-  ssl:
-    enabled: true
-  properties:
-    mail:
-      smtp:
-        auth: true
-        connectionTimeout: 5000
-        writeTimeout: 5000
-        timeout: 3000
-
 site:
   subTitle: 代码是我心中的一首诗
   version: v3.1

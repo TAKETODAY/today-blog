@@ -37,6 +37,7 @@ import infra.jdbc.RepositoryManager;
 import infra.jdbc.core.JdbcTemplate;
 import infra.jdbc.datasource.DataSourceTransactionManager;
 import infra.jdbc.datasource.DriverManagerDataSource;
+import infra.mail.javamail.JavaMailSenderImpl;
 import infra.mariadb4j.DBConfigurationBuilder;
 import infra.mariadb4j.MariaDB;
 import infra.persistence.support.DefaultEntityManager;
@@ -131,6 +132,48 @@ class SettingServiceTests {
 
     service.update(Map.of("frontend.cache.presets", "{\"upload\":\"1h\"}"));
     assertThat(startService().getSettingValue("frontend.cache.presets")).isEqualTo("{\"upload\":\"1h\"}");
+  }
+
+  @Test
+  void persistsPrivateSmtpSettingsAndUsesUpdatesForNextDelivery() {
+    var service = startService();
+    var mail = new MailSettings(service);
+    assertThat(mail.delivery()).isNull();
+
+    service.update(Map.of("mail.smtp.host", "smtp.example.test", "mail.smtp.port", "587",
+            "mail.smtp.security", "starttls", "mail.smtp.username", "blog@example.test",
+            "mail.smtp.password", "test-app-password"));
+    var delivery = mail.delivery();
+    var sender = (JavaMailSenderImpl) delivery.sender();
+    assertThat(sender.getHost()).isEqualTo("smtp.example.test");
+    assertThat(sender.getPort()).isEqualTo(587);
+    assertThat(sender.getUsername()).isEqualTo("blog@example.test");
+    assertThat(sender.getPassword()).isEqualTo("test-app-password");
+    assertThat(sender.getJavaMailProperties()).containsEntry("mail.smtp.starttls.required", "true");
+    assertThat(delivery.from()).isEqualTo("blog@example.test");
+
+    var publish = new Setting("mail.smtp.password", null);
+    publish.setOpen(true);
+    assertThatThrownBy(() -> service.update(publish)).isInstanceOf(ProblemException.class);
+    assertThatThrownBy(() -> service.update(Map.of("mail.smtp.port", "65536"))).isInstanceOf(ProblemException.class);
+
+    service.update(Map.of("mail.smtp.from", "notify@example.test", "mail.smtp.password", "new-app-password"));
+    assertThat(mail.delivery().from()).isEqualTo("notify@example.test");
+    assertThat(((JavaMailSenderImpl) mail.delivery().sender()).getPassword()).isEqualTo("new-app-password");
+
+    var restored = startService();
+    assertThat(restored.getSettingsMap()).doesNotContainKey("mail.smtp.password");
+    assertThat(restored.publicSettings()).doesNotContainKeys("mail.smtp.host", "mail.smtp.username", "mail.smtp.password");
+    assertThat(restored.settings()).filteredOn(setting -> "mail.smtp.password".equals(setting.getName()))
+            .singleElement().satisfies(setting -> {
+              assertThat(setting.getOpen()).isFalse();
+              assertThat(setting.getValue()).isEmpty();
+            });
+    assertThat(((JavaMailSenderImpl) new MailSettings(restored).delivery().sender()).getPassword())
+            .isEqualTo("new-app-password");
+
+    service.update(Map.of("mail.smtp.host", ""));
+    assertThat(mail.delivery()).isNull();
   }
 
   @Test

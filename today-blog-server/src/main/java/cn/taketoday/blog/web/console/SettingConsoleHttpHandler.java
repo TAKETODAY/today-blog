@@ -73,13 +73,13 @@ class SettingConsoleHttpHandler {
   }
 
   @PUT
-  @Logging(title = "更新系统设置", content = "更新: #{#setting.name} = #{#setting.value}")
+  @Logging(title = "更新系统设置", content = "更新: #{#setting.name}")
   public void update(@RequestBody Setting setting) {
     // 专用配置只能通过对应的设置接口修改。
     if (PasskeySettings.isManagedSetting(setting.getName())
             || UpgradeSettingService.isManagedSetting(setting.getName())
             || FrontendCacheSettings.isManagedSetting(setting.getName())
-            || !settingService.getSettingsMap().containsKey(setting.getName())) {
+            || !settingService.hasSetting(setting.getName())) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
     settingService.update(setting);

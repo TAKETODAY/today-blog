@@ -11,6 +11,7 @@ import { SettingGroup, SettingItem } from './types';
 import { applySiteSettings } from '@/utils/site-display';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 import { SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
+import { SMTP_PASSWORD } from './mailSettings';
 
 const groupOrder = ['site', 'article', 'comment', 'auth', 'mail', 'upload', 'frontend', 'maintenance'];
 const ALL = '';
@@ -149,6 +150,9 @@ const ConfigManagement: React.FC = () => {
       ellipsis: true,
       hideInSearch: true,
       render: (_, record) => {
+        if (record.name === SMTP_PASSWORD) {
+          return <Typography.Text type="secondary">{t('settings.smtp.passwordHidden')}</Typography.Text>;
+        }
         return record.name === PASSKEY ? <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text> : renderConfigValue(record)
       },
     },

@@ -25,6 +25,7 @@ import cn.taketoday.blog.model.Mail;
 import cn.taketoday.blog.model.enums.MailStatus;
 import cn.taketoday.blog.model.form.MailConditionForm;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.setting.MailSettings;
 import cn.taketoday.blog.util.StringUtils;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
@@ -61,6 +62,8 @@ public class MailQueueService {
 
   private final BeanFactory beanFactory;
 
+  private final MailSettings mailSettings;
+
   @Value("${mail.from:${mail.username:}}")
   private String from;
 
@@ -81,7 +84,10 @@ public class MailQueueService {
     }
     claim(mail);
     try {
-      beanFactory.getBean(JavaMailSender.class).send(message -> {
+      MailSettings.Delivery delivery = mailSettings.delivery();
+      JavaMailSender sender = delivery == null ? beanFactory.getBean(JavaMailSender.class) : delivery.sender();
+      String from = delivery == null ? this.from : delivery.from();
+      sender.send(message -> {
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
         if (StringUtils.hasText(from)) {
           helper.setFrom(from);

@@ -71,6 +71,22 @@ class SiteDisplaySettingsTests {
   }
 
   @Test
+  void smtpPasswordCanBeSavedButIsNeverReturnedBySettingsEndpoints() {
+    String key = "mail.smtp.password";
+    try {
+      update(key, "test-app-password", false).assertThat().hasStatusOk();
+      update(key, "test-app-password", true).assertThat().hasStatus(400);
+      mvc.get().uri("/api/console/settings?group=mail&name=smtp.password").assertThat().hasStatusOk()
+              .bodyJson().extractingPath("$.data[0].value").isEqualTo("");
+      mvc.get().uri("/api/settings").assertThat().hasStatusOk()
+              .bodyJson().doesNotHavePath("$['mail.smtp.password']");
+    }
+    finally {
+      update(key, "", false).assertThat().hasStatusOk();
+    }
+  }
+
+  @Test
   void savesAndPublishesSiteDefaultsWithoutOverwritingThemOnInvalidInput() {
     String locale = settings.getSettingValue(SITE_LOCALE);
     String zone = settings.getSettingValue(SITE_TIME_ZONE);

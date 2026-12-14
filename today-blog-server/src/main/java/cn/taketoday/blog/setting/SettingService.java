@@ -108,7 +108,7 @@ public class SettingService {
     this.storedSettings = transaction.execute(status -> {
       for (SettingDefinition definition : definitions.entries()) {
         Setting initial = definition.initialSetting();
-        validateSiteSetting(initial);
+        validateSetting(initial);
         Setting existing = entityManager.findById(Setting.class, definition.name());
         if (existing == null) {
           entityManager.persist(initial);
@@ -134,6 +134,20 @@ public class SettingService {
 
   public @Nullable String getSettingValue(String name) {
     return settingsPropertySource.settingsMap.get(name);
+  }
+
+  Map<String, String> storedValues(String prefix) {
+    var values = new HashMap<String, String>();
+    storedSettings.forEach((name, setting) -> {
+      if (name.startsWith(prefix) && setting.getValue() != null) {
+        values.put(name, setting.getValue());
+      }
+    });
+    return values;
+  }
+
+  public boolean hasSetting(@Nullable String name) {
+    return name != null && storedSettings.containsKey(name);
   }
 
   @Unmodifiable
@@ -183,7 +197,7 @@ public class SettingService {
         if (setting.getOpen() != null) {
           merged.setOpen(setting.getOpen());
         }
-        validateSiteSetting(merged);
+        validateSetting(merged);
         Setting changed = new Setting(name, setting.getValue());
         changed.setOpen(setting.getOpen());
         changed.setUpdateAt(Instant.now());
@@ -212,9 +226,13 @@ public class SettingService {
     return copy;
   }
 
-  private static void validateSiteSetting(Setting setting) {
+  private static void validateSetting(Setting setting) {
     String name = setting.getName();
     String value = setting.getValue();
+    if (MailSettings.isPrivate(name)) {
+      MailSettings.validate(setting);
+      return;
+    }
     if (SITE_LOCALE.equalsIgnoreCase(name)) {
       if (!"zh-CN".equals(value) && !"en-US".equals(value)) {
         throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.site_locale.invalid");
@@ -234,7 +252,16 @@ public class SettingService {
   }
 
   private List<Setting> listSettings() {
-    return storedSettings.values().stream().map(SettingService::copySetting).toList();
+    return storedSettings.values().stream().map(setting -> {
+      Setting copy = copySetting(setting);
+      if (MailSettings.isPassword(copy.getName())) {
+        copy.setValue("");
+      }
+      if (MailSettings.isPrivate(copy.getName())) {
+        copy.setOpen(false);
+      }
+      return copy;
+    }).toList();
   }
 
   private void onUpdate() {
@@ -308,6 +335,9 @@ public class SettingService {
       var settingsMap = new HashMap<String, String>();
       var publicSettingsMap = new HashMap<String, String>();
       for (Setting setting : source.listSettings()) {
+        if (MailSettings.isPassword(setting.getName())) {
+          continue;
+        }
         settingsMap.put(setting.getName(), setting.getValue());
         if (Boolean.TRUE.equals(setting.getOpen())) {
           publicSettingsMap.put(setting.getName(), setting.getValue());

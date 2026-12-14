@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Form, Input, InputNumber, message, Modal, Select, Switch } from 'antd';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 import { isTimeZone, localeOptions, SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
+import { SMTP_PASSWORD, SMTP_PREFIX } from './mailSettings';
 import { updateSetting } from './service';
 import { SettingItem, SettingValueType } from './types';
 
@@ -42,12 +43,17 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
   const t = useSiteTranslation();
   const isSiteSetting = setting?.name === SITE_LOCALE || setting?.name === SITE_TIME_ZONE;
   const isPoliceFiling = setting?.name === 'site.policeFiling';
+  const isSmtp = setting?.name.startsWith(SMTP_PREFIX);
+  const isSmtpPassword = setting?.name === SMTP_PASSWORD;
+  const allowsEmptyValue = isPoliceFiling || [
+    `${SMTP_PREFIX}host`, `${SMTP_PREFIX}from`, `${SMTP_PREFIX}username`,
+  ].includes(setting?.name ?? '');
 
   useEffect(() => {
     if (setting && visible) {
-      form.setFieldsValue(setting);
+      form.setFieldsValue({ ...setting, value: isSmtpPassword ? '' : setting.value });
     }
-  }, [setting, visible, form]);
+  }, [setting, visible, form, isSmtpPassword]);
 
   const handleSave = async () => {
     if (!setting) {
@@ -61,22 +67,30 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
       const { value: rawValue, description, open } = values;
       const { valueType, name } = setting;
 
-      const { valid, converted } = convertAndValidate(isPoliceFiling ? (rawValue ?? '').trim() : rawValue, valueType);
+      const { valid, converted } = convertAndValidate(allowsEmptyValue ? (rawValue ?? '').trim() : rawValue, valueType);
       if (!valid) {
         message.error(t('settings.enterAValidNumber'));
         return;
       }
 
       setSaving(true);
-      const updated = { ...setting, name, value: converted, description, open: isSiteSetting || open, valueType };
+      const updated = { ...setting, name, value: converted, description, open: isSiteSetting || (!isSmtp && open), valueType };
       await updateSetting(updated);
       message.success(t('settings.saved'));
-      onSuccess?.(updated);
+      onSuccess?.(isSmtpPassword ? { ...updated, value: '' } : updated);
     }
     catch (error) {
-      console.error('Could not save setting', error);
+      if (isSmtp) {
+        message.error(t('settings.smtp.saveFailed'));
+      }
+      else {
+        console.error('Could not save setting', error);
+      }
     }
     finally {
+      if (isSmtpPassword) {
+        form.setFieldsValue({ value: '' });
+      }
       setSaving(false);
     }
   };
@@ -88,11 +102,21 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
     if (setting.name === SITE_TIME_ZONE) {
       return <Input placeholder="Asia/Shanghai"/>;
     }
+    if (isSmtpPassword) {
+      return <Input.Password autoComplete="new-password" placeholder={t('settings.smtp.passwordPlaceholder')}/>;
+    }
+    if (setting.name === `${SMTP_PREFIX}security`) {
+      return <Select options={[
+        { value: 'ssl', label: 'SSL/TLS' },
+        { value: 'starttls', label: 'STARTTLS' },
+        { value: 'none', label: t('settings.smtp.noEncryption') },
+      ]}/>;
+    }
+    if (setting.name === `${SMTP_PREFIX}port`) {
+      return <InputNumber style={{ width: '100%' }} min={1} max={65535} precision={0}/>;
+    }
     if (setting.valueType === 'bool') {
-      return (
-          <Switch defaultChecked={setting.value == 'true'} checkedChildren={t('settings.on')} unCheckedChildren={t('settings.off')}
-                  onChange={checked => form.setFieldsValue({ value: checked ? 'true' : 'false' })}/>
-      );
+      return <Switch checkedChildren={t('settings.on')} unCheckedChildren={t('settings.off')}/>;
     }
     if (setting.valueType === 'number') {
       return <InputNumber style={{ width: '100%' }} placeholder={t('settings.enterANumber')}/>;
@@ -117,8 +141,11 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
           <Form.Item label={t('settings.settingName')}>
             <Input value={setting.name} disabled/>
           </Form.Item>
-          <Form.Item label={t('settings.value')} name="value" rules={[
-            { required: !isPoliceFiling, message: t('settings.enterAValue') },
+          <Form.Item label={t('settings.value')} name="value" {...(setting.valueType === 'bool' ? {
+            getValueProps: value => ({ checked: value === 'true' }),
+            normalize: checked => checked ? 'true' : 'false',
+          } : {})} rules={[
+            { required: !allowsEmptyValue, message: t('settings.enterAValue') },
             ...(setting.name === SITE_TIME_ZONE ? [{
               validator: (_, value) => !value || isTimeZone(value) ? Promise.resolve()
                 : Promise.reject(new Error(t('settings.enterAValidIANATime'))),
@@ -130,7 +157,7 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
             <Input.TextArea rows={3} readOnly/>
           </Form.Item>
           <Form.Item label={t('settings.visibility')} name="open" valuePropName="checked">
-            <Switch disabled={isSiteSetting} checkedChildren={t('settings.public')} unCheckedChildren={t('settings.internal')}/>
+            <Switch disabled={isSiteSetting || isSmtp} checkedChildren={t('settings.public')} unCheckedChildren={t('settings.internal')}/>
           </Form.Item>
         </Form>
       </Modal>
