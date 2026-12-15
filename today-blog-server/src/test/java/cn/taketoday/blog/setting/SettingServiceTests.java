@@ -121,6 +121,7 @@ class SettingServiceTests {
     assertThat(saved.getDescription()).isNull();
     assertThat(saved.getValueType()).isEqualTo(SettingValueType.bool);
     assertThat(service.publicSettings()).doesNotContainKey("comment.check");
+    assertThat(service.settingGroups()).contains(new SettingGroup(".", 1, ".", ""));
     assertThat(startService().getSettingsMap()).isEqualTo(service.getSettingsMap());
   }
 
@@ -201,7 +202,10 @@ class SettingServiceTests {
   @Test
   void servicePersistsUpdatesAndRejectsInvalidBatches() {
     var service = startService();
+    var groups = service.settingGroups();
+    assertThatThrownBy(groups::clear).isInstanceOf(UnsupportedOperationException.class);
     service.update(Map.of("site.locale", "en-US", "site.name", "我的博客"));
+    assertThat(service.settingGroups()).isSameAs(groups);
     assertThat(service.publicSettings()).containsEntry("site.name", "我的博客");
     assertThat(service.publicSettings()).doesNotContainKey("auth.passkey.enabled");
     assertThatThrownBy(() -> service.update(List.of(new Setting("site.name", "invalid"),

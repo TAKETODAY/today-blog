@@ -28,6 +28,7 @@ import cn.taketoday.blog.passkey.PasskeySettings;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.setting.Setting;
+import cn.taketoday.blog.setting.SettingGroup;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
@@ -73,7 +74,7 @@ class SettingConsoleHttpHandler {
   }
 
   @GET("/groups")
-  public List<SettingService.SettingGroup> groups() {
+  public List<SettingGroup> groups() {
     return settingService.settingGroups();
   }
 

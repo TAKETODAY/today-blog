@@ -94,6 +94,8 @@ public class SettingService {
 
   private final SettingsPropertySource settingsPropertySource = new SettingsPropertySource("settingsMap", this);
 
+  private final List<SettingGroup> settingGroups;
+
   private volatile Map<String, Setting> storedSettings;
 
   public SettingService(BeanFactory beanFactory, ConfigurableEnvironment environment, ApplicationEventPublisher eventPublisher,
@@ -123,6 +125,7 @@ public class SettingService {
       }
       return readSettings();
     });
+    this.settingGroups = createSettingGroups(storedSettings.keySet());
     environment.getPropertySources().addLast(settingsPropertySource);
     onUpdate();
   }
@@ -311,21 +314,25 @@ public class SettingService {
     return listSettings().stream()
             .filter(setting -> group == null || group.isEmpty() || group.equals(settingGroup(setting.getName())))
             .filter(setting -> setting.getName().toLowerCase(Locale.ROOT).contains(search))
-            .map(setting -> {
+            .peek(setting -> {
               if (setting.getValueType() == SettingValueType.enumeration) {
                 SettingDefinition definition = definitions.find(setting.getName());
                 if (definition != null) {
                   setting.setAllowedValues(definition.rules().allowedValues());
                 }
               }
-              return setting;
             }).toList();
   }
 
+  @Unmodifiable
   public List<SettingGroup> settingGroups() {
+    return settingGroups;
+  }
+
+  private List<SettingGroup> createSettingGroups(Set<String> names) {
     var counts = new TreeMap<String, Integer>();
-    for (Setting setting : listSettings()) {
-      counts.merge(settingGroup(setting.getName()), 1, Integer::sum);
+    for (String name : names) {
+      counts.merge(settingGroup(name), 1, Integer::sum);
     }
     return counts.entrySet().stream().map(entry -> {
       String group = entry.getKey();
@@ -337,9 +344,6 @@ public class SettingService {
     int separator = name.indexOf('.');
     // 点号表示没有命名空间的历史配置。
     return separator > 0 ? name.substring(0, separator) : ".";
-  }
-
-  public record SettingGroup(String group, int count, String name, String description) {
   }
 
   // ------------------------------------------------------------------------
