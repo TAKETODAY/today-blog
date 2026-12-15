@@ -5,6 +5,7 @@ import {
   addPasskey, getPasskeySettings, listPasskeys, removePasskey, savePasskeySettings, supportsPasskeys,
 } from '@/services/passkeys';
 import type { Passkey, PasskeySettings } from '@/services/passkeys';
+import { getLocalHttpErrorMessage } from '@/utils/error-handler';
 import { format } from '@/utils/site-format';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
@@ -104,7 +105,7 @@ export default function PasskeyPanel() {
       await refresh();
     }
     catch (failure) {
-      setError(failure?.response?.data?.detail || t('passkey.actionFailed'));
+      setError(getLocalHttpErrorMessage(failure, t('passkey.actionFailed')) ?? '');
     }
     finally {
       setBusy(false);

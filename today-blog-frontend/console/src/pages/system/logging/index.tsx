@@ -22,7 +22,7 @@ import { useRef } from 'react';
 import { message, Popconfirm, Space, Tag } from 'antd';
 import { PageContainer } from '@ant-design/pro-layout';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
-import { format, isNotEmpty } from "@/utils";
+import { format, isNotEmpty, showHttpErrorMessage } from "@/utils";
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
 import { LoggingItem } from "./data.d";
@@ -43,7 +43,7 @@ const handleRemove = async (logging: LoggingItem, t: ReturnType<typeof useSiteTr
   }
   catch (error) {
     hide()
-    message.error(t('logs.couldNotDeletePleaseTry'))
+    showHttpErrorMessage(error, t('logs.couldNotDeletePleaseTry'))
     return false
   }
 }
@@ -87,7 +87,7 @@ export default () => {
       dataIndex: 'type',
       hideInSearch: true,
       render: (_, record) => (
-          <Tag color={getColor(record.type)}>{record.type}</Tag>
+        <Tag color={getColor(record.type)}>{record.type}</Tag>
       ),
     },
     {
@@ -100,7 +100,7 @@ export default () => {
       title: t('logs.details'),
       hideInSearch: true,
       render: (_, record) => (
-          <span dangerouslySetInnerHTML={{ __html: record.content }}/>
+        <span dangerouslySetInnerHTML={{ __html: record.content }}/>
       ),
       width: 400,
     },
@@ -126,9 +126,9 @@ export default () => {
       valueType: 'dateTimeRange',
       width: 180,
       render: (_, record) => (
-          <>
-            {format(record.invokeAt)}
-          </>
+        <>
+          {format(record.invokeAt)}
+        </>
       ),
     },
     {
@@ -137,11 +137,11 @@ export default () => {
       width: 50,
       fixed: 'right',
       render: (_, record) => (
-          <>
-            <Popconfirm title={t('logs.deleteThisLogEntry')} placement="topLeft" onConfirm={() => remove(record)}>
-              <a href="#">{t('logs.delete')}</a>
-            </Popconfirm>
-          </>
+        <>
+          <Popconfirm title={t('logs.deleteThisLogEntry')} placement="topLeft" onConfirm={() => remove(record)}>
+            <a href="#">{t('logs.delete')}</a>
+          </Popconfirm>
+        </>
       ),
     },
   ]
@@ -154,7 +154,7 @@ export default () => {
         message.success(t('logs.deleted'), 1)
       }
       catch (error) {
-        message.error(t('logs.couldNotDeletePleaseTry'))
+        showHttpErrorMessage(error, t('logs.couldNotDeletePleaseTry'))
       }
       finally {
         hide()
@@ -164,29 +164,29 @@ export default () => {
   }
 
   return (
-      <PageContainer>
-        <ProTable<LoggingItem>
-            rowKey="id"
-            scroll={{ x: 2000 }}
-            headerTitle={t('logs.systemLogs')}
-            actionRef={actionRef}
-            request={queryLogging}
-            columns={columns}
-            rowSelection={{}}
-            tableAlertRender={({ selectedRowKeys, selectedRows, onCleanSelected }) => (
-                <Space size={24}>
+    <PageContainer>
+      <ProTable<LoggingItem>
+        rowKey="id"
+        scroll={{ x: 2000 }}
+        headerTitle={t('logs.systemLogs')}
+        actionRef={actionRef}
+        request={queryLogging}
+        columns={columns}
+        rowSelection={{}}
+        tableAlertRender={({ selectedRowKeys, selectedRows, onCleanSelected }) => (
+          <Space size={24}>
                   <span>{t('logs.selectionCount', { count: selectedRowKeys.length })}
                     <a style={{ marginLeft: 8 }} onClick={onCleanSelected}>
                       {t('logs.clearSelection')}
                     </a>
                   </span>
-                  <Popconfirm title={t('logs.deleteTheSelectedLogEntries')} onConfirm={() => removeSelected(selectedRowKeys)}>
-                    <a>{t('logs.deleteSelected')}</a>
-                  </Popconfirm>
-                </Space>
-            )}
-        />
+            <Popconfirm title={t('logs.deleteTheSelectedLogEntries')} onConfirm={() => removeSelected(selectedRowKeys)}>
+              <a>{t('logs.deleteSelected')}</a>
+            </Popconfirm>
+          </Space>
+        )}
+      />
 
-      </PageContainer>
+    </PageContainer>
   )
 }

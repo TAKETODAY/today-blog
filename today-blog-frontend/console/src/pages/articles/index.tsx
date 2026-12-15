@@ -23,7 +23,7 @@ import { articleMessage as t } from '@/utils/article-i18n';
 import { Button, Divider, message, Popconfirm, Popover, Tag } from 'antd';
 import { PageContainer } from '@ant-design/pro-layout';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
-import { format } from "@/utils";
+import { format, showHttpErrorMessage } from "@/utils";
 
 
 import { ArticleItem } from "./data.d";
@@ -46,7 +46,7 @@ const handleRemove = async (article: ArticleItem) => {
   return deleteArticle(article)
       .finally(hide)
       .then(() => message.success(t('deleteSuccess'), 1))
-      .catch(() => message.error(t('deleteFailed')))
+      .catch(error => showHttpErrorMessage(error, t('deleteFailed')))
 }
 
 const renderStatusMenu = (article: ArticleItem, reload: () => Promise<any>) => {
@@ -54,7 +54,7 @@ const renderStatusMenu = (article: ArticleItem, reload: () => Promise<any>) => {
   const toggleStatus = async (status: string) => {
     return updateStatus(article.id, status)
         .then(() => message.success(t('statusSuccess'), 1))
-        .catch(() => message.error(t('statusFailed')))
+        .catch(error => showHttpErrorMessage(error, t('statusFailed')))
         .then(reload)
   }
 
@@ -154,8 +154,8 @@ export default () => {
       message.success(t(pinned ? 'pinSuccess' : 'unpinSuccess'))
       await reload()
     }
-    catch {
-      message.error(t('pinFailed'))
+    catch (error) {
+      showHttpErrorMessage(error, t('pinFailed'))
     }
     finally {
       pinningIds.current.delete(article.id)

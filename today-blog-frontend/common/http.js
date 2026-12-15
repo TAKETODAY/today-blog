@@ -1,6 +1,6 @@
-import http from 'axios';
+import axios from 'axios';
 import NProgress from 'nprogress';
-import { handleHttpError } from './error-handler';
+import { normalizeHttpError } from './http-error';
 import { currentTimeMillis } from './common';
 import { getVisitorLocale } from './visitor-preferences';
 import { translate } from './locales';
@@ -37,8 +37,7 @@ NProgress.configure({
 // const apiServer = 'http://localhost:8080'
 // const apiServer = 'http://192.168.43.217:8080'
 // http.defaults.baseURL = apiServer
-http.defaults.withCredentials = true
-http.defaults.timeout = 5000
+const http = axios.create({ withCredentials: true, timeout: 5000 });
 // http.defaults.headers.common['Authorization'] = AUTH_TOKEN;
 // http.defaults.headers.post['Content-Type'] = 'application/x-www-form-urlencoded';
 
@@ -72,7 +71,7 @@ http.interceptors.response.use(function (response) {
   return response;
 }, function (err) {
   stopNProgress()
-  handleHttpError(err)
+  normalizeHttpError(err, key => translate(`http.${key}`));
   return Promise.reject(err);
 });
 

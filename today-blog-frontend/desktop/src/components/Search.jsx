@@ -66,7 +66,7 @@ class SearchComponent extends React.Component {
       })
       .catch(err => {
         if (err.response) {
-          message.error(err.response.data?.detail || err.response.data?.message || err.message)
+          message.error(err.message)
           this.setState({ data: null, loading: false })
         }
       })

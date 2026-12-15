@@ -23,7 +23,7 @@ import { articleMessage as t } from '@/utils/article-i18n';
 import { CKEditor } from '@ckeditor/ckeditor5-react';
 import ClassicEditor from '@/components/ckeditor';
 //import '@/components/ckeditor';
-import { message } from 'antd'
+import { showHttpErrorMessage } from '@/utils/error-handler';
 
 import UploadAdapterPlugin from './UploadAdapterPlugin'
 import toolbar from './config-toolbar'
@@ -38,7 +38,7 @@ export default (props) => {
       // setIsUploading,
       url: '/api/console/attachments',
       onUploadError: error => {
-        return message.error(error.message)
+        return showHttpErrorMessage(error)
       }
     },
     extraPlugins: [UploadAdapterPlugin],

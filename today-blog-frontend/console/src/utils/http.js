@@ -18,7 +18,7 @@
  * along with this program.  If not, see [http://www.gnu.org/licenses/]
  */
 
-import http from 'axios';
+import axios from 'axios';
 import NProgress from 'nprogress';
 import { handleHttpError } from './error-handler';
 import { currentTimeMillis } from "@/utils/common";
@@ -56,11 +56,11 @@ NProgress.configure({
 // const apiServer = 'http://localhost:8080'
 // const apiServer = 'http://192.168.43.217:8080'
 // http.defaults.baseURL = apiServer
-http.defaults.withCredentials = true
-http.defaults.timeout = 30000
-http.defaults.paramsSerializer = {
-  indexes: true
-}
+const http = axios.create({
+  withCredentials: true,
+  timeout: 30000,
+  paramsSerializer: { indexes: true },
+});
 
 // http.defaults.headers.common['Authorization'] = AUTH_TOKEN;
 // http.defaults.headers.post['Content-Type'] = 'application/x-www-form-urlencoded';

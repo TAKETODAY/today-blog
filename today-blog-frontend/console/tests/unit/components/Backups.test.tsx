@@ -62,7 +62,7 @@ describe('Backups', () => {
     }
     const detail = Array.from(container.querySelectorAll('button')).find(item => item.textContent === '详情');
     await act(async () => detail?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(http.get).toHaveBeenCalledWith(`/api/console/backups/${backup.id}`);
+    expect(http.get).toHaveBeenCalledWith(`/api/console/backups/${backup.id}`, { errorPresentation: 'local' });
     expect(document.body.textContent).toContain('已保护，禁止删除');
     expect(http.post).not.toHaveBeenCalled();
   });
@@ -127,7 +127,7 @@ describe('Backups', () => {
       const download = Array.from(container.querySelectorAll('button')).find(item => item.textContent === '下载');
       expect(download).toBeDefined();
       await act(async () => download?.click());
-      expect(http.head).toHaveBeenCalledWith(`/api/console/backups/${backup.id}/download`);
+      expect(http.head).toHaveBeenCalledWith(`/api/console/backups/${backup.id}/download`, { errorPresentation: 'local' });
       expect(click).toHaveBeenCalledTimes(1);
 
       (http.head as jest.Mock).mockRejectedValueOnce(new Error('not found'));
@@ -172,8 +172,9 @@ describe('Backups', () => {
     expect(dialog.textContent).toContain('部分备份');
     const submit = Array.from(dialog.querySelectorAll('button')).find(item => item.textContent === '创建备份');
     await act(async () => submit?.click());
-    expect(http.post).toHaveBeenCalledWith('/api/console/backups', {types: ['DATABASE', 'LOGS'], offsite: false});
-    expect(http.get).toHaveBeenCalledWith('/api/console/backups/jobs');
+    expect(http.post).toHaveBeenCalledWith('/api/console/backups', {types: ['DATABASE', 'LOGS'], offsite: false},
+      { errorPresentation: 'local' });
+    expect(http.get).toHaveBeenCalledWith('/api/console/backups/jobs', { errorPresentation: 'local' });
   });
 });
 

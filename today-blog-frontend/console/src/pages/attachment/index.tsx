@@ -26,6 +26,7 @@ import AttachmentForm from "@/pages/attachment/AttachmentForm";
 import AttachmentList from "@/components/Attachment";
 import { Attachment } from "@/components/Attachment/data";
 import { siteText as t } from '@/utils/site-i18n';
+import { showHttpErrorMessage } from '@/utils/error-handler';
 
 
 /**
@@ -42,7 +43,7 @@ const handleUpdate = async (attach: Attachment) => {
   }
   catch (error) {
     hide()
-    message.error(t('attachment.couldNotUpdateTheAttachment'))
+    showHttpErrorMessage(error, t('attachment.couldNotUpdateTheAttachment'))
     return false
   }
 }

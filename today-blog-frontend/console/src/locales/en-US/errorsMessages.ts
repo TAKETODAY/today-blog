@@ -14,6 +14,7 @@ export default {
   'errors.theRequestTimedOut': 'The request timed out',
   'errors.theServiceIsUnavailable': 'The service is unavailable',
   'errors.thisPageDoesNotExist': 'This page does not exist',
+  'errors.tooManyRequests': 'Too many requests',
   'errors.youAreSignedOutOr': 'You are signed out, or your session has expired.',
   'errors.youDoNotHavePermission': 'You do not have permission to view this page',
 };

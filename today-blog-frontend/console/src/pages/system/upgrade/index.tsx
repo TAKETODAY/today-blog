@@ -3,6 +3,7 @@ import { PageContainer } from '@ant-design/pro-layout';
 import { Alert, Button, Card, message, Modal, Space, Tabs } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { http } from '@/utils/http';
+import { showHttpErrorMessage } from '@/utils/error-handler';
 import type { Environment, Options, UpgradePackage, UpgradeRecord, VersionInfo } from './types';
 import { parseOptions, taskKey, terminal } from './utils';
 import { useMaintenance } from './useMaintenance';
@@ -103,7 +104,7 @@ export default function SystemUpgrade() {
         setLoaded(true);
       }
       catch (error) {
-        message.error(siteText('upgrade.couldNotLoadUpgradeStatus'));
+        showHttpErrorMessage(error, siteText('upgrade.couldNotLoadUpgradeStatus'));
       }
     }
 
@@ -183,7 +184,7 @@ export default function SystemUpgrade() {
                         extra={<UpgradeHeaderExtra version={version} environment={environment}
                                                    maintenance={maintenance} busy={busy}
                                                    loaded={loaded} refreshing={refreshing}
-                                                   onRefresh={() => refresh().catch(() => message.error(t('upgrade.couldNotRefreshUpgradeStatus')))}
+                                                   onRefresh={() => refresh().catch(error => showHttpErrorMessage(error, t('upgrade.couldNotRefreshUpgradeStatus')))}
                                                    onOpenConfig={() => setConfigOpen(true)}/>}>
 
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
@@ -227,7 +228,7 @@ export default function SystemUpgrade() {
                   children: <UpgradeHistoryTable
                       records={records}
                       loading={refreshing}
-                      onRefresh={() => refresh().catch(() => message.error(t('upgrade.couldNotRefreshUpgradeHistory')))}
+                      onRefresh={() => refresh().catch(error => showHttpErrorMessage(error, t('upgrade.couldNotRefreshUpgradeHistory')))}
                       onSelect={selectRecord}/>,
                 },
               ]}/>

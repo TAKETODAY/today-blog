@@ -19,7 +19,7 @@ import { Alert, Button, Form, Input, message, Spin, Tabs } from 'antd';
 import React, { useState } from 'react';
 import ImageCropper from './cropper/ImageCropper';
 import UserService from "./service"
-import { extractData, handleValidationError, showHttpErrorMessageVoid } from "@/utils"
+import { extractData, showHttpErrorMessage } from "@/utils"
 import { useSiteSettings, useUserSession } from "@/components/hooks";
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
@@ -40,7 +40,7 @@ const InfoSettings = ({ updating, userSession, setUpdating, setUserSession }) =>
     userService.updateInfo(data).then(extractData).then(user => {
       setUserSession(user)
       message.success(t('account.changesSaved'))
-    }).catch(showHttpErrorMessageVoid)
+    }).catch(showHttpErrorMessage)
       .finally(() => setUpdating(false))
   }
 
@@ -67,7 +67,7 @@ const EmailSettings = ({ updating, userSession, setUpdating, setUserSession }) =
     userService.updateEmail(data).then(extractData).then(user => {
       setUserSession(user)
       message.success(t('account.changesSaved'))
-    }).catch(showHttpErrorMessageVoid)
+    }).catch(showHttpErrorMessage)
       .finally(() => setUpdating(false))
   }
   return (
@@ -95,19 +95,13 @@ const PasswordSettings = ({ updating, setUpdating }) => {
     const { oldPassword, newPassword, confirmNewPassword } = data
     if (oldPassword === newPassword) {
       message.error(t('account.chooseADifferentPassword'))
-    }
-    else if (newPassword !== confirmNewPassword) {
+    } else if (newPassword !== confirmNewPassword) {
       message.error(t('account.theNewPasswordsDoNot'))
-    }
-    else {
+    } else {
       setUpdating(true)
       userService.updatePassword(data).then(() => {
         message.success(t('account.passwordChanged'))
-      }).catch(err => {
-        handleValidationError(err, () => {
-          showHttpErrorMessageVoid(err)
-        })
-      }).finally(() => setUpdating(false))
+      }).catch(showHttpErrorMessage).finally(() => setUpdating(false))
     }
   }
   return (
@@ -147,7 +141,7 @@ const AvatarSettings = ({ updating, setUpdating, userSession, setUserSession }) 
     userService.updateAvatar(formData).then(extractData).then(user => {
       setUserSession(user)
       message.success(t('account.avatarUpdated'))
-    }).catch(showHttpErrorMessageVoid)
+    }).catch(showHttpErrorMessage)
       .finally(() => setUpdating(false))
   }
 

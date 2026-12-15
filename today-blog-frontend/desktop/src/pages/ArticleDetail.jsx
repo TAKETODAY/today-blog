@@ -113,7 +113,7 @@ export default () => {
       }
 
       if (err.response) {
-        message.error(err.response.data?.detail || err.response.data?.message || err.message)
+        message.error(err.message)
       }
 
       throw error

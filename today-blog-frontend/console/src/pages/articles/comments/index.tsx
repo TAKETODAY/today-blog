@@ -25,7 +25,7 @@ import CommentUpdateForm from "./CommentUpdateForm";
 
 import { CommentItem } from "../data.d";
 import { deleteComment, queryComments, update, updateStatus } from "./service";
-import { computeSummary, format, getCommentStatusDesc } from "@/utils";
+import { computeSummary, format, getCommentStatusDesc, showHttpErrorMessage } from "@/utils";
 import { ArticleLink } from "@/components/Article";
 
 
@@ -37,7 +37,7 @@ const handleUpdate = async (id: number, comment: CommentItem) => {
   return update(id, comment)
       .finally(hide)
       .then(() => message.success(t('updateSuccess'), 1))
-      .catch(() => message.error(t('updateFailed')))
+      .catch(error => showHttpErrorMessage(error, t('updateFailed')))
 }
 
 /**
@@ -50,7 +50,7 @@ const handleRemove = async (comment: CommentItem) => {
   return deleteComment(comment)
       .finally(hide)
       .then(() => message.success(t('deleteSuccess'), 1))
-      .catch(() => message.error(t('deleteFailed')))
+      .catch(error => showHttpErrorMessage(error, t('deleteFailed')))
 }
 
 const renderStatusMenu = (comment: CommentItem, reload: () => void) => {
@@ -59,7 +59,7 @@ const renderStatusMenu = (comment: CommentItem, reload: () => void) => {
     return updateStatus(comment.id, status)
         .then(() => message.success(t('statusSuccess'), 0.75))
         .then(reload)
-        .catch(() => message.error(t('statusFailed')))
+        .catch(error => showHttpErrorMessage(error, t('statusFailed')))
   }
 
   const renderCHECKED = () => {

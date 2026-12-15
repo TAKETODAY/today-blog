@@ -25,6 +25,7 @@ import type { Settings as LayoutSettings } from '@ant-design/pro-layout';
 import Footer from '@/components/Footer';
 import RightContent from '@/components/RightContent';
 import { extractData, http } from "@/utils";
+import { handleHttpError } from '@/utils/error-handler';
 import { applySiteSettings, getSiteLocale } from '@/utils/site-display';
 import { currentUser as queryCurrentUser } from './services/ant-design-pro/api';
 import Forbidden from "@/pages/403";
@@ -85,4 +86,5 @@ export const layout: RunTimeLayoutConfig = ({ initialState }) => {
 
 export const request: RequestConfig = {
   headers: { 'X-Blog-Locale': 'site' },
+  errorConfig: { errorHandler: handleHttpError },
 };

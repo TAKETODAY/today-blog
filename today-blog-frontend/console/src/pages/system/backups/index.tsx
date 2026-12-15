@@ -105,9 +105,10 @@ export default function Backups() {
   const loadCapabilities = useCallback(async () => {
     setError(false);
     try {
-      const response = await http.get('/api/console/backups/capabilities');
+      const response = await http.get('/api/console/backups/capabilities', { errorPresentation: 'local' });
       setCapabilities(response.data);
-    } catch (failure) {
+    }
+    catch (failure) {
       setError(true);
     }
   }, []);
@@ -119,12 +120,13 @@ export default function Backups() {
   const loadJobs = useCallback(async () => {
     const request = ++jobsRequest.current;
     try {
-      const response = await http.get('/api/console/backups/jobs');
+      const response = await http.get('/api/console/backups/jobs', { errorPresentation: 'local' });
       if (request === jobsRequest.current) {
         setJobs(response.data);
         setJobsError(false);
       }
-    } catch {
+    }
+    catch {
       if (request === jobsRequest.current) {
         setJobsError(true);
       }
@@ -157,7 +159,7 @@ export default function Backups() {
     setSubmitting(true);
     setSubmitError(false);
     try {
-      const {data} = await http.post('/api/console/backups', {types: selected, offsite});
+      const { data } = await http.post('/api/console/backups', { types: selected, offsite }, { errorPresentation: 'local' });
       const job: BackupJob = {
         id: data.id,
         types: selected.join(','),
@@ -169,9 +171,11 @@ export default function Backups() {
       setJobs(previous => [job, ...previous.filter(item => item.id !== job.id)]);
       setCreateOpen(false);
       void loadJobs();
-    } catch {
+    }
+    catch {
       setSubmitError(true);
-    } finally {
+    }
+    finally {
       setSubmitting(false);
     }
   };
@@ -184,7 +188,7 @@ export default function Backups() {
     setDetail(undefined);
     setDetailLoading(true);
     setDetailError(false);
-    http.get(`/api/console/backups/${detailId}`).then(response => {
+    http.get(`/api/console/backups/${detailId}`, { errorPresentation: 'local' }).then(response => {
       if (!cancelled) {
         setDetail(response.data);
       }
@@ -213,7 +217,7 @@ export default function Backups() {
     setDownloadError(false);
     const url = `/api/console/backups/${id}/download`;
     try {
-      await http.head(url);
+      await http.head(url, { errorPresentation: 'local' });
       // 交给浏览器下载，不在页面内缓存完整的归档。
       const link = document.createElement('a');
       link.href = url;
@@ -221,12 +225,15 @@ export default function Backups() {
       document.body.appendChild(link);
       try {
         link.click();
-      } finally {
+      }
+      finally {
         link.remove();
       }
-    } catch {
+    }
+    catch {
       setDownloadError(true);
-    } finally {
+    }
+    finally {
       setDownloading(undefined);
     }
   };
@@ -242,7 +249,7 @@ export default function Backups() {
       fixed: 'left',
       width: 320,
       render: (_, item) => <Space direction="vertical" size={0}>
-        <Button type="link" style={{padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'left'}}
+        <Button type="link" style={{ padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'left' }}
                 onClick={() => setDetailId(item.id)}>{item.name}</Button>
         <span className="backup-secondary">{item.id}</span>
       </Space>,
@@ -251,7 +258,7 @@ export default function Backups() {
       title: t('backups.status'),
       dataIndex: 'status',
       width: 120,
-      valueEnum: Object.fromEntries(Object.entries(statusNames).map(([value, text]) => [value, {text}])),
+      valueEnum: Object.fromEntries(Object.entries(statusNames).map(([value, text]) => [value, { text }])),
       render: (_, item) => status(item.status),
     },
     {
@@ -279,8 +286,8 @@ export default function Backups() {
       width: 110,
       valueType: 'select',
       valueEnum: {
-        true: {text: t('backups.protected')},
-        false: {text: t('backups.unprotected')},
+        true: { text: t('backups.protected') },
+        false: { text: t('backups.unprotected') },
       },
       render: (_, item) => item.protectedBackup ? <Tag icon={<LockOutlined/>}>{t('backups.protected')}</Tag> : t('backups.unprotected'),
     },
@@ -310,31 +317,35 @@ export default function Backups() {
 
   return <PageContainer className="backups-page" title={t('backups.systemBackups')}
                         subTitle={t('backups.manageRestorePointsAndTrack')}>
-    <Space direction="vertical" size="large" style={{width: '100%'}}>
+    <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Alert type="warning" showIcon message={t('backups.restoringABackupRollsBack')}
              description={t('backups.aRestoreRevertsTheApplication')}/>
       {(!capabilities?.create || error) && <Alert type={error ? 'error' : 'info'} showIcon message={error ? t('backups.couldNotLoadBackupInformation') : t('backups.backupOperationsAreNotReady')}
-             description={error ? t('backups.theListAndEnvironmentStatus') : reason}
-             action={error ? <Button size="small" onClick={refresh}>{t('backups.retry')}</Button> : undefined}/>}
+                                                  description={error ? t('backups.theListAndEnvironmentStatus') : reason}
+                                                  action={error ? <Button size="small" onClick={refresh}>{t('backups.retry')}</Button> : undefined}/>}
       {(capabilities?.create || jobs.length > 0 || jobsError) && <Card title={t('backups.jobs')}>
         {jobsError && <Alert type="warning" showIcon message={t('backups.jobsUnavailable')}/>}
-        <Table<BackupJob> rowKey="id" dataSource={jobs} size="small" pagination={{pageSize: 5}}
-                          scroll={{x: 800}} columns={[
-          {title: t('backups.scope'), render: (_, job) => {
-            const types = job.types.split(',');
-            return <Space direction="vertical" size={0}>
-              <span>{types.map(typeLabel).join(' / ')}</span>
-              <Tag>{t(isFullScope(types) ? 'backups.fullLocalScope' : 'backups.partialScope')}</Tag>
-            </Space>;
-          }},
-          {title: t('backups.status'), render: (_, job) => status(job.status)},
-          {title: t('backups.created'), render: (_, job) => format(job.createdAt)},
-          {title: t('backups.duration'), render: (_, job) => job.completedAt
-            ? `${Math.max(0, Math.floor((Date.parse(job.completedAt) - Date.parse(job.createdAt)) / 1000))} s` : '—'},
-          {title: t('backups.size'), render: (_, job) => bytes(job.bytes)},
-          {title: t('backups.offsite'), render: (_, job) => job.offsite && job.status === 'AVAILABLE' ? t('backups.succeeded') : '—'},
-          {title: t('backups.recoveryVerification'), render: (_, job) => job.archive ? t('backups.notVerified') : '—'},
-          {title: t('backups.filePath'), dataIndex: 'archive'},
+        <Table<BackupJob> rowKey="id" dataSource={jobs} size="small" pagination={{ pageSize: 5 }}
+                          scroll={{ x: 800 }} columns={[
+          {
+            title: t('backups.scope'), render: (_, job) => {
+              const types = job.types.split(',');
+              return <Space direction="vertical" size={0}>
+                <span>{types.map(typeLabel).join(' / ')}</span>
+                <Tag>{t(isFullScope(types) ? 'backups.fullLocalScope' : 'backups.partialScope')}</Tag>
+              </Space>;
+            }
+          },
+          { title: t('backups.status'), render: (_, job) => status(job.status) },
+          { title: t('backups.created'), render: (_, job) => format(job.createdAt) },
+          {
+            title: t('backups.duration'), render: (_, job) => job.completedAt
+              ? `${Math.max(0, Math.floor((Date.parse(job.completedAt) - Date.parse(job.createdAt)) / 1000))} s` : '—'
+          },
+          { title: t('backups.size'), render: (_, job) => bytes(job.bytes) },
+          { title: t('backups.offsite'), render: (_, job) => job.offsite && job.status === 'AVAILABLE' ? t('backups.succeeded') : '—' },
+          { title: t('backups.recoveryVerification'), render: (_, job) => job.archive ? t('backups.notVerified') : '—' },
+          { title: t('backups.filePath'), dataIndex: 'archive' },
         ]}/>
       </Card>}
       {downloadError && <Alert type="error" showIcon closable onClose={() => setDownloadError(false)}
@@ -344,9 +355,9 @@ export default function Backups() {
         actionRef={actionRef}
         headerTitle={t('backups.backups')}
         columns={columns}
-        scroll={{x: 1100}}
-        search={{labelWidth: 'auto'}}
-        pagination={{pageSize: 10, showSizeChanger: false}}
+        scroll={{ x: 1100 }}
+        search={{ labelWidth: 'auto' }}
+        pagination={{ pageSize: 10, showSizeChanger: false }}
         request={async params => {
           const response = await http.get('/api/console/backups');
           let records = response.data as Backup[];
@@ -397,9 +408,9 @@ export default function Backups() {
       <span className="backup-secondary">{t('backups.showsUpTo500Recent')}</span>
     </Space>
     <Modal title={t('backups.createBackup')} open={createOpen} onCancel={() => setCreateOpen(false)}
-           onOk={submit} confirmLoading={submitting} okButtonProps={{disabled: !selected.length || !selected.every(type => allowed.includes(type))}}
+           onOk={submit} confirmLoading={submitting} okButtonProps={{ disabled: !selected.length || !selected.every(type => allowed.includes(type)) }}
            okText={t('backups.createBackup')}>
-      <Space direction="vertical" style={{width: '100%'}}>
+      <Space direction="vertical" style={{ width: '100%' }}>
         <Alert showIcon type="warning" message={t('backups.captureWarning')}/>
         {!!selected.length && <Tag>{t(isFullScope(selected) ? 'backups.fullLocalScope' : 'backups.partialScope')}</Tag>}
         <Space>
@@ -416,11 +427,11 @@ export default function Backups() {
       </Space>
     </Modal>
     <Drawer className="backup-detail-drawer" title={t('backups.backupDetails')} open={detailId !== undefined} onClose={() => setDetailId(undefined)} width={640}
-            contentWrapperStyle={{maxWidth: '100vw'}}>
+            contentWrapperStyle={{ maxWidth: '100vw' }}>
       {detailError && <Alert type="error" showIcon message={t('backups.couldNotReadTheBackup')}
                              description={t('backups.theBackupMayHaveBeen')}/>}
       {detailLoading && <Card loading bordered={false}/>}
-      {detail && <Space direction="vertical" size="large" style={{width: '100%'}}>
+      {detail && <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Alert type="info" showIcon message={t('backups.verifyBeforeRestoring')}
                description={t('backups.metadataDoesNotReplaceChecksum')}/>
         <Descriptions column={1} bordered size="small">

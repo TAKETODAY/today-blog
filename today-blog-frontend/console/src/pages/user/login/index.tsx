@@ -29,7 +29,7 @@ import { passkeyStatus, signInWithPasskey, supportsPasskeys } from '@/services/p
 import styles from './index.less';
 import logo from '@/assets/logo.svg';
 
-import { getStorage, mergeValidationError, removeStorage, saveStorage } from "@/utils";
+import { getStorage, getLocalHttpErrorMessage, removeStorage, saveStorage } from "@/utils";
 
 function getInitialValue() {
   return {
@@ -101,8 +101,7 @@ const Login: React.FC = () => {
       await completeSignIn(user);
     }
     catch (error) {
-      mergeValidationError(error);
-      setErrorMessage(error.message || t('login.unknownError'));
+      setErrorMessage(getLocalHttpErrorMessage(error, t('login.unknownError')));
     }
     finally {
       setSubmitting(false)
@@ -130,8 +129,8 @@ const Login: React.FC = () => {
         setErrorMessage(t('passkey.signInFailed'));
       }
     }
-    catch {
-      setErrorMessage(t('passkey.signInFailed'));
+    catch (error) {
+      setErrorMessage(getLocalHttpErrorMessage(error, t('passkey.signInFailed')));
     }
     finally {
       setPasskeyPending(false);

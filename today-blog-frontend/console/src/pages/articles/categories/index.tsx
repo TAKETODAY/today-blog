@@ -20,6 +20,7 @@
 
 import { useRef, useState } from 'react';
 import { articleMessage as t } from '@/utils/article-i18n';
+import { showHttpErrorMessage } from '@/utils/error-handler';
 import { Button, Divider, message, Popconfirm } from 'antd';
 import { PageContainer } from '@ant-design/pro-layout';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
@@ -46,7 +47,7 @@ const handleUpdate = async (oldName: string, category: CategoryItem) => {
   }
   catch (error) {
     hide()
-    message.error(t('updateFailed'))
+    showHttpErrorMessage(error, t('updateFailed'))
     return false
   }
 }
@@ -65,7 +66,7 @@ const handleRemove = async (category: CategoryItem) => {
   }
   catch (error) {
     hide()
-    message.error(t('deleteFailed'))
+    showHttpErrorMessage(error, t('deleteFailed'))
     return false
   }
 }
@@ -79,7 +80,7 @@ const handleCreate = async (category: CategoryItem) => {
   }
   catch (error) {
     hide()
-    message.error(t('categoryCreateFailed'))
+    showHttpErrorMessage(error, t('categoryCreateFailed'))
     return false
   }
 }

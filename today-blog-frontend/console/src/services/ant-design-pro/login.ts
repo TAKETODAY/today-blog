@@ -29,5 +29,6 @@ export async function outLogin() {
 
 /** 博主密码登录。 */
 export async function login(body: API.LoginParams, options?: AxiosRequestConfig) {
-  return http.post<API.CurrentUser>('/api/auth?v2', body, options);
+  const config: AxiosRequestConfig = { ...options, errorPresentation: 'local' };
+  return http.post<API.CurrentUser>('/api/auth?v2', body, config);
 }

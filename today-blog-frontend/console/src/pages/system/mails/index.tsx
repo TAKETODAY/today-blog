@@ -3,7 +3,7 @@ import { message, Modal, Popconfirm } from 'antd';
 import { PageContainer } from '@ant-design/pro-layout';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table';
 import { request } from '@umijs/max';
-import { format } from '@/utils';
+import { format, showHttpErrorMessage } from '@/utils';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
 type MailItem = {
@@ -29,8 +29,9 @@ export default () => {
       await request(`/api/console/mails/${record.id}/retry`, { method: 'POST' });
       message.success(t('mail.queuedForSending'));
       actionRef.current?.reload();
-    } catch {
-      message.error(t('mail.couldNotResendRefreshAnd'));
+    }
+    catch (error) {
+      showHttpErrorMessage(error, t('mail.couldNotResendRefreshAnd'));
     }
   };
 
@@ -80,10 +81,10 @@ export default () => {
         }}
       />
       <Modal title={selected?.subject} visible={!!selected} footer={null} width={800}
-        onCancel={() => setSelected(undefined)}>
+             onCancel={() => setSelected(undefined)}>
         {selected?.lastError && <p style={{ whiteSpace: 'pre-wrap' }}>{t('mail.failureReasonPrefix')}{selected.lastError}</p>}
         <iframe title={t('mail.emailContent')} sandbox="" srcDoc={selected?.content}
-          style={{ width: '100%', height: 450, border: 0 }} />
+                style={{ width: '100%', height: 450, border: 0 }}/>
       </Modal>
     </PageContainer>
   );

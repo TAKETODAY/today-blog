@@ -20,7 +20,7 @@
 
 import { useEffect, useState } from "react";
 import { articleMessage as t } from '@/utils/article-i18n';
-import { computeSummary, extractData, isEmpty, showHttpErrorMessageVoid } from "@/utils";
+import { computeSummary, extractData, isEmpty, showHttpErrorMessage } from "@/utils";
 import { Button, Col, DatePicker, Drawer, Form, Input, Row, Select } from "antd";
 import articleService from "@/services/ArticleService";
 import { AxiosResponse } from "axios";
@@ -62,7 +62,7 @@ export default (props: any) => {
       setLabelsLoading(true)
       articleService.getAllLabels().then((res: AxiosResponse) => {
         setLabels(res.data)
-      }).catch(showHttpErrorMessageVoid).finally(() => setLabelsLoading(false))
+      }).catch(showHttpErrorMessage).finally(() => setLabelsLoading(false))
     }
   }
 
@@ -72,7 +72,7 @@ export default (props: any) => {
       articleService.getAllCategories()
           .then(extractData)
           .then(setCategories)
-          .catch(showHttpErrorMessageVoid)
+          .catch(showHttpErrorMessage)
           .finally(() => setCategoriesLoading(false))
     }
   }

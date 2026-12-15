@@ -17,7 +17,7 @@
 
 import React from 'react'
 import { Button, Form, Input, message, Modal, Popconfirm } from 'antd'
-import { format, getSizeString, isNotEmpty } from "@/utils"
+import { format, getSizeString, isNotEmpty, showHttpErrorMessage } from "@/utils"
 import { deleteAttach } from "./service";
 import { useCDN } from "@/components/hooks";
 import { useSiteTranslation } from '@/utils/use-site-translation';
@@ -40,7 +40,7 @@ const handleDelete = async (attach) => {
   }
   catch (error) {
     hide()
-    message.error(siteText('attachment.couldNotDeleteTheAttachment'))
+    showHttpErrorMessage(error, siteText('attachment.couldNotDeleteTheAttachment'))
     return false
   }
 }
@@ -60,26 +60,26 @@ const AttachmentForm = props => {
 
   const renderContent = attachment => {
     return (
-        <>
-          <FormItem name="name" label={t('attachment.attachmentName')} rules={[{ required: true, message: t('attachment.attachmentNameRequired') }]}>
-            <Input placeholder={t('attachment.enterAnAttachmentName')}/>
-          </FormItem>
-          <FormItem label="CDN">
-            <Input disabled value={`${cdn}${attachment.uri}`}/>
-          </FormItem>
-          <FormItem name="url" label={t('attachment.attachmentPath')}>
-            <Input placeholder={t('attachment.enterAPath')}/>
-          </FormItem>
-          <FormItem name="fileType" label={t('attachment.fileType')}>
-            <Input disabled/>
-          </FormItem>
-          <FormItem label={t('attachment.uploadedAt')}>
-            <Input disabled value={format(attachment.createAt)}/>
-          </FormItem>
-          <FormItem label={t('attachment.fileSize')}>
-            <Input disabled value={`${getSizeString(attachment.size)}`}/>
-          </FormItem>
-        </>
+      <>
+        <FormItem name="name" label={t('attachment.attachmentName')} rules={[{ required: true, message: t('attachment.attachmentNameRequired') }]}>
+          <Input placeholder={t('attachment.enterAnAttachmentName')}/>
+        </FormItem>
+        <FormItem label="CDN">
+          <Input disabled value={`${cdn}${attachment.uri}`}/>
+        </FormItem>
+        <FormItem name="url" label={t('attachment.attachmentPath')}>
+          <Input placeholder={t('attachment.enterAPath')}/>
+        </FormItem>
+        <FormItem name="fileType" label={t('attachment.fileType')}>
+          <Input disabled/>
+        </FormItem>
+        <FormItem label={t('attachment.uploadedAt')}>
+          <Input disabled value={format(attachment.createAt)}/>
+        </FormItem>
+        <FormItem label={t('attachment.fileSize')}>
+          <Input disabled value={`${getSizeString(attachment.size)}`}/>
+        </FormItem>
+      </>
     )
   }
 
@@ -98,41 +98,41 @@ const AttachmentForm = props => {
 
   const renderFooter = () => {
     return (
-        <>
-          <Button type="dashed" target='_blank' href={buildUrl()} style={{ marginRight: 10 }}>{t('attachment.preview')}</Button>
+      <>
+        <Button type="dashed" target='_blank' href={buildUrl()} style={{ marginRight: 10 }}>{t('attachment.preview')}</Button>
 
-          <Button onClick={hideUpdateModal}>{t('attachment.cancel')}</Button>
-          <Popconfirm
-              title={t('attachment.deleteThisAttachment')}
-              onConfirm={async () => {
-                await handleDelete(values)
-                hideUpdateModal()
-                onRefresh && onRefresh()
-              }}
-              okText={t('attachment.confirm')}
-              cancelText={t('attachment.cancel')}
-          >
-            <Button danger>{t('attachment.delete')}</Button>
-          </Popconfirm>
-          <Button type="dashed" onClick={setClipboard}>{t('attachment.copyLink')}</Button>
-          <Button type="primary" onClick={update}>{t('attachment.done')}</Button>
-        </>
+        <Button onClick={hideUpdateModal}>{t('attachment.cancel')}</Button>
+        <Popconfirm
+          title={t('attachment.deleteThisAttachment')}
+          onConfirm={async () => {
+            await handleDelete(values)
+            hideUpdateModal()
+            onRefresh && onRefresh()
+          }}
+          okText={t('attachment.confirm')}
+          cancelText={t('attachment.cancel')}
+        >
+          <Button danger>{t('attachment.delete')}</Button>
+        </Popconfirm>
+        <Button type="dashed" onClick={setClipboard}>{t('attachment.copyLink')}</Button>
+        <Button type="primary" onClick={update}>{t('attachment.done')}</Button>
+      </>
     )
   }
 
   return (
-      <Modal title={t('attachment.editAttachment')}
-             width={800}
-             destroyOnClose
-             footer={renderFooter()}
-             open={visible}
-             onCancel={() => hideUpdateModal()}
-             bodyStyle={{ padding: '32px 40px 48px' }}
-      >
-        <Form {...formLayout} form={form} initialValues={{ ...values }}>
-          {renderContent(values)}
-        </Form>
-      </Modal>
+    <Modal title={t('attachment.editAttachment')}
+           width={800}
+           destroyOnClose
+           footer={renderFooter()}
+           open={visible}
+           onCancel={() => hideUpdateModal()}
+           bodyStyle={{ padding: '32px 40px 48px' }}
+    >
+      <Form {...formLayout} form={form} initialValues={{ ...values }}>
+        {renderContent(values)}
+      </Form>
+    </Modal>
   )
 }
 

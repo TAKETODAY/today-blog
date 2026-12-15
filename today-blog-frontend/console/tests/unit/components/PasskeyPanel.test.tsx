@@ -49,8 +49,8 @@ describe('PasskeyPanel', () => {
     expect(container.textContent).toContain('此站点尚未启用 Passkey');
     expect(container.textContent).toContain('配置 Passkey');
     expect(container.textContent).not.toContain('添加 Passkey');
-    expect(get).toHaveBeenCalledWith(settingsUrl);
-    expect(get).not.toHaveBeenCalledWith(listUrl);
+    expect(get).toHaveBeenCalledWith(settingsUrl, { errorPresentation: 'local' });
+    expect(get).toHaveBeenCalledTimes(1);
   });
 
   it('shows a retry when status fails and loads the list after retry', async () => {
@@ -61,7 +61,7 @@ describe('PasskeyPanel', () => {
     await render();
 
     expect(container.textContent).toContain('无法确认 Passkey 是否已启用');
-    expect(get).not.toHaveBeenCalledWith(listUrl);
+    expect(get).toHaveBeenCalledTimes(1);
 
     const retry = Array.from(container.querySelectorAll('button'))
       .find(button => button.textContent?.replace(/\s/g, '') === '重试');
@@ -71,7 +71,7 @@ describe('PasskeyPanel', () => {
     });
 
     expect(container.textContent).toContain('还没有添加 Passkey');
-    expect(get.mock.calls).toEqual([[settingsUrl], [settingsUrl], [listUrl]]);
+    expect(get.mock.calls).toEqual([settingsUrl, settingsUrl, listUrl].map(url => [url, { errorPresentation: 'local' }]));
   });
 
   it('treats an unexpected response as a status error', async () => {
@@ -80,6 +80,6 @@ describe('PasskeyPanel', () => {
     await render();
 
     expect(container.textContent).toContain('无法确认 Passkey 是否已启用');
-    expect(get).not.toHaveBeenCalledWith(listUrl);
+    expect(get).toHaveBeenCalledTimes(1);
   });
 });

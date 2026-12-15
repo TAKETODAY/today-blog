@@ -14,6 +14,7 @@ export default {
   'errors.theRequestTimedOut': '请求服务器超时',
   'errors.theServiceIsUnavailable': '后台服务不可用',
   'errors.thisPageDoesNotExist': '对不起，你所访问的页面不存在',
+  'errors.tooManyRequests': '操作频繁',
   'errors.youAreSignedOutOr': '您尚未登录，或会话已过期。',
   'errors.youDoNotHavePermission': '对不起，你没有所访问页面的权限',
 };
