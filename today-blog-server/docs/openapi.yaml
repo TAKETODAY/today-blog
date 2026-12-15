@@ -2669,6 +2669,24 @@ components:
           description: 枚举设置允许的值，顺序与设置项定义一致
           items:
             type: string
+        enumType:
+          type: string
+          readOnly: true
+          description: 绑定的业务枚举标识，例如 smtp-security
+        enumOptions:
+          type: array
+          readOnly: true
+          description: 业务枚举的选项及按请求语言展示的名称和说明
+          items:
+            type: object
+            required: [value, label, description]
+            properties:
+              value:
+                type: string
+              label:
+                type: string
+              description:
+                type: string
 
     SettingGroup:
       type: object

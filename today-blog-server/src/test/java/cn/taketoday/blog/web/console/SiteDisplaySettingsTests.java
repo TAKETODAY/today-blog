@@ -84,11 +84,22 @@ class SiteDisplaySettingsTests {
             .assertThat().hasStatusOk().bodyJson();
     locale.extractingPath("$[0].valueType").isEqualTo("enum");
     locale.extractingPath("$[0].allowedValues").isEqualTo(List.of("zh-CN", "en-US"));
+    locale.extractingPath("$[0].enumType").isEqualTo("site-language");
+    locale.extractingPath("$[0].enumOptions[*].value").isEqualTo(List.of("zh-CN", "en-US"));
 
     var security = mvc.get().uri("/api/console/settings?group=mail&name=smtp.security")
+            .header(BlogLocaleResolver.LOCALE_HEADER, "en-US")
             .assertThat().hasStatusOk().bodyJson();
     security.extractingPath("$.data[0].valueType").isEqualTo("enum");
     security.extractingPath("$.data[0].allowedValues").isEqualTo(List.of("ssl", "starttls", "none"));
+    security.extractingPath("$.data[0].enumType").isEqualTo("smtp-security");
+    security.extractingPath("$.data[0].enumOptions[2].label").isEqualTo("No encryption");
+    security.extractingPath("$.data[0].enumOptions[2].description")
+            .isEqualTo("Connect to the SMTP server without encryption.");
+
+    mvc.get().uri("/api/console/settings/items?group=mail&name=smtp.security")
+            .header(BlogLocaleResolver.LOCALE_HEADER, "zh-CN").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$[0].enumOptions[2].label").isEqualTo("不加密");
 
     String original = settings.getSettingValue(SITE_LOCALE);
     mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)

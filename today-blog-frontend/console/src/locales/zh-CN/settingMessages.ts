@@ -49,7 +49,6 @@ export default {
   'settings.groupDescription.mail': '管理发信邮箱和 SMTP 连接。配置好其余设置后再填写 SMTP 主机；主机留空时沿用部署配置。',
   'settings.smtp.passwordHidden': '密码不回显',
   'settings.smtp.passwordPlaceholder': '请输入新密码或邮箱授权码',
-  'settings.smtp.noEncryption': '不加密',
   'settings.smtp.saveFailed': '无法保存 SMTP 设置，请检查输入后重试',
   'settings.groupDescription.upload': '管理文件上传与存储设置',
   'settings.groupDescription.frontend': '管理前端资源设置',

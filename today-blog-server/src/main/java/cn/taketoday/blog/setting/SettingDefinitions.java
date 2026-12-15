@@ -119,7 +119,7 @@ final class SettingDefinitions {
           String defaultValue = scalar(settingFields.get("defaultValue"));
           rules.validate(name, type, defaultValue);
           definitions.put(name, new SettingDefinition(name, defaultValue, open,
-                  scalar(settingFields.get("description")), type, rules));
+                  scalar(settingFields.get("description")), type, rules, (String) settingFields.get("enumType")));
         }
         catch (IllegalArgumentException | ProblemException ex) {
           throw new IllegalArgumentException("Invalid definition for " + name + " in " + resource, ex);

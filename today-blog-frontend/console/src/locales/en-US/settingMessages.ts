@@ -49,7 +49,6 @@ export default {
   'settings.groupDescription.mail': 'Manage outgoing mail and SMTP. Set the SMTP host last; leaving it blank uses the deployment configuration.',
   'settings.smtp.passwordHidden': 'Password is never displayed',
   'settings.smtp.passwordPlaceholder': 'Enter a new password or app password',
-  'settings.smtp.noEncryption': 'No encryption',
   'settings.smtp.saveFailed': 'Could not save SMTP settings. Check the value and try again.',
   'settings.groupDescription.upload': 'Manage file uploads and storage',
   'settings.groupDescription.frontend': 'Manage frontend resource settings',

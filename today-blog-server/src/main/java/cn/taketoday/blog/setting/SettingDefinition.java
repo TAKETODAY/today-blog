@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
  * @since 4.0 2026/12/09
  */
 record SettingDefinition(String name, @Nullable String defaultValue, boolean defaultOpen,
-        @Nullable String description, SettingValueType valueType, SettingValueRules rules) {
+        @Nullable String description, SettingValueType valueType, SettingValueRules rules, @Nullable String enumType) {
 
   Setting initialSetting() {
     Setting setting = new Setting(name, defaultValue);

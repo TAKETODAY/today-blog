@@ -61,6 +61,16 @@ public class Setting {
   @JsonInclude(JsonInclude.Include.NON_EMPTY)
   private List<String> allowedValues = List.of();
 
+  @Transient
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  @JsonInclude(JsonInclude.Include.NON_NULL)
+  private @Nullable String enumType;
+
+  @Transient
+  @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+  @JsonInclude(JsonInclude.Include.NON_EMPTY)
+  private List<SettingEnumType.Option> enumOptions = List.of();
+
   public Setting() {
   }
 

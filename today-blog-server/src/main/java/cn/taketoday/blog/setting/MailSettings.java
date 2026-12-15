@@ -72,7 +72,7 @@ public final class MailSettings {
       return null;
     }
 
-    String security = values.get(SECURITY);
+    SmtpSecurity security = SmtpSecurity.fromValue(values.get(SECURITY));
     boolean auth = Boolean.parseBoolean(values.get(AUTH));
     String username = values.getOrDefault(USERNAME, "").strip();
     String password = values.getOrDefault(PASSWORD, "");
@@ -83,10 +83,10 @@ public final class MailSettings {
 
     var properties = new Properties();
     properties.setProperty("mail.smtp.auth", Boolean.toString(auth));
-    properties.setProperty("mail.smtp.ssl.enable", Boolean.toString("ssl".equals(security)));
+    properties.setProperty("mail.smtp.ssl.enable", Boolean.toString(security == SmtpSecurity.SSL));
     properties.setProperty("mail.smtp.ssl.checkserveridentity", "true");
-    properties.setProperty("mail.smtp.starttls.enable", Boolean.toString("starttls".equals(security)));
-    properties.setProperty("mail.smtp.starttls.required", Boolean.toString("starttls".equals(security)));
+    properties.setProperty("mail.smtp.starttls.enable", Boolean.toString(security == SmtpSecurity.STARTTLS));
+    properties.setProperty("mail.smtp.starttls.required", Boolean.toString(security == SmtpSecurity.STARTTLS));
     properties.setProperty("mail.smtp.connectiontimeout", "5000");
     properties.setProperty("mail.smtp.writetimeout", "5000");
     properties.setProperty("mail.smtp.timeout", "3000");

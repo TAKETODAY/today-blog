@@ -95,13 +95,7 @@
         "defaultValue": "ssl",
         "public": false,
         "valueType": "enum",
-        "rules": {
-          "allowedValues": [
-            "ssl",
-            "starttls",
-            "none"
-          ]
-        },
+        "enumType": "smtp-security",
         "description": "SMTP 连接加密方式。"
       },
       {
@@ -230,12 +224,7 @@
         "defaultValue": "zh-CN",
         "public": true,
         "valueType": "enum",
-        "rules": {
-          "allowedValues": [
-            "zh-CN",
-            "en-US"
-          ]
-        },
+        "enumType": "site-language",
         "description": "站点默认语言（zh-CN 或 en-US）"
       },
       {

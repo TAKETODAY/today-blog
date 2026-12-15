@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Form, Input, InputNumber, message, Modal, Select, Switch } from 'antd';
 import { showHttpErrorMessage } from '@/utils/error-handler';
 import { useSiteTranslation } from '@/utils/use-site-translation';
-import { isTimeZone, localeOptions, SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
+import { isTimeZone, SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
 import { SMTP_PASSWORD, SMTP_PREFIX } from './mailSettings';
 import { updateSetting } from './service';
 import { SettingItem, SettingValueType } from './types';
@@ -40,6 +40,7 @@ const convertAndValidate = (rawValue: any, valueType: SettingValueType): Convert
 
 const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, onSuccess, onCancel }) => {
   const [form] = Form.useForm();
+  const currentValue = Form.useWatch('value', form);
   const [saving, setSaving] = React.useState(false);
   const t = useSiteTranslation();
   const isSiteSetting = setting?.name === SITE_LOCALE || setting?.name === SITE_TIME_ZONE;
@@ -96,26 +97,10 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
     }
   };
 
-  const enumLabel = (name: string, value: string) => {
-    if (name === SITE_LOCALE) {
-      return localeOptions.find(option => option.value === value)?.label ?? value;
-    }
-    if (name === `${SMTP_PREFIX}security`) {
-      switch (value) {
-        case 'ssl':
-          return 'SSL/TLS';
-        case 'starttls':
-          return 'STARTTLS';
-        case 'none':
-          return t('settings.smtp.noEncryption');
-      }
-    }
-    return value;
-  };
-
   const renderValueInput = (setting: SettingItem) => {
     if (setting.valueType === 'enum') {
-      return <Select options={setting.allowedValues?.map(value => ({ value, label: enumLabel(setting.name, value) }))}/>;
+      const options = setting.enumOptions ?? setting.allowedValues?.map(value => ({ value, label: value }));
+      return <Select options={options ? [...options] : undefined}/>;
     }
     if (setting.name === SITE_TIME_ZONE) {
       return <Input placeholder="Asia/Shanghai"/>;
@@ -152,7 +137,9 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
           <Form.Item label={t('settings.settingName')}>
             <Input value={setting.name} disabled/>
           </Form.Item>
-          <Form.Item label={t('settings.value')} name="value" {...(setting.valueType === 'bool' ? {
+          <Form.Item label={t('settings.value')} name="value"
+                     extra={setting.enumOptions?.find(option => option.value === currentValue)?.description}
+                     {...(setting.valueType === 'bool' ? {
             getValueProps: value => ({ checked: value === 'true' }),
             normalize: checked => checked ? 'true' : 'false',
           } : {})} rules={[

@@ -296,7 +296,11 @@ public class SettingService {
    * 按命名空间和名称分页查询配置。空分组表示全部配置，点号表示无命名空间的配置。
    */
   public Pagination<Setting> querySettings(@Nullable String name, @Nullable String group, Pageable pageable) {
-    List<Setting> matches = listSettings(name, group);
+    return querySettings(name, group, pageable, Locale.SIMPLIFIED_CHINESE);
+  }
+
+  public Pagination<Setting> querySettings(@Nullable String name, @Nullable String group, Pageable pageable, Locale locale) {
+    List<Setting> matches = listSettings(name, group, locale);
     int total = matches.size();
     int size = pageable.pageSize();
     int current = pageable.pageNumber();
@@ -310,17 +314,28 @@ public class SettingService {
    * 按命名空间和名称查询完整配置列表。省略分组时跨组查询，点号表示无命名空间的配置。
    */
   public List<Setting> listSettings(@Nullable String name, @Nullable String group) {
+    return listSettings(name, group, Locale.SIMPLIFIED_CHINESE);
+  }
+
+  public List<Setting> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
     String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
     return listSettings().stream()
             .filter(setting -> group == null || group.isEmpty() || group.equals(settingGroup(setting.getName())))
             .filter(setting -> setting.getName().toLowerCase(Locale.ROOT).contains(search))
-            .peek(setting -> {
+            .map(setting -> {
               if (setting.getValueType() == SettingValueType.enumeration) {
                 SettingDefinition definition = definitions.find(setting.getName());
                 if (definition != null) {
                   setting.setAllowedValues(definition.rules().allowedValues());
+                  String enumType = definition.enumType();
+                  if (enumType != null) {
+                    setting.setEnumType(enumType);
+                    setting.setEnumOptions(SettingEnumType.choices(enumType).stream()
+                            .map(choice -> choice.option(locale)).toList());
+                  }
                 }
               }
+              return setting;
             }).toList();
   }
 

@@ -97,6 +97,14 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
   }
 
   static SettingValueRules forDefinition(Map<?, ?> fields, SettingValueType type) {
+    if (fields.containsKey("enumType")) {
+      if (type != SettingValueType.enumeration || !(fields.get("enumType") instanceof String enumType)
+              || fields.containsKey("rules")) {
+        throw new IllegalArgumentException("enumType requires an enum setting without inline rules");
+      }
+      return new SettingValueRules(false, null, null, null,
+              SettingEnumType.choices(enumType).stream().map(SettingEnumType.Choice::value).toList());
+    }
     if (type == SettingValueType.enumeration || fields.containsKey("rules")) {
       return read(fields.get("rules"), type);
     }

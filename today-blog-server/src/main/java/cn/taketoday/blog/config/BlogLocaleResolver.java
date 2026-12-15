@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 
 import cn.taketoday.blog.setting.SettingService;
+import cn.taketoday.blog.setting.SiteLanguage;
 import infra.beans.factory.annotation.Autowired;
 import infra.http.HttpHeaders;
 import infra.stereotype.Component;
@@ -56,7 +57,7 @@ public final class BlogLocaleResolver implements LocaleResolver {
     if ("site".equalsIgnoreCase(selected)) {
       return defaultLocale();
     }
-    Locale selectedLocale = supportedLocale(selected);
+    Locale selectedLocale = SiteLanguage.resolve(selected);
     if (selectedLocale != null) {
       return selectedLocale;
     }
@@ -75,11 +76,7 @@ public final class BlogLocaleResolver implements LocaleResolver {
     }
     for (Locale.LanguageRange range : ranges) {
       if (range.getWeight() > 0) {
-        Locale match = switch (Locale.forLanguageTag(range.getRange()).getLanguage()) {
-          case "en" -> Locale.ENGLISH;
-          case "zh" -> DEFAULT_LOCALE;
-          default -> null;
-        };
+        Locale match = SiteLanguage.resolve(Locale.forLanguageTag(range.getRange()).getLanguage());
         if (match != null) {
           return match;
         }
@@ -95,17 +92,8 @@ public final class BlogLocaleResolver implements LocaleResolver {
 
   private Locale defaultLocale() {
     Locale locale = settingService == null ? null
-            : supportedLocale(settingService.getSettingValue(SettingService.SITE_LOCALE));
+            : SiteLanguage.resolve(settingService.getSettingValue(SettingService.SITE_LOCALE));
     return locale != null ? locale : DEFAULT_LOCALE;
   }
 
-  private static @Nullable Locale supportedLocale(@Nullable String value) {
-    if ("en-US".equalsIgnoreCase(value) || "en".equalsIgnoreCase(value)) {
-      return Locale.ENGLISH;
-    }
-    if ("zh-CN".equalsIgnoreCase(value) || "zh".equalsIgnoreCase(value)) {
-      return DEFAULT_LOCALE;
-    }
-    return null;
-  }
 }

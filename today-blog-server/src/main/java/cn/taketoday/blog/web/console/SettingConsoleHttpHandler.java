@@ -33,11 +33,13 @@ import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
+import infra.web.ServerHttpExchange;
 import infra.web.annotation.GET;
 import infra.web.annotation.PUT;
 import infra.web.annotation.RequestBody;
 import infra.web.annotation.RequestMapping;
 import infra.web.annotation.RestController;
+import infra.web.util.WebUtils;
 
 /**
  * 博客系统设置控制台处理器。
@@ -64,13 +66,13 @@ class SettingConsoleHttpHandler {
    * @return 设置项列表
    */
   @GET
-  public Pagination<Setting> listSettings(@Nullable String name, @Nullable String group, Pageable pageable) {
-    return settingService.querySettings(name, group, pageable);
+  public Pagination<Setting> listSettings(@Nullable String name, @Nullable String group, Pageable pageable, ServerHttpExchange request) {
+    return settingService.querySettings(name, group, pageable, WebUtils.resolveLocale(request));
   }
 
   @GET("/items")
-  public List<Setting> items(@Nullable String name, @Nullable String group) {
-    return settingService.listSettings(name, group);
+  public List<Setting> items(@Nullable String name, @Nullable String group, ServerHttpExchange request) {
+    return settingService.listSettings(name, group, WebUtils.resolveLocale(request));
   }
 
   @GET("/groups")

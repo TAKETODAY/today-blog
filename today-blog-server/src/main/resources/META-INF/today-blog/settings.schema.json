@@ -65,7 +65,10 @@
         {
           "if": { "properties": { "valueType": { "const": "enum" } } },
           "then": {
-            "required": ["rules"],
+            "oneOf": [
+              { "required": ["rules"] },
+              { "required": ["enumType"] }
+            ],
             "properties": {
               "defaultValue": { "type": "string" },
               "rules": {
@@ -73,7 +76,8 @@
                 "propertyNames": { "const": "allowedValues" }
               }
             }
-          }
+          },
+          "else": { "not": { "required": ["enumType"] } }
         },
         {
           "if": { "properties": { "valueType": { "const": "bool" } } },
@@ -108,6 +112,10 @@
           ],
           "description": "设置值的类型。"
         },
+        "enumType": {
+          "enum": ["site-language", "smtp-security"],
+          "description": "引用已注册的业务枚举，选项及说明由该类型提供；与 rules 互斥。"
+        },
         "rules": {
           "type": "object",
           "description": "可选的值校验规则，适用于初始值和保存的新值。",
@@ -138,7 +146,7 @@
               "items": {
                 "type": "string"
               },
-              "description": "用于 string 和 enum；枚举必须声明允许的值，区分大小写。"
+              "description": "字符串或内联枚举的可选值，区分大小写。使用 enumType 时由业务枚举提供。"
             }
           }
         },
