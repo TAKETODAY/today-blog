@@ -58,7 +58,7 @@ def frontendBuilds = [console: 'dist', desktop: 'build'].collect { module, outpu
   def moduleDir = frontend.dir(module)
   def outputDir = moduleDir.dir(output)
   def sources = fileTree(moduleDir) {
-    include 'src/**', 'public/**', 'config/**', 'mock/**', '*.html', '*.json', '*.js', '*.mjs',
+    include 'src/**', 'public/**', 'config/**', 'mock/**', 'patches/**', '*.html', '*.json', '*.js', '*.mjs',
         '*.cjs', '*.ts', '.env*', '.npmrc', 'pnpm-lock.yaml', 'pnpm-workspace.yaml'
     exclude '**/.umi/**', '**/.umi-dev/**', '**/.umi-production/**', '**/.umi-e2e/**', '**/.DS_Store'
   }

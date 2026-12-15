@@ -4,6 +4,12 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@ant-design/pro-form@1.70.0': db4634cd10ea192ca39608d9fcc5ff188aeef24749e256775f6ba3f0cb6c38e1
+  '@ant-design/pro-layout@6.38.10': 83710ab8e56e306cce35260271ba17f59a0b8a525ad83a6471b3fe6e0c5abd4a
+  '@ant-design/pro-table@2.77.0': efe15ca787a7ad26dfb90418b4350066bce203370b67105e4d6ff04344815724
+  rc-table@7.26.0: c8a2ed8ab104746ef3c060454a80dc2eebc11eb730cb8c71b3a4fcf34c451ad9
+
 importers:
 
   .:
@@ -16,13 +22,13 @@ importers:
         version: 1.11.7(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-form':
         specifier: 1.70.0
-        version: 1.70.0(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        version: 1.70.0(patch_hash=db4634cd10ea192ca39608d9fcc5ff188aeef24749e256775f6ba3f0cb6c38e1)(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-layout':
         specifier: 6.38.10
-        version: 6.38.10(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        version: 6.38.10(patch_hash=83710ab8e56e306cce35260271ba17f59a0b8a525ad83a6471b3fe6e0c5abd4a)(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-table':
         specifier: 2.77.0
-        version: 2.77.0(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        version: 2.77.0(patch_hash=efe15ca787a7ad26dfb90418b4350066bce203370b67105e4d6ff04344815724)(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ckeditor/ckeditor5-react':
         specifier: ^5.0.2
         version: 5.1.0(react@18.3.1)
@@ -11232,7 +11238,7 @@ snapshots:
   '@ant-design/pro-descriptions@1.11.7(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@ant-design/pro-field': 1.34.18(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      '@ant-design/pro-form': 1.70.0(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@ant-design/pro-form': 1.70.0(patch_hash=db4634cd10ea192ca39608d9fcc5ff188aeef24749e256775f6ba3f0cb6c38e1)(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-skeleton': 1.0.9(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-utils': 1.42.3(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@babel/runtime': 7.29.10
@@ -11298,7 +11304,7 @@ snapshots:
     transitivePeerDependencies:
       - react-dom
 
-  '@ant-design/pro-form@1.70.0(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@ant-design/pro-form@1.70.0(patch_hash=db4634cd10ea192ca39608d9fcc5ff188aeef24749e256775f6ba3f0cb6c38e1)(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@ant-design/icons': 4.8.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-field': 1.34.18(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -11340,7 +11346,7 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
-  '@ant-design/pro-layout@6.38.10(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@ant-design/pro-layout@6.38.10(patch_hash=83710ab8e56e306cce35260271ba17f59a0b8a525ad83a6471b3fe6e0c5abd4a)(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@ant-design/icons': 4.8.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-provider': 1.8.0(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -11442,12 +11448,12 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
-  '@ant-design/pro-table@2.77.0(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@ant-design/pro-table@2.77.0(patch_hash=efe15ca787a7ad26dfb90418b4350066bce203370b67105e4d6ff04344815724)(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@ant-design/icons': 4.8.3(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-card': 1.20.11(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-field': 1.34.18(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      '@ant-design/pro-form': 1.70.0(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@ant-design/pro-form': 1.70.0(patch_hash=db4634cd10ea192ca39608d9fcc5ff188aeef24749e256775f6ba3f0cb6c38e1)(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(rc-field-form@1.44.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-provider': 1.8.0(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@ant-design/pro-utils': 1.42.3(antd@4.24.16(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(prop-types@15.8.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@babel/runtime': 7.29.10
@@ -15819,7 +15825,7 @@ snapshots:
       rc-slider: 10.0.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       rc-steps: 5.0.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       rc-switch: 3.2.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      rc-table: 7.26.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      rc-table: 7.26.0(patch_hash=c8a2ed8ab104746ef3c060454a80dc2eebc11eb730cb8c71b3a4fcf34c451ad9)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       rc-tabs: 12.5.10(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       rc-textarea: 0.4.7(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       rc-tooltip: 5.2.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -22537,7 +22543,7 @@ snapshots:
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
 
-  rc-table@7.26.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
+  rc-table@7.26.0(patch_hash=c8a2ed8ab104746ef3c060454a80dc2eebc11eb730cb8c71b3a4fcf34c451ad9)(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
     dependencies:
       '@babel/runtime': 7.29.10
       classnames: 2.5.1

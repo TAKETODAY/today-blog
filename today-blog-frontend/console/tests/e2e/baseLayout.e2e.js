@@ -46,6 +46,12 @@ beforeEach(async () => {
       else if (url.pathname === '/api/console/statistics/visit-geography') {
         data = visitGeography;
       }
+      else if (url.pathname === '/api/console/articles') {
+        data = { data: [], current: 1, size: 10, total: 0 };
+      }
+      else if (url.pathname === '/api/console/categories') {
+        data = [];
+      }
       else if (['/api/console/statistics/pv', '/api/console/statistics/os', '/api/console/statistics/browser'].includes(url.pathname)) {
         data = {};
       }
@@ -73,6 +79,33 @@ async function open(route) {
   await page.goto('about:blank');
   await page.goto(`${BASE_URL}/#${route}`);
 }
+
+test('article list renders and changes table density without deprecated React and Ant Design APIs', async () => {
+  const warnings = [];
+  const collectWarnings = message => {
+    if (/Support for defaultProps|Dropdown.*`overlay` is deprecated|findDOMNode is deprecated/.test(message.text())) {
+      warnings.push(message.text());
+    }
+  };
+  page.on('console', collectWarnings);
+  try {
+    await open('/blog/articles');
+    await page.waitForSelector('.ant-pro-sider');
+    await page.waitForSelector('.ant-pro-table-search form');
+    await page.waitForSelector('.ant-pro-table .ant-table');
+    const densityToggle = '.ant-pro-table span[aria-label="column-height"]';
+    await page.waitForSelector(densityToggle, { visible: true });
+    await page.$eval(densityToggle, element => element.click());
+    const compactOption = '.ant-dropdown-menu-item[data-menu-id$="-small"]';
+    await page.waitForSelector(compactOption, { visible: true });
+    await page.$eval(compactOption, element => element.click());
+    await page.waitForSelector('.ant-pro-table .ant-table-small');
+    expect(warnings).toEqual([]);
+  }
+  finally {
+    page.removeListener('console', collectWarnings);
+  }
+});
 
 test.each([1440, 390])('latest article cards contain long text and keep their footers aligned at %ipx', async width => {
   const longText = 'LongUnbrokenArticleText'.repeat(20);

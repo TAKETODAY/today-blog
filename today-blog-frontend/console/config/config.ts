@@ -19,6 +19,7 @@
  */
 
 // https://umijs.org/config/
+import { resolve } from 'node:path';
 import { defineConfig } from '@umijs/max';
 import defaultSettings from './defaultSettings';
 import proxy from './proxy';
@@ -82,6 +83,17 @@ export default defineConfig({
   mfsu: false,
   esbuildMinifyIIFE: true,
   chainWebpack: function (config) {
+    const cache = config.get('cache');
+    if (cache?.type === 'filesystem') {
+      // pnpm updates the lockfile when a dependency patch changes.
+      config.cache({
+        ...cache,
+        buildDependencies: {
+          ...cache.buildDependencies,
+          lockfile: [resolve(__dirname, '../pnpm-lock.yaml')],
+        },
+      });
+    }
     if (production) {
 
       //gzip压缩

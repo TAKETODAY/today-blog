@@ -1,0 +1,83 @@
+diff --git a/es/components/ToolBar/DensityIcon.js b/es/components/ToolBar/DensityIcon.js
+index 33b7ae27ba8b276d101d2d0156519401e0f21c6b..c482b0385df079985cd7e686c9ad18c5dfbe3545 100644
+--- a/es/components/ToolBar/DensityIcon.js
++++ b/es/components/ToolBar/DensityIcon.js
+@@ -1,7 +1,5 @@
+ import "antd/es/tooltip/style";
+ import _Tooltip from "antd/es/tooltip";
+-import "antd/es/menu/style";
+-import _Menu from "antd/es/menu";
+ import "antd/es/dropdown/style";
+ import _Dropdown from "antd/es/dropdown";
+ import { jsx as _jsx } from "react/jsx-runtime";
+@@ -14,7 +12,7 @@ var DensityIcon = function DensityIcon() {
+   var counter = Container.useContainer();
+   var intl = useIntl();
+   return _jsx(_Dropdown, {
+-    overlay: _jsx(_Menu, {
++    menu: {
+       selectedKeys: [counter.tableSize],
+       onClick: function onClick(_ref) {
+         var _counter$setTableSize;
+@@ -35,11 +33,14 @@ var DensityIcon = function DensityIcon() {
+         key: 'small',
+         label: intl.getMessage('tableToolBar.densitySmall', '紧凑')
+       }]
+-    }),
++    },
+     trigger: ['click'],
+-    children: _jsx(_Tooltip, {
+-      title: intl.getMessage('tableToolBar.density', '表格密度'),
+-      children: _jsx(ColumnHeightOutlined, {})
++    // Give Dropdown a DOM trigger it can reference directly.
++    children: _jsx("span", {
++      children: _jsx(_Tooltip, {
++        title: intl.getMessage('tableToolBar.density', '表格密度'),
++        children: _jsx(ColumnHeightOutlined, {})
++      })
+     })
+   });
+ };
+diff --git a/lib/components/ToolBar/DensityIcon.js b/lib/components/ToolBar/DensityIcon.js
+index c6f8f4fc960abeb330a805caab47a22f1740d6b1..61a5b9c2e0c1302279b6b9411ad4dcce6f4fde6c 100644
+--- a/lib/components/ToolBar/DensityIcon.js
++++ b/lib/components/ToolBar/DensityIcon.js
+@@ -11,10 +11,6 @@ require("antd/es/tooltip/style");
+ 
+ var _tooltip = _interopRequireDefault(require("antd/es/tooltip"));
+ 
+-require("antd/es/menu/style");
+-
+-var _menu = _interopRequireDefault(require("antd/es/menu"));
+-
+ require("antd/es/dropdown/style");
+ 
+ var _dropdown = _interopRequireDefault(require("antd/es/dropdown"));
+@@ -34,7 +30,7 @@ var DensityIcon = function DensityIcon() {
+ 
+   var intl = (0, _proProvider.useIntl)();
+   return (0, _jsxRuntime.jsx)(_dropdown.default, {
+-    overlay: (0, _jsxRuntime.jsx)(_menu.default, {
++    menu: {
+       selectedKeys: [counter.tableSize],
+       onClick: function onClick(_ref) {
+         var _counter$setTableSize;
+@@ -55,11 +51,14 @@ var DensityIcon = function DensityIcon() {
+         key: 'small',
+         label: intl.getMessage('tableToolBar.densitySmall', '紧凑')
+       }]
+-    }),
++    },
+     trigger: ['click'],
+-    children: (0, _jsxRuntime.jsx)(_tooltip.default, {
+-      title: intl.getMessage('tableToolBar.density', '表格密度'),
+-      children: (0, _jsxRuntime.jsx)(_icons.ColumnHeightOutlined, {})
++    // Give Dropdown a DOM trigger it can reference directly.
++    children: (0, _jsxRuntime.jsx)("span", {
++      children: (0, _jsxRuntime.jsx)(_tooltip.default, {
++        title: intl.getMessage('tableToolBar.density', '表格密度'),
++        children: (0, _jsxRuntime.jsx)(_icons.ColumnHeightOutlined, {})
++      })
+     })
+   });
+ };

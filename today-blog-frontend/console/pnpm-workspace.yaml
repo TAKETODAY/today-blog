@@ -29,3 +29,8 @@ minimumReleaseAgeExclude:
   - '@umijs/utils@4.7.25'
   - '@umijs/zod2ts@4.7.25'
   - umi@4.7.25
+patchedDependencies:
+  '@ant-design/pro-form@1.70.0': patches/@ant-design__pro-form@1.70.0.patch
+  '@ant-design/pro-layout@6.38.10': patches/@ant-design__pro-layout@6.38.10.patch
+  '@ant-design/pro-table@2.77.0': patches/@ant-design__pro-table@2.77.0.patch
+  rc-table@7.26.0: patches/rc-table@7.26.0.patch
