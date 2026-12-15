@@ -49,6 +49,12 @@ beforeEach(async () => {
       else if (url.pathname === '/api/console/articles') {
         data = { data: [], current: 1, size: 10, total: 0 };
       }
+      else if (url.pathname === '/api/console/settings/groups') {
+        data = [{ group: 'site', count: 1, name: 'Site', description: '' }];
+      }
+      else if (url.pathname === '/api/console/settings/items') {
+        data = [{ name: 'site.copyright', value: 'E2E Copyright', valueType: 'string', open: true }];
+      }
       else if (url.pathname === '/api/console/categories') {
         data = [];
       }
@@ -79,6 +85,25 @@ async function open(route) {
   await page.goto('about:blank');
   await page.goto(`${BASE_URL}/#${route}`);
 }
+
+test('system settings renders its table without the React defaultProps warning', async () => {
+  const warnings = [];
+  const collectWarnings = message => {
+    const text = message.text();
+    if (text.includes('Support for defaultProps') && /^\s+at Table \(/m.test(text)) {
+      warnings.push(text.split('\n')[0]);
+    }
+  };
+  page.on('console', collectWarnings);
+  try {
+    await open('/system/settings');
+    await page.waitForFunction(() => document.querySelector('.ant-table-tbody')?.textContent.includes('site.copyright'));
+    expect(warnings).toEqual([]);
+  }
+  finally {
+    page.off('console', collectWarnings);
+  }
+});
 
 test('article list renders and changes table density without deprecated React and Ant Design APIs', async () => {
   const warnings = [];
