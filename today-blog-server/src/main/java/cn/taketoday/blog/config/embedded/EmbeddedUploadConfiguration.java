@@ -34,10 +34,10 @@ import infra.core.env.Environment;
 import infra.core.io.FileSystemResource;
 import infra.core.io.Resource;
 import infra.http.HttpHeaders;
+import infra.http.uri.UriUtils;
 import infra.web.handler.function.RouterFunction;
 import infra.web.handler.function.RouterFunctions;
 import infra.web.handler.function.ServerResponse;
-import infra.web.util.UriUtils;
 
 /**
  * 在内嵌模式下从附件目录提供公开的本地附件。

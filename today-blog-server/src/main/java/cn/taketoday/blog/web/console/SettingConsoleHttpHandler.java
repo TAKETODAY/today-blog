@@ -30,8 +30,6 @@ import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.setting.SettingGroup;
 import cn.taketoday.blog.setting.SettingService;
-import cn.taketoday.blog.web.Pageable;
-import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.web.ServerHttpExchange;
 import infra.web.annotation.GET;
@@ -60,17 +58,7 @@ class SettingConsoleHttpHandler {
     this.settingService = settingService;
   }
 
-  /**
-   * 查询系统设置项。
-   *
-   * @return 设置项列表
-   */
   @GET
-  public Pagination<Setting> listSettings(@Nullable String name, @Nullable String group, Pageable pageable, ServerHttpExchange request) {
-    return settingService.querySettings(name, group, pageable, WebUtils.resolveLocale(request));
-  }
-
-  @GET("/items")
   public List<Setting> items(@Nullable String name, @Nullable String group, ServerHttpExchange request) {
     return settingService.listSettings(name, group, WebUtils.resolveLocale(request));
   }

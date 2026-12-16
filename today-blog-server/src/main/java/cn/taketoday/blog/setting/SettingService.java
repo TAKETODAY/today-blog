@@ -322,7 +322,7 @@ public class SettingService {
     return listSettings().stream()
             .filter(setting -> group == null || group.isEmpty() || group.equals(settingGroup(setting.getName())))
             .filter(setting -> setting.getName().toLowerCase(Locale.ROOT).contains(search))
-            .map(setting -> {
+            .peek(setting -> {
               if (setting.getValueType() == SettingValueType.enumeration) {
                 SettingDefinition definition = definitions.find(setting.getName());
                 if (definition != null) {
@@ -335,7 +335,6 @@ public class SettingService {
                   }
                 }
               }
-              return setting;
             }).toList();
   }
 

@@ -3,7 +3,7 @@ import { PageContainer } from '@ant-design/pro-layout';
 import { Alert, Button, Grid, Input, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
-import { querySettings, queryGroups } from './service';
+import { queryGroups, querySettings } from './service';
 import SettingEditModal from "./SettingEditModal";
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
 import { format } from "@/utils";
@@ -56,7 +56,7 @@ const ConfigManagement: React.FC = () => {
   const { md } = Grid.useBreakpoint();
   const t = useSiteTranslation();
   const invalidGroup = !groupsLoading && !groupsFailed && !!requestedGroup
-    && !groups.some(item => item.group === requestedGroup);
+      && !groups.some(item => item.group === requestedGroup);
   const group = (!invalidGroup && requestedGroup) || defaultGroup;
 
   const selectGroup = useCallback((nextGroup: string, replace = false) => {
@@ -123,8 +123,8 @@ const ConfigManagement: React.FC = () => {
   };
 
   const groupDescription = group === UNGROUPED || groupOrder.includes(group)
-    ? t(`settings.groupDescription.${group === UNGROUPED ? 'other' : group}`)
-    : groups.find(item => item.group === group)?.description || `${group}.*`;
+      ? t(`settings.groupDescription.${group === UNGROUPED ? 'other' : group}`)
+      : groups.find(item => item.group === group)?.description || `${group}.*`;
 
   const tabList = groups.map(item => ({
     key: item.group,
@@ -175,7 +175,8 @@ const ConfigManagement: React.FC = () => {
         if (record.name === SMTP_PASSWORD) {
           return <Typography.Text type="secondary">{t('settings.smtp.passwordHidden')}</Typography.Text>;
         }
-        return record.name === PASSKEY ? <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text> : renderConfigValue(record)
+        return record.name === PASSKEY ?
+            <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text> : renderConfigValue(record)
       },
     },
     {
@@ -187,8 +188,8 @@ const ConfigManagement: React.FC = () => {
       hideInSearch: true,
       render: (_, record) => {
         const description = record.name === SITE_LOCALE ? t('settings.defaultSiteLanguageZhCN')
-          : record.name === SITE_TIME_ZONE ? t('settings.defaultDisplayTimeZoneIANA')
-          : record.description;
+            : record.name === SITE_TIME_ZONE ? t('settings.defaultDisplayTimeZoneIANA')
+                : record.description;
         return description || <Tag>N/A</Tag>;
       },
     },
@@ -217,9 +218,9 @@ const ConfigManagement: React.FC = () => {
       render: (_, record) => (
           <Space size="small">
             {record.name === PASSKEY ? <Link to="/system/account">{t('settings.accountSettings')}</Link>
-              : record.name.startsWith(UPGRADE_PREFIX) ? <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>
-                : record.name === FRONTEND_CACHE_PRESETS ? <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>
-                : <a onClick={() => handleEdit(record)}><EditOutlined/>{t('settings.edit')}</a>
+                : record.name.startsWith(UPGRADE_PREFIX) ? <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>
+                    : record.name === FRONTEND_CACHE_PRESETS ? <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>
+                        : <a onClick={() => handleEdit(record)}><EditOutlined/>{t('settings.edit')}</a>
             }
           </Space>
       ),
@@ -250,14 +251,14 @@ const ConfigManagement: React.FC = () => {
       <PageContainer header={{
         title: t('settings.systemSettings'),
         extra: <Input.Search allowClear value={searchInput} aria-label={t('settings.search')}
-                            placeholder={t('settings.search')} onSearch={submitSearch}
-                            onChange={event => {
-                              const value = event.target.value;
-                              setSearchInput(value);
-                              if (!value) {
-                                setName('');
-                              }
-                            }} style={{ width: 240, maxWidth: '100%' }}/>,
+                             placeholder={t('settings.search')} onSearch={submitSearch}
+                             onChange={event => {
+                               const value = event.target.value;
+                               setSearchInput(value);
+                               if (!value) {
+                                 setName('');
+                               }
+                             }} style={{ width: 240, maxWidth: '100%' }}/>,
       }}
                      tabList={tabList}
                      tabActiveKey={name ? '' : group}

@@ -22,7 +22,7 @@ export async function queryGroups() {
 }
 
 export async function querySettings({ group, name }) {
-  const data = await http.get('/api/console/settings/items', { params: { group, name } }).then(extractData);
+  const data = await http.get('/api/console/settings', { params: { group, name } }).then(extractData);
   return { data, success: true };
 }
 

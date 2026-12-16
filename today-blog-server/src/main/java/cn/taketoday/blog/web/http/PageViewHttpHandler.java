@@ -33,12 +33,12 @@ import eu.bitwalker.useragentutils.Browser;
 import eu.bitwalker.useragentutils.UserAgent;
 import eu.bitwalker.useragentutils.Version;
 import infra.http.HttpHeaders;
+import infra.http.uri.UriUtils;
 import infra.persistence.EntityManager;
 import infra.web.ServerHttpExchange;
 import infra.web.annotation.POST;
 import infra.web.annotation.RequestMapping;
 import infra.web.annotation.RestController;
-import infra.web.util.UriUtils;
 import lombok.RequiredArgsConstructor;
 
 /**
