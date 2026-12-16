@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Form, Input, InputNumber, message, Modal, Select, Switch } from 'antd';
 import { showHttpErrorMessage } from '@/utils/error-handler';
 import { useSiteTranslation } from '@/utils/use-site-translation';
-import { isTimeZone, SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
+import { isTimeZone, SITE_TIME_ZONE } from '../../../../../common/site-settings';
 import { SMTP_PASSWORD, SMTP_PREFIX } from './mailSettings';
 import { updateSetting } from './service';
 import { SettingItem, SettingValueType } from './types';
@@ -43,7 +43,6 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
   const currentValue = Form.useWatch('value', form);
   const [saving, setSaving] = React.useState(false);
   const t = useSiteTranslation();
-  const isSiteSetting = setting?.name === SITE_LOCALE || setting?.name === SITE_TIME_ZONE;
   const isPoliceFiling = setting?.name === 'site.policeFiling';
   const isSmtp = setting?.name.startsWith(SMTP_PREFIX);
   const isSmtpPassword = setting?.name === SMTP_PASSWORD;
@@ -53,7 +52,7 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
 
   useEffect(() => {
     if (setting && visible) {
-      form.setFieldsValue({ ...setting, value: isSmtpPassword ? '' : setting.value });
+      form.setFieldsValue({ value: isSmtpPassword ? '' : setting.value });
     }
   }, [setting, visible, form, isSmtpPassword]);
 
@@ -66,7 +65,7 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
       return;
     }
     try {
-      const { value: rawValue, description, open } = values;
+      const { value: rawValue } = values;
       const { valueType, name } = setting;
 
       const { valid, converted } = convertAndValidate(allowsEmptyValue ? (rawValue ?? '').trim() : rawValue, valueType);
@@ -76,10 +75,9 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
       }
 
       setSaving(true);
-      const updated = { ...setting, name, value: converted, description, open: isSiteSetting || (!isSmtp && open), valueType };
-      await updateSetting({ name, value: converted, open: updated.open });
+      await updateSetting({ name, value: converted });
       message.success(t('settings.saved'));
-      onSuccess?.(isSmtpPassword ? { ...updated, value: '' } : updated);
+      onSuccess?.({ ...setting, value: isSmtpPassword ? '' : converted });
     }
     catch (error) {
       if (isSmtp) {
@@ -154,11 +152,11 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
           ]}>
             {renderValueInput(setting)}
           </Form.Item>
-          <Form.Item label={t('settings.description')} name="description">
-            <Input.TextArea rows={3} readOnly/>
+          <Form.Item label={t('settings.description')}>
+            <Input.TextArea rows={3} value={setting.description ?? ''} readOnly/>
           </Form.Item>
-          <Form.Item label={t('settings.visibility')} name="open" valuePropName="checked">
-            <Switch disabled={isSiteSetting || isSmtp} checkedChildren={t('settings.public')} unCheckedChildren={t('settings.internal')}/>
+          <Form.Item label={t('settings.visibility')}>
+            <Switch disabled checked={setting.open} checkedChildren={t('settings.public')} unCheckedChildren={t('settings.internal')}/>
           </Form.Item>
         </Form>
       </Modal>

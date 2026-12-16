@@ -19,14 +19,12 @@ package cn.taketoday.blog.setting;
 
 import org.jspecify.annotations.Nullable;
 
-import java.time.Instant;
 import java.time.ZoneId;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -45,13 +43,11 @@ import infra.core.env.ConfigurableEnvironment;
 import infra.core.env.EnumerablePropertySource;
 import infra.lang.Unmodifiable;
 import infra.persistence.EntityManager;
-import infra.persistence.PropertyUpdateStrategy;
 import infra.sql.init.dependency.DependsOnDatabaseInitialization;
 import infra.stereotype.Service;
 import infra.transaction.PlatformTransactionManager;
 import infra.transaction.TransactionDefinition;
 import infra.transaction.support.TransactionTemplate;
-import infra.util.CollectionUtils;
 
 /**
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
@@ -67,18 +63,6 @@ public class SettingService {
   public static final String SITE_TIME_ZONE = "site.timezone";
 
   private static final Set<String> SITE_TIME_ZONES = ZoneId.getAvailableZoneIds();
-
-  private static final PropertyUpdateStrategy METADATA_UPDATE = (entity, property) ->
-          switch (property.getName()) {
-            case "description", "valueType", "updateAt" -> true;
-            default -> false;
-          };
-
-  private static final PropertyUpdateStrategy VALUE_UPDATE = (entity, property) ->
-          switch (property.getName()) {
-            case "value", "open", "updateAt" -> property.getValue(entity) != null;
-            default -> false;
-          };
 
   private final BeanFactory beanFactory;
 
@@ -96,7 +80,7 @@ public class SettingService {
 
   private final List<SettingGroup> settingGroups;
 
-  private volatile Map<String, Setting> storedSettings;
+  private volatile Map<String, String> effectiveValues;
 
   public SettingService(BeanFactory beanFactory, ConfigurableEnvironment environment, ApplicationEventPublisher eventPublisher,
           EntityManager entityManager, PlatformTransactionManager transactionManager) {
@@ -107,25 +91,11 @@ public class SettingService {
     this.transaction = new TransactionTemplate(transactionManager);
     // 配置独立提交，避免外层业务回滚后内存仍保留未提交的设置。
     transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-    this.storedSettings = transaction.execute(status -> {
-      for (SettingDefinition definition : definitions.entries()) {
-        Setting initial = definition.initialSetting();
-        validateSetting(initial);
-        Setting existing = entityManager.findById(Setting.class, definition.name());
-        if (existing == null) {
-          entityManager.persist(initial);
-        }
-        else if (!Objects.equals(existing.getDescription(), definition.description())
-                || existing.getValueType() != definition.valueType()) {
-          existing.setDescription(definition.description());
-          existing.setValueType(definition.valueType());
-          // 显式保留更新时间，避免数据库自动更新时间戳。
-          entityManager.updateById(existing, METADATA_UPDATE);
-        }
-      }
-      return readSettings();
-    });
-    this.settingGroups = createSettingGroups(storedSettings.keySet());
+    for (SettingDefinition definition : definitions.entries()) {
+      validateValue(definition.name(), definition.defaultValue());
+    }
+    this.effectiveValues = mergeValues(readOverrides());
+    this.settingGroups = createSettingGroups(effectiveValues.keySet());
     environment.getPropertySources().addLast(settingsPropertySource);
     onUpdate();
   }
@@ -139,18 +109,14 @@ public class SettingService {
     return settingsPropertySource.settingsMap.get(name);
   }
 
-  Map<String, String> storedValues(String prefix) {
+  Map<String, String> effectiveValues(String prefix) {
     var values = new HashMap<String, String>();
-    storedSettings.forEach((name, setting) -> {
-      if (name.startsWith(prefix) && setting.getValue() != null) {
-        values.put(name, setting.getValue());
+    effectiveValues.forEach((name, value) -> {
+      if (name.startsWith(prefix) && value != null) {
+        values.put(name, value);
       }
     });
     return values;
-  }
-
-  public boolean hasSetting(@Nullable String name) {
-    return name != null && storedSettings.containsKey(name);
   }
 
   @Unmodifiable
@@ -161,119 +127,112 @@ public class SettingService {
   /**
    * @since 3.3
    */
-  public List<Setting> settings() {
-    return listSettings();
+  public List<SettingView> settings() {
+    return listSettings(null, null);
   }
 
   /**
-   * @since 3.2
+   * 校验并原子保存一批配置值。未声明的键只有在数据库已存在时才允许修改。
    */
-  public void update(Setting setting) {
-    update(List.of(setting));
-  }
-
-  public void update(Map<String, String> settingsMap) {
-    if (CollectionUtils.isNotEmpty(settingsMap)) {
-      update(settingsMap.entrySet().stream().map(entry -> new Setting(entry.getKey(), entry.getValue())).toList());
-    }
-  }
-
-  /**
-   * @since 3.2
-   */
-  public synchronized void update(List<Setting> settings) {
+  public synchronized void update(Map<String, String> settings) {
     if (settings.isEmpty()) {
       return;
     }
-    storedSettings = transaction.execute(status -> {
-      var current = readSettings();
+    effectiveValues = transaction.execute(status -> {
+      var overrides = readOverrides();
+      var current = mergeValues(overrides);
       boolean smtpChanged = false;
-      for (Setting setting : settings) {
-        String name = setting.getName();
-        Setting existing = name == null ? null : current.get(name);
-        if (existing == null) {
+      for (var entry : settings.entrySet()) {
+        String name = entry.getKey();
+        String value = entry.getValue();
+        if (name == null || value == null || !current.containsKey(name)) {
           throw new ProblemException(CommonProblems.INVALID_REQUEST);
         }
-        Setting merged = copySetting(existing);
-        String value = setting.getValue();
-        if (value != null) {
-          SettingDefinition definition = definitions.find(name);
-          // 继续校验历史数据中使用不同大小写保存的语言和 SMTP 设置。
-          if (definition == null && (SITE_LOCALE.equalsIgnoreCase(name) || MailSettings.isPrivate(name))) {
-            definition = definitions.find(name.toLowerCase(Locale.ROOT));
-          }
-          if (definition != null) {
-            definition.rules().validate(definition.name(), definition.valueType(), value);
-          }
-          merged.setValue(value);
+        SettingDefinition definition = definitions.find(name);
+        // 继续校验历史数据中使用不同大小写保存的语言和 SMTP 设置。
+        if (definition == null && (SITE_LOCALE.equalsIgnoreCase(name) || MailSettings.isPrivate(name))) {
+          definition = definitions.find(name.toLowerCase(Locale.ROOT));
         }
-        if (setting.getOpen() != null) {
-          merged.setOpen(setting.getOpen());
+        if (definition != null) {
+          definition.rules().validate(definition.name(), definition.valueType(), value);
         }
-        validateSetting(merged);
-        Setting changed = new Setting(name, value);
-        changed.setOpen(setting.getOpen());
-        changed.setUpdateAt(Instant.now());
-        entityManager.updateById(changed, VALUE_UPDATE);
-        current.put(name, merged);
+        validateValue(name, value);
+        current.put(name, value);
         smtpChanged |= MailSettings.isPrivate(name);
       }
       if (smtpChanged) {
         MailSettings.validateCredentials(current);
       }
-      return readSettings();
+      for (var entry : settings.entrySet()) {
+        String name = entry.getKey();
+        Setting existing = overrides.get(name);
+        if (existing != null) {
+          entityManager.updateById(new Setting(existing.getName(), entry.getValue()));
+        }
+        else {
+          entityManager.persist(new Setting(name, entry.getValue()));
+        }
+      }
+      return current;
     });
     onUpdate();
   }
 
-  private Map<String, Setting> readSettings() {
-    var settings = new TreeMap<String, Setting>();
+  private Map<String, Setting> readOverrides() {
+    var overrides = new TreeMap<String, Setting>();
+    var declaredNames = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
+    for (SettingDefinition definition : definitions.entries()) {
+      declaredNames.put(definition.name(), definition.name());
+    }
     for (Setting setting : entityManager.find(Setting.class)) {
-      settings.put(setting.getName(), setting);
+      overrides.put(setting.getName(), setting);
     }
-    return settings;
+    // 旧表可能以不同的大小写保存了已声明的键，保留原来的数据库主键。
+    for (Setting setting : List.copyOf(overrides.values())) {
+      String name = setting.getName();
+      String declaredName = declaredNames.get(name);
+      if (declaredName != null && !declaredName.equals(name) && !overrides.containsKey(declaredName)) {
+        overrides.put(declaredName, overrides.remove(name));
+      }
+    }
+    return overrides;
   }
 
-  private static Setting copySetting(Setting setting) {
-    Setting copy = new Setting(setting.getName(), setting.getValue());
-    copy.setOpen(setting.getOpen());
-    copy.setDescription(setting.getDescription());
-    copy.setValueType(setting.getValueType());
-    copy.setUpdateAt(setting.getUpdateAt());
-    return copy;
+  private Map<String, String> mergeValues(Map<String, Setting> overrides) {
+    var values = new TreeMap<String, String>();
+    for (SettingDefinition definition : definitions.entries()) {
+      values.put(definition.name(), definition.defaultValue());
+    }
+    overrides.forEach((name, setting) -> values.put(name, setting.getValue()));
+    return values;
   }
 
-  private static void validateSetting(Setting setting) {
-    String name = setting.getName();
-    String value = setting.getValue();
+  private static void validateValue(String name, @Nullable String value) {
     if (MailSettings.isPrivate(name)) {
-      MailSettings.validate(setting);
-      return;
+      MailSettings.validate(name, value);
     }
-    if (SITE_TIME_ZONE.equalsIgnoreCase(name)) {
-      if (value == null || !SITE_TIME_ZONES.contains(value)) {
-        throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.site_timezone.invalid");
-      }
-    }
-    else if (!SITE_LOCALE.equalsIgnoreCase(name)) {
-      return;
-    }
-    if (Boolean.FALSE.equals(setting.getOpen())) {
-      throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.site_display.public_required");
+    else if (SITE_TIME_ZONE.equalsIgnoreCase(name) && (value == null || !SITE_TIME_ZONES.contains(value))) {
+      throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.site_timezone.invalid");
     }
   }
 
-  private List<Setting> listSettings() {
-    return storedSettings.values().stream().map(setting -> {
-      Setting copy = copySetting(setting);
-      if (MailSettings.isPassword(copy.getName())) {
-        copy.setValue("");
-      }
-      if (MailSettings.isPrivate(copy.getName())) {
-        copy.setOpen(false);
-      }
-      return copy;
-    }).toList();
+  private static boolean isPublic(String name, @Nullable SettingDefinition definition) {
+    return definition != null && definition.open() && !MailSettings.isPrivate(name);
+  }
+
+  private SettingView settingView(String name, @Nullable String value, Locale locale) {
+    SettingDefinition definition = definitions.find(name);
+    if (MailSettings.isPassword(name)) {
+      value = "";
+    }
+    if (definition == null) {
+      return new SettingView(name, value, false, null, SettingValueType.string, List.of(), null, List.of());
+    }
+    String enumType = definition.enumType();
+    List<SettingEnumType.Option> options = enumType == null ? List.of()
+            : SettingEnumType.choices(enumType).stream().map(choice -> choice.option(locale)).toList();
+    return new SettingView(name, value, isPublic(name, definition), definition.description(), definition.valueType(),
+            definition.rules().allowedValues(), enumType, options);
   }
 
   private void onUpdate() {
@@ -288,19 +247,19 @@ public class SettingService {
    * @param pageable 分页参数
    * @return 包含设置项列表的分页对象
    */
-  public Pagination<Setting> querySettings(@Nullable String name, Pageable pageable) {
+  public Pagination<SettingView> querySettings(@Nullable String name, Pageable pageable) {
     return querySettings(name, null, pageable);
   }
 
   /**
    * 按命名空间和名称分页查询配置。空分组表示全部配置，点号表示无命名空间的配置。
    */
-  public Pagination<Setting> querySettings(@Nullable String name, @Nullable String group, Pageable pageable) {
+  public Pagination<SettingView> querySettings(@Nullable String name, @Nullable String group, Pageable pageable) {
     return querySettings(name, group, pageable, Locale.SIMPLIFIED_CHINESE);
   }
 
-  public Pagination<Setting> querySettings(@Nullable String name, @Nullable String group, Pageable pageable, Locale locale) {
-    List<Setting> matches = listSettings(name, group, locale);
+  public Pagination<SettingView> querySettings(@Nullable String name, @Nullable String group, Pageable pageable, Locale locale) {
+    List<SettingView> matches = listSettings(name, group, locale);
     int total = matches.size();
     int size = pageable.pageSize();
     int current = pageable.pageNumber();
@@ -313,29 +272,16 @@ public class SettingService {
   /**
    * 按命名空间和名称查询完整配置列表。省略分组时跨组查询，点号表示无命名空间的配置。
    */
-  public List<Setting> listSettings(@Nullable String name, @Nullable String group) {
+  public List<SettingView> listSettings(@Nullable String name, @Nullable String group) {
     return listSettings(name, group, Locale.SIMPLIFIED_CHINESE);
   }
 
-  public List<Setting> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
+  public List<SettingView> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
     String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
-    return listSettings().stream()
-            .filter(setting -> group == null || group.isEmpty() || group.equals(settingGroup(setting.getName())))
-            .filter(setting -> setting.getName().toLowerCase(Locale.ROOT).contains(search))
-            .peek(setting -> {
-              if (setting.getValueType() == SettingValueType.enumeration) {
-                SettingDefinition definition = definitions.find(setting.getName());
-                if (definition != null) {
-                  setting.setAllowedValues(definition.rules().allowedValues());
-                  String enumType = definition.enumType();
-                  if (enumType != null) {
-                    setting.setEnumType(enumType);
-                    setting.setEnumOptions(SettingEnumType.choices(enumType).stream()
-                            .map(choice -> choice.option(locale)).toList());
-                  }
-                }
-              }
-            }).toList();
+    return effectiveValues.entrySet().stream()
+            .filter(entry -> group == null || group.isEmpty() || group.equals(settingGroup(entry.getKey())))
+            .filter(entry -> entry.getKey().toLowerCase(Locale.ROOT).contains(search))
+            .map(entry -> settingView(entry.getKey(), entry.getValue(), locale)).toList();
   }
 
   @Unmodifiable
@@ -377,13 +323,14 @@ public class SettingService {
     public synchronized void updateCache() {
       var settingsMap = new HashMap<String, String>();
       var publicSettingsMap = new HashMap<String, String>();
-      for (Setting setting : source.listSettings()) {
-        if (MailSettings.isPassword(setting.getName())) {
+      for (var entry : source.effectiveValues.entrySet()) {
+        String name = entry.getKey();
+        if (MailSettings.isPassword(name)) {
           continue;
         }
-        settingsMap.put(setting.getName(), setting.getValue());
-        if (Boolean.TRUE.equals(setting.getOpen())) {
-          publicSettingsMap.put(setting.getName(), setting.getValue());
+        settingsMap.put(name, entry.getValue());
+        if (isPublic(name, source.definitions.find(name))) {
+          publicSettingsMap.put(name, entry.getValue());
         }
       }
 

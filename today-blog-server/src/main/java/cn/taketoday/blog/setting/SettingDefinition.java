@@ -25,14 +25,6 @@ import org.jspecify.annotations.Nullable;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/09
  */
-record SettingDefinition(String name, @Nullable String defaultValue, boolean defaultOpen,
+record SettingDefinition(String name, @Nullable String defaultValue, boolean open,
         @Nullable String description, SettingValueType valueType, SettingValueRules rules, @Nullable String enumType) {
-
-  Setting initialSetting() {
-    Setting setting = new Setting(name, defaultValue);
-    setting.setOpen(defaultOpen);
-    setting.setDescription(description);
-    setting.setValueType(valueType);
-    return setting;
-  }
 }

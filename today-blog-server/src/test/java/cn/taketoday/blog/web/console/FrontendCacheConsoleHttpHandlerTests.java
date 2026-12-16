@@ -67,7 +67,6 @@ class FrontendCacheConsoleHttpHandlerTests {
       Setting setting = entities.findById(Setting.class, "frontend.cache.presets");
       var persisted = ObjectUtils.toMap(setting.getValue());
       assertThat(persisted).hasSize(4).containsEntry("console.index", "no-store").containsEntry("upload", "1h");
-      assertThat(setting.getOpen()).isFalse();
       mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
               .content("""
                       {"name":"frontend.cache.presets","value":"{}","open":true}

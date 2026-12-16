@@ -19,9 +19,8 @@ package cn.taketoday.blog.maintenance.upgrade;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.List;
+import java.util.Map;
 
-import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import infra.stereotype.Service;
@@ -71,17 +70,11 @@ public class UpgradeSettingService {
   }
 
   public void save(UpgradeOptions settings) {
-    settingService.update(List.of(
-            privateSetting(BACKUP_ENABLED, Boolean.toString(settings.backupEnabled())),
-            privateSetting(BACKUP_TIMEOUT, Integer.toString(settings.backupTimeoutSeconds())),
-            privateSetting(HEALTH_TIMEOUT, Integer.toString(settings.healthTimeoutSeconds())),
-            privateSetting(NOTE, settings.note())));
-  }
-
-  private static Setting privateSetting(String name, String value) {
-    Setting setting = new Setting(name, value);
-    setting.setOpen(false);
-    return setting;
+    settingService.update(Map.of(
+            BACKUP_ENABLED, Boolean.toString(settings.backupEnabled()),
+            BACKUP_TIMEOUT, Integer.toString(settings.backupTimeoutSeconds()),
+            HEALTH_TIMEOUT, Integer.toString(settings.healthTimeoutSeconds()),
+            NOTE, settings.note()));
   }
 
 }

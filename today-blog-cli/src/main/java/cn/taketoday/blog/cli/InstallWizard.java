@@ -52,7 +52,6 @@ import cn.taketoday.blog.updater.UpgradeFiles;
 import cn.taketoday.blog.util.BCrypt;
 import infra.jdbc.Query;
 import infra.jdbc.RepositoryManager;
-import infra.persistence.annotation.Column;
 import infra.persistence.annotation.GeneratedId;
 import infra.persistence.annotation.Id;
 import infra.persistence.annotation.Table;
@@ -636,7 +635,6 @@ final class InstallWizard {
         SettingRow setting = new SettingRow();
         setting.name = name;
         setting.value = value;
-        setting.open = true;
         entities.persist(setting);
       }
       else {
@@ -673,8 +671,6 @@ final class InstallWizard {
     @Id
     public String name;
     public String value;
-    @Column("public")
-    public Boolean open;
   }
 
   private static final class PosixFilePermissionParser {

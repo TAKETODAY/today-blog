@@ -21,13 +21,12 @@ import org.jspecify.annotations.Nullable;
 
 import java.net.URI;
 import java.util.Arrays;
-import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.setting.SettingService;
 import infra.stereotype.Component;
 
@@ -80,18 +79,12 @@ public class PasskeySettings {
     if (policy == null) {
       throw new ProblemException(PasskeyProblems.INVALID_SETTINGS);
     }
-    settings.update(List.of(
-            privateSetting(ENABLED, Boolean.toString(policy.enabled())),
-            privateSetting(RELYING_PARTY_ID, policy.rpId()),
-            privateSetting(ORIGINS, policy.originList()),
-            privateSetting(REVISION, policy.revision())));
+    settings.update(Map.of(
+            ENABLED, Boolean.toString(policy.enabled()),
+            RELYING_PARTY_ID, policy.rpId(),
+            ORIGINS, policy.originList(),
+            REVISION, policy.revision()));
     return policy;
-  }
-
-  private static Setting privateSetting(String name, String value) {
-    Setting setting = new Setting(name, value);
-    setting.setOpen(false);
-    return setting;
   }
 
   private static @Nullable Policy parse(boolean enabled, String rpId, String origins, String revision) {

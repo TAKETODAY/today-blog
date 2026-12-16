@@ -66,7 +66,7 @@ public final class MailSettings {
    * 未设置 SMTP 主机时，继续使用部署提供的邮件配置。
    */
   public @Nullable Delivery delivery() {
-    var values = settings.storedValues(PREFIX);
+    var values = settings.effectiveValues(PREFIX);
     String host = values.getOrDefault(HOST, "").strip();
     if (host.isEmpty()) {
       return null;
@@ -110,15 +110,11 @@ public final class MailSettings {
     return PASSWORD.equalsIgnoreCase(name);
   }
 
-  static void validate(Setting setting) {
-    if (Boolean.TRUE.equals(setting.getOpen())) {
-      throw new ProblemException(CommonProblems.INVALID_REQUEST);
-    }
-    String value = setting.getValue();
+  static void validate(String name, @Nullable String value) {
     if (value == null) {
       return;
     }
-    boolean valid = switch (setting.getName().toLowerCase(Locale.ROOT)) {
+    boolean valid = switch (name.toLowerCase(Locale.ROOT)) {
       case HOST -> value.strip().matches("[a-zA-Z0-9._:%\\[\\]-]{0,253}");
       case FROM -> validFrom(value.strip());
       default -> true;
@@ -128,7 +124,7 @@ public final class MailSettings {
     }
   }
 
-  static void validateCredentials(Map<String, Setting> settings) {
+  static void validateCredentials(Map<String, String> settings) {
     if (!value(settings, HOST).isBlank() && Boolean.parseBoolean(value(settings, AUTH))
             && !hasCredentials(value(settings, USERNAME), value(settings, PASSWORD))) {
       throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.smtp.credentials_required");
@@ -139,9 +135,9 @@ public final class MailSettings {
     return !username.isBlank() && !password.isEmpty();
   }
 
-  private static String value(Map<String, Setting> settings, String name) {
-    Setting setting = settings.get(name);
-    return setting == null || setting.getValue() == null ? "" : setting.getValue();
+  private static String value(Map<String, String> settings, String name) {
+    String value = settings.get(name);
+    return value == null ? "" : value;
   }
 
   private static boolean validFrom(String value) {

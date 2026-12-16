@@ -17,9 +17,12 @@
 
 package cn.taketoday.blog.web.console;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 
 import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
 import cn.taketoday.blog.log.Logging;
@@ -27,9 +30,9 @@ import cn.taketoday.blog.maintenance.upgrade.UpgradeSettingService;
 import cn.taketoday.blog.passkey.PasskeySettings;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.setting.SettingGroup;
 import cn.taketoday.blog.setting.SettingService;
+import cn.taketoday.blog.setting.SettingView;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.web.ServerHttpExchange;
 import infra.web.annotation.GET;
@@ -59,7 +62,7 @@ class SettingConsoleHttpHandler {
   }
 
   @GET
-  public List<Setting> items(@Nullable String name, @Nullable String group, ServerHttpExchange request) {
+  public List<SettingView> items(@Nullable String name, @Nullable String group, ServerHttpExchange request) {
     return settingService.listSettings(name, group, WebUtils.resolveLocale(request));
   }
 
@@ -70,15 +73,19 @@ class SettingConsoleHttpHandler {
 
   @PUT
   @Logging(title = "更新系统设置", content = "更新: #{#setting.name}")
-  public void update(@RequestBody Setting setting) {
+  public void update(@RequestBody SettingUpdate setting) {
+    String name = setting.name();
+    String value = setting.value();
     // 专用配置只能通过对应的设置接口修改。
-    if (PasskeySettings.isManagedSetting(setting.getName())
-            || UpgradeSettingService.isManagedSetting(setting.getName())
-            || FrontendCacheSettings.isManagedSetting(setting.getName())
-            || !settingService.hasSetting(setting.getName())) {
+    if (name == null || value == null || PasskeySettings.isManagedSetting(name)
+            || UpgradeSettingService.isManagedSetting(name) || FrontendCacheSettings.isManagedSetting(name)) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
-    settingService.update(setting);
+    settingService.update(Map.of(name, value));
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  record SettingUpdate(@Nullable String name, @Nullable String value) {
   }
 
 }

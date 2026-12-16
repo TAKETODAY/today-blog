@@ -166,6 +166,47 @@ class InstallWizardTests {
     }
   }
 
+  @Test
+  void settingsMigrationBlocksNewlyPublicValuesAndPreservesAllStoredValues() throws Exception {
+    var database = MariaDB.newEmbeddedDB(DBConfigurationBuilder.newBuilder().setPort(0)
+            .setSocket("/tmp/blog-setting-migration-" + UUID.randomUUID() + ".sock").build());
+    try {
+      database.start();
+      database.createDB("legacy_settings_test");
+      String url = "jdbc:mysql://127.0.0.1:" + database.getConfiguration().getPort() + "/legacy_settings_test";
+      var migrations = Flyway.configure().dataSource(url, "root", "")
+              .locations("classpath:db/migration").sqlMigrationPrefix("v");
+      migrations.target("4.1").load().migrate();
+      try (var connection = DriverManager.getConnection(url, "root", ""); var statement = connection.createStatement()) {
+        statement.executeUpdate("update t_setting set `public` = false, value = 'private' where name = 'site.name'");
+        statement.executeUpdate("insert into t_setting (name, value, `public`) values ('legacy.custom', '', false)");
+        var upgrade = migrations.target("4.2").load();
+        assertThatThrownBy(upgrade::migrate).hasMessageContaining("legacy_private_setting_would_be_public");
+        try (var saved = statement.executeQuery("select value, `public` from t_setting where name = 'site.name'")) {
+          assertThat(saved.next()).isTrue();
+          assertThat(saved.getString("value")).isEqualTo("private");
+          assertThat(saved.getBoolean("public")).isFalse();
+        }
+
+        statement.executeUpdate("update t_setting set `public` = true where name = 'site.name'");
+        upgrade.repair();
+        upgrade.migrate();
+        try (var saved = statement.executeQuery("select * from t_setting where name in ('legacy.custom', 'site.name') order by name")) {
+          assertThat(saved.getMetaData().getColumnCount()).isEqualTo(2);
+          assertThat(saved.next()).isTrue();
+          assertThat(saved.getString("name")).isEqualTo("legacy.custom");
+          assertThat(saved.getString("value")).isEmpty();
+          assertThat(saved.next()).isTrue();
+          assertThat(saved.getString("name")).isEqualTo("site.name");
+          assertThat(saved.getString("value")).isEqualTo("private");
+        }
+      }
+    }
+    finally {
+      database.stop();
+    }
+  }
+
   private Map<String, String> validForm() {
     return new java.util.HashMap<>(Map.ofEntries(
             Map.entry("serviceManager", "direct"),

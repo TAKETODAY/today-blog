@@ -52,7 +52,7 @@ beforeEach(async () => {
       else if (url.pathname === '/api/console/settings/groups') {
         data = [{ group: 'site', count: 1, name: 'Site', description: '' }];
       }
-      else if (url.pathname === '/api/console/settings/items') {
+      else if (url.pathname === '/api/console/settings') {
         data = [{ name: 'site.copyright', value: 'E2E Copyright', valueType: 'string', open: true }];
       }
       else if (url.pathname === '/api/console/categories') {

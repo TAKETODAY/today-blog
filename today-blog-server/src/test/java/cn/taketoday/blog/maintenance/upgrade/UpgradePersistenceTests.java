@@ -126,7 +126,6 @@ class UpgradePersistenceTests {
       assertThat(settings.get()).isEqualTo(updated);
       var note = entityManager.findById(Setting.class, "maintenance.upgrade.note");
       assertThat(note.getValue()).isEqualTo(updated.note());
-      assertThat(note.getOpen()).isFalse();
       assertThat(settingService.publicSettings().keySet()).noneMatch(UpgradeSettingService::isManagedSetting);
     }
     finally {

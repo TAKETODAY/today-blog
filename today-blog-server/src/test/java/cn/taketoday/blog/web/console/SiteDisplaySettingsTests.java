@@ -21,6 +21,7 @@ import java.util.List;
 
 import cn.taketoday.blog.config.BlogLocaleResolver;
 import cn.taketoday.blog.setting.SettingService;
+import cn.taketoday.blog.setting.SettingView;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
 import infra.http.HttpHeaders;
@@ -46,58 +47,55 @@ class SiteDisplaySettingsTests {
   SettingService settings;
 
   @Test
-  void groupsSettingsBeforePaginationAndCombinesNameSearch() {
+  void returnsGroupMetadataFromDefinitions() {
     int siteCount = (int) settings.settings().stream()
-            .filter(setting -> setting.getName().startsWith("site.")).count();
+            .filter(setting -> setting.name().startsWith("site.")).count();
     assertThat(siteCount).isGreaterThan(1);
-    mvc.get().uri("/api/console/settings/groups").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$[?(@.group == 'site')].count").isEqualTo(List.of(siteCount));
-
-    mvc.get().uri("/api/console/settings?group=site&size=1&page=1").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$.total").isEqualTo(siteCount);
-    mvc.get().uri("/api/console/settings?group=site&name=timezone").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$.data[0].name").isEqualTo(SITE_TIME_ZONE);
+    var groups = mvc.get().uri("/api/console/settings/groups").assertThat().hasStatusOk().bodyJson();
+    groups.extractingPath("$[?(@.group == 'site')].count").isEqualTo(List.of(siteCount));
+    groups.extractingPath("$[?(@.group == 'mail')].description")
+            .isEqualTo(List.of("配置站点发信使用的 SMTP 服务。"));
     mvc.get().uri("/api/console/settings?group=comment&name=timezone").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$.total").isEqualTo(0);
-    mvc.get().uri("/api/console/settings?group=missing").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$.total").isEqualTo(0);
+            .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
   }
 
   @Test
   void listsCompleteGroupAndSearchesAcrossGroups() {
-    List<String> siteNames = settings.settings().stream().map(setting -> setting.getName())
+    List<String> siteNames = settings.settings().stream().map(SettingView::name)
             .filter(name -> name.startsWith("site.")).toList();
-    mvc.get().uri("/api/console/settings/items?group=site&size=1&page=2").assertThat().hasStatusOk()
+    mvc.get().uri("/api/console/settings?group=site&size=1&page=2").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[*].name").isEqualTo(siteNames);
 
-    var matches = mvc.get().uri("/api/console/settings/items?name=TIME").assertThat().hasStatusOk().bodyJson();
+    var matches = mvc.get().uri("/api/console/settings?name=TIME").assertThat().hasStatusOk().bodyJson();
     matches.extractingPath("$[?(@.name == 'site.timezone')].name").isEqualTo(List.of(SITE_TIME_ZONE));
     matches.extractingPath("$[?(@.name == 'maintenance.upgrade.healthTimeoutSeconds')].name")
             .isEqualTo(List.of("maintenance.upgrade.healthTimeoutSeconds"));
-    mvc.get().uri("/api/console/settings/items?group=missing").assertThat().hasStatusOk()
+    mvc.get().uri("/api/console/settings?group=missing").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
   }
 
   @Test
   void exposesDeclaredEnumOptionsAndRejectsClientOverrides() {
-    var locale = mvc.get().uri("/api/console/settings/items?group=site&name=locale")
+    var locale = mvc.get().uri("/api/console/settings?group=site&name=locale")
             .assertThat().hasStatusOk().bodyJson();
     locale.extractingPath("$[0].valueType").isEqualTo("enum");
     locale.extractingPath("$[0].allowedValues").isEqualTo(List.of("zh-CN", "en-US"));
     locale.extractingPath("$[0].enumType").isEqualTo("site-language");
     locale.extractingPath("$[0].enumOptions[*].value").isEqualTo(List.of("zh-CN", "en-US"));
+    locale.extractingPath("$[0].description").isEqualTo("站点默认语言（zh-CN 或 en-US）");
+    locale.doesNotHavePath("$[0].updateAt");
 
     var security = mvc.get().uri("/api/console/settings?group=mail&name=smtp.security")
             .header(BlogLocaleResolver.LOCALE_HEADER, "en-US")
             .assertThat().hasStatusOk().bodyJson();
-    security.extractingPath("$.data[0].valueType").isEqualTo("enum");
-    security.extractingPath("$.data[0].allowedValues").isEqualTo(List.of("ssl", "starttls", "none"));
-    security.extractingPath("$.data[0].enumType").isEqualTo("smtp-security");
-    security.extractingPath("$.data[0].enumOptions[2].label").isEqualTo("No encryption");
-    security.extractingPath("$.data[0].enumOptions[2].description")
+    security.extractingPath("$[0].valueType").isEqualTo("enum");
+    security.extractingPath("$[0].allowedValues").isEqualTo(List.of("ssl", "starttls", "none"));
+    security.extractingPath("$[0].enumType").isEqualTo("smtp-security");
+    security.extractingPath("$[0].enumOptions[2].label").isEqualTo("No encryption");
+    security.extractingPath("$[0].enumOptions[2].description")
             .isEqualTo("Connect to the SMTP server without encryption.");
 
-    mvc.get().uri("/api/console/settings/items?group=mail&name=smtp.security")
+    mvc.get().uri("/api/console/settings?group=mail&name=smtp.security")
             .header(BlogLocaleResolver.LOCALE_HEADER, "zh-CN").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[0].enumOptions[2].label").isEqualTo("不加密");
 
@@ -112,13 +110,13 @@ class SiteDisplaySettingsTests {
   @Test
   void upgradeDefaultsAreManagedByTheUpgradeSettingsPage() {
     mvc.get().uri("/api/console/settings?group=maintenance").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$.total").isEqualTo(4);
-    update("maintenance.upgrade.healthTimeoutSeconds", "1", true).assertThat().hasStatus(400);
+            .bodyJson().extractingPath("$.length()").isEqualTo(4);
+    update("maintenance.upgrade.healthTimeoutSeconds", "1").assertThat().hasStatus(400);
   }
 
   @Test
   void rejectsSmtpHostWithoutCredentialsAndKeepsPreviousValue() {
-    var response = update("mail.smtp.host", "smtp.example.test", false, "en-US").assertThat().hasStatus(400)
+    var response = update("mail.smtp.host", "smtp.example.test", "en-US").assertThat().hasStatus(400)
             .hasHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON.toString()).bodyJson();
     response.extractingPath("$.code").isEqualTo("request.invalid");
     response.extractingPath("$.detail")
@@ -130,17 +128,18 @@ class SiteDisplaySettingsTests {
   void smtpPasswordCanBeSavedButIsNeverReturnedBySettingsEndpoints() {
     String key = "mail.smtp.password";
     try {
-      update(key, "test-app-password", false).assertThat().hasStatusOk();
-      update(key, "test-app-password", true).assertThat().hasStatus(400);
-      mvc.get().uri("/api/console/settings?group=mail&name=smtp.password").assertThat().hasStatusOk()
-              .bodyJson().extractingPath("$.data[0].value").isEqualTo("");
-      mvc.get().uri("/api/console/settings/items?group=mail&name=smtp.password").assertThat().hasStatusOk()
-              .bodyJson().extractingPath("$[0].value").isEqualTo("");
+      mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
+              .content("""
+                      {"name":"mail.smtp.password","value":"test-app-password","open":true}
+                      """).assertThat().hasStatusOk();
+      var password = mvc.get().uri("/api/console/settings?group=mail&name=smtp.password").assertThat().hasStatusOk().bodyJson();
+      password.extractingPath("$[0].value").isEqualTo("");
+      password.extractingPath("$[0].open").isEqualTo(false);
       mvc.get().uri("/api/settings").assertThat().hasStatusOk()
               .bodyJson().doesNotHavePath("$['mail.smtp.password']");
     }
     finally {
-      update(key, "", false).assertThat().hasStatusOk();
+      update(key, "").assertThat().hasStatusOk();
     }
   }
 
@@ -149,12 +148,11 @@ class SiteDisplaySettingsTests {
     String locale = settings.getSettingValue(SITE_LOCALE);
     String zone = settings.getSettingValue(SITE_TIME_ZONE);
     try {
-      update(SITE_LOCALE, "en-US", true).assertThat().hasStatusOk();
-      update(SITE_TIME_ZONE, "America/New_York", true).assertThat().hasStatusOk();
-      update(SITE_TIME_ZONE, "+08:00", true).assertThat().hasStatus(400)
+      update(SITE_LOCALE, "en-US").assertThat().hasStatusOk();
+      update(SITE_TIME_ZONE, "America/New_York").assertThat().hasStatusOk();
+      update(SITE_TIME_ZONE, "+08:00").assertThat().hasStatus(400)
               .hasHeader(HttpHeaders.CONTENT_LANGUAGE, "en");
-      update(SITE_LOCALE, "fr-FR", true).assertThat().hasStatus(400);
-      update(SITE_LOCALE, "zh-CN", false).assertThat().hasStatus(400);
+      update(SITE_LOCALE, "fr-FR").assertThat().hasStatus(400);
 
       assertThat(settings.getSettingValue(SITE_LOCALE)).isEqualTo("en-US");
       assertThat(settings.getSettingValue(SITE_TIME_ZONE)).isEqualTo("America/New_York");
@@ -167,21 +165,21 @@ class SiteDisplaySettingsTests {
       assertLanguage("en", "invalid", "fr,zh;q=0");
     }
     finally {
-      update(SITE_LOCALE, locale, true).assertThat().hasStatusOk();
-      update(SITE_TIME_ZONE, zone, true).assertThat().hasStatusOk();
+      update(SITE_LOCALE, locale).assertThat().hasStatusOk();
+      update(SITE_TIME_ZONE, zone).assertThat().hasStatusOk();
     }
   }
 
-  private MockMvcTester.MockMvcRequestBuilder update(String name, String value, boolean open) {
-    return update(name, value, open, "site");
+  private MockMvcTester.MockMvcRequestBuilder update(String name, String value) {
+    return update(name, value, "site");
   }
 
-  private MockMvcTester.MockMvcRequestBuilder update(String name, String value, boolean open, String locale) {
+  private MockMvcTester.MockMvcRequestBuilder update(String name, String value, String locale) {
     return mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
             .header(BlogLocaleResolver.LOCALE_HEADER, locale)
             .content("""
-                    {"name":"%s", "value":"%s", "open":%s, "valueType":"string"}
-                    """.formatted(name, value, open));
+                    {"name":"%s", "value":"%s"}
+                    """.formatted(name, value));
   }
 
   private void assertLanguage(String expected, String selected, String browser) {

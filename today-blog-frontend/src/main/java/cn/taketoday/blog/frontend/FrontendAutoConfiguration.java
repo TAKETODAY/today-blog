@@ -30,11 +30,11 @@ import infra.core.env.Environment;
 import infra.core.io.ClassPathResource;
 import infra.core.io.Resource;
 import infra.http.HttpHeaders;
+import infra.http.uri.UriUtils;
 import infra.web.handler.function.RouterFunction;
 import infra.web.handler.function.RouterFunctions;
 import infra.web.handler.function.ServerRequest;
 import infra.web.handler.function.ServerResponse;
-import infra.web.util.UriUtils;
 
 /**
  * 内嵌前端资源和 React 单页应用回退路由。

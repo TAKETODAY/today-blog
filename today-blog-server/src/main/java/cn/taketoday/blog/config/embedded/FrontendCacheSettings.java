@@ -24,7 +24,6 @@ import java.util.Map;
 
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.util.ObjectUtils;
 import infra.core.env.Environment;
@@ -90,9 +89,7 @@ public final class FrontendCacheSettings extends PropertySource<SettingService> 
   public synchronized View update(Map<String, String> presets) {
     Snapshot next = resolve(presets);
     String serialized = ObjectUtils.getSharedMapper().writeValueAsString(next.presets());
-    var setting = new Setting(PRESETS_SETTING, serialized);
-    setting.setOpen(false);
-    source.update(setting);
+    source.update(Map.of(PRESETS_SETTING, serialized));
     snapshot = next;
     return settings();
   }

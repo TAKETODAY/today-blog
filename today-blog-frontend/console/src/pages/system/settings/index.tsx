@@ -6,7 +6,6 @@ import { history, Link, useLocation } from '@umijs/max';
 import { queryGroups, querySettings } from './service';
 import SettingEditModal from "./SettingEditModal";
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
-import { format } from "@/utils";
 import { SettingGroup, SettingItem } from './types';
 import { applySiteSettings } from '@/utils/site-display';
 import { useSiteTranslation } from '@/utils/use-site-translation';
@@ -122,9 +121,10 @@ const ConfigManagement: React.FC = () => {
     return groups.find(item => item.group === key)?.name || key;
   };
 
-  const groupDescription = group === UNGROUPED || groupOrder.includes(group)
-      ? t(`settings.groupDescription.${group === UNGROUPED ? 'other' : group}`)
-      : groups.find(item => item.group === group)?.description || `${group}.*`;
+  const groupDescription = groups.find(item => item.group === group)?.description?.trim() ||
+      (group === UNGROUPED || groupOrder.includes(group)
+          ? t(`settings.groupDescription.${group === UNGROUPED ? 'other' : group}`)
+          : `${group}.*`);
 
   const tabList = groups.map(item => ({
     key: item.group,
@@ -186,12 +186,7 @@ const ConfigManagement: React.FC = () => {
       width: 240,
       ellipsis: true,
       hideInSearch: true,
-      render: (_, record) => {
-        const description = record.name === SITE_LOCALE ? t('settings.defaultSiteLanguageZhCN')
-            : record.name === SITE_TIME_ZONE ? t('settings.defaultDisplayTimeZoneIANA')
-                : record.description;
-        return description || <Tag>N/A</Tag>;
-      },
+      render: (_, record) => record.description || <Tag>N/A</Tag>,
     },
     {
       title: t('settings.visibility'),
@@ -200,14 +195,6 @@ const ConfigManagement: React.FC = () => {
       align: 'center',
       hideInSearch: true,
       render: (_, record) => (record.open ? <Tag color="success">{t('settings.public')}</Tag> : <Tag>{t('settings.internal')}</Tag>)
-    },
-    {
-      title: t('settings.updated'),
-      key: 'updated',
-      width: 180,
-      hideInSearch: true,
-      render: (_, record: SettingItem) => (record.updateAt ? format(record.updateAt)
-          : <Tag>N/A</Tag>)
     },
     {
       title: t('settings.actions'),

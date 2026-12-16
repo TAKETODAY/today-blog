@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.model.Blogger;
@@ -44,8 +45,8 @@ import cn.taketoday.blog.model.Mail;
 import cn.taketoday.blog.model.enums.MailStatus;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.BloggerService;
-import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.setting.SettingService;
+import cn.taketoday.blog.setting.SettingView;
 import cn.taketoday.blog.util.PasswordEncoder;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
@@ -106,13 +107,14 @@ class PasskeyHttpHandlerTests {
   @Autowired
   SettingService settingService;
 
-  private List<Setting> originalSettings;
+  private Map<String, String> originalSettings;
 
   private int bloggerId;
 
   @BeforeEach
   void configureSiteBlogger() {
-    originalSettings = settingService.settings().stream().filter(setting -> SETTING_NAMES.contains(setting.getName())).toList();
+    originalSettings = settingService.settings().stream().filter(setting -> SETTING_NAMES.contains(setting.name()))
+            .collect(Collectors.toMap(SettingView::name, SettingView::value));
     settings.save(true, "localhost", ORIGIN);
     Blogger blogger = bloggers.getBlogger();
     blogger.setName("Passkey owner");

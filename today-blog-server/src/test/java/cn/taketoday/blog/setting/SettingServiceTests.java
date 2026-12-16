@@ -22,7 +22,6 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -75,11 +74,7 @@ class SettingServiceTests {
     jdbc.execute("""
             create table t_setting (
                 name varchar(255) not null primary key,
-                value text,
-                `public` bit not null default true,
-                description text,
-                value_type varchar(255) not null default 'string',
-                update_at datetime on update current_timestamp
+                value text
             )
             """);
   }
@@ -97,31 +92,29 @@ class SettingServiceTests {
   }
 
   @Test
-  void startupInsertsMissingDefaultsAndOnlyRefreshesExistingMetadata() {
+  void mergesStoredValuesWithDefinitionsWithoutWritingDefaults() {
     jdbc.update("""
-            insert into t_setting (name, value, `public`, description, update_at)
-            values ('comment.check', 'false', false, '旧描述', '2026-12-08 00:00:00'),
-                   ('site.locale', 'en-US', true, '旧语言描述', null),
-                   ('legacy', '保留', false, '旧配置', null)
+            insert into t_setting (name, value)
+            values ('comment.check', 'false'), ('SITE.LOCALE', 'en-US'), ('legacy', '保留'),
+                   ('site.name', ''), ('site.description', null)
             """);
-    Instant originalTimestamp = entities.findById(Setting.class, "comment.check").getUpdateAt();
 
     var service = startService();
     assertThat(service.getSettingsMap()).containsEntry("site.locale", "en-US")
             .containsEntry("maintenance.upgrade.backupTimeoutSeconds", "600")
-            .containsEntry("legacy", "保留")
-            .doesNotContainKey("site._description");
-    assertThat(entities.findById(Setting.class, "site.locale").getDescription()).isEqualTo("站点默认语言（zh-CN 或 en-US）");
-    assertThat(entities.findById(Setting.class, "site.timezone").getValue()).isEqualTo("Asia/Shanghai");
-    assertThat(entities.findById(Setting.class, "maintenance.upgrade.backupEnabled").getOpen()).isFalse();
-    var saved = entities.findById(Setting.class, "comment.check");
-    assertThat(saved.getValue()).isEqualTo("false");
-    assertThat(saved.getOpen()).isFalse();
-    assertThat(saved.getUpdateAt()).isNotNull().isEqualTo(originalTimestamp);
-    assertThat(saved.getDescription()).isNull();
-    assertThat(saved.getValueType()).isEqualTo(SettingValueType.bool);
-    assertThat(service.publicSettings()).doesNotContainKey("comment.check");
+            .containsEntry("legacy", "保留").containsEntry("site.name", "")
+            .containsEntry("site.description", null).doesNotContainKeys("SITE.LOCALE", "site._description");
+    assertThat(service.listSettings("locale", "site")).singleElement().satisfies(setting -> {
+      assertThat(setting.description()).isEqualTo("站点默认语言（zh-CN 或 en-US）");
+      assertThat(setting.valueType()).isEqualTo(SettingValueType.enumeration);
+    });
+    assertThat(service.getSettingValue("site.timezone")).isEqualTo("Asia/Shanghai");
+    assertThat(entities.find(Setting.class)).hasSize(5);
+    assertThat(service.publicSettings()).containsEntry("comment.check", "false").doesNotContainKey("legacy");
     assertThat(service.settingGroups()).contains(new SettingGroup(".", 1, ".", ""));
+    service.update(Map.of("site.locale", "zh-CN"));
+    assertThat(entities.find(Setting.class)).hasSize(5);
+    assertThat(entities.findById(Setting.class, "SITE.LOCALE").getValue()).isEqualTo("zh-CN");
     assertThat(startService().getSettingsMap()).isEqualTo(service.getSettingsMap());
   }
 
@@ -153,9 +146,6 @@ class SettingServiceTests {
     assertThat(sender.getJavaMailProperties()).containsEntry("mail.smtp.starttls.required", "true");
     assertThat(delivery.from()).isEqualTo("blog@example.test");
 
-    var publish = new Setting("mail.smtp.password", null);
-    publish.setOpen(true);
-    assertThatThrownBy(() -> service.update(publish)).isInstanceOf(ProblemException.class);
     assertThatThrownBy(() -> service.update(Map.of("mail.smtp.port", "65536"))).isInstanceOf(ProblemException.class);
 
     service.update(Map.of("mail.smtp.from", "notify@example.test", "mail.smtp.password", "new-app-password"));
@@ -165,10 +155,10 @@ class SettingServiceTests {
     var restored = startService();
     assertThat(restored.getSettingsMap()).doesNotContainKey("mail.smtp.password");
     assertThat(restored.publicSettings()).doesNotContainKeys("mail.smtp.host", "mail.smtp.username", "mail.smtp.password");
-    assertThat(restored.settings()).filteredOn(setting -> "mail.smtp.password".equals(setting.getName()))
+    assertThat(restored.settings()).filteredOn(setting -> "mail.smtp.password".equals(setting.name()))
             .singleElement().satisfies(setting -> {
-              assertThat(setting.getOpen()).isFalse();
-              assertThat(setting.getValue()).isEmpty();
+              assertThat(setting.open()).isFalse();
+              assertThat(setting.value()).isEmpty();
             });
     assertThat(((JavaMailSenderImpl) new MailSettings(restored).delivery().sender()).getPassword())
             .isEqualTo("new-app-password");
@@ -208,8 +198,8 @@ class SettingServiceTests {
     assertThat(service.settingGroups()).isSameAs(groups);
     assertThat(service.publicSettings()).containsEntry("site.name", "我的博客");
     assertThat(service.publicSettings()).doesNotContainKey("auth.passkey.enabled");
-    assertThatThrownBy(() -> service.update(List.of(new Setting("site.name", "invalid"),
-            new Setting("site.locale", "fr-FR")))).isInstanceOf(ProblemException.class);
+    assertThatThrownBy(() -> service.update(Map.of("site.name", "invalid", "site.locale", "fr-FR")))
+            .isInstanceOf(ProblemException.class);
     assertThat(service.getSettingsMap()).containsEntry("site.name", "我的博客");
     assertThat(entities.findById(Setting.class, "site.name").getValue()).isEqualTo("我的博客");
     var restored = startService();
@@ -218,7 +208,7 @@ class SettingServiceTests {
       assertThat(group.name()).isNotBlank().isNotEqualTo(group.group());
       assertThat(group.description()).isNotBlank();
       assertThat(group.count()).isEqualTo((int) restored.settings().stream()
-              .filter(setting -> SettingService.settingGroup(setting.getName()).equals(group.group())).count());
+              .filter(setting -> SettingService.settingGroup(setting.name()).equals(group.group())).count());
     });
 
     Pageable pageable = mock(Pageable.class);
@@ -226,7 +216,7 @@ class SettingServiceTests {
     when(pageable.pageSize()).thenReturn(1);
     var page = restored.querySettings("TIMEZONE", "site", pageable);
     assertThat(page.getTotal()).isEqualTo(1);
-    assertThat(page.getData()).extracting(Setting::getName).containsExactly("site.timezone");
+    assertThat(page.getData()).extracting(SettingView::name).containsExactly("site.timezone");
     assertThat(restored.querySettings("TIMEZONE", "comment", pageable).getTotal()).isZero();
     when(pageable.pageNumber()).thenReturn(Integer.MAX_VALUE);
     assertThat(restored.querySettings(null, "site", pageable).getData()).isEmpty();

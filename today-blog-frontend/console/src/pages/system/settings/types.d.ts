@@ -16,12 +16,11 @@ export interface SettingEnumOption {
 // 配置项数据结构
 export interface SettingItem {
   name: string;
-  value: string;
+  value: string | null;
   valueType: SettingValueType;
   readonly allowedValues?: readonly string[];
   readonly enumType?: string;
   readonly enumOptions?: readonly SettingEnumOption[];
   description: string | null;
   open: boolean;
-  updateAt?: Date;
 }
