@@ -281,10 +281,6 @@ public class SettingService {
 
   private Map<String, Setting> readOverrides() {
     var overrides = new TreeMap<String, Setting>();
-    for (Setting setting : entityManager.find(Setting.class)) {
-      overrides.put(setting.getName(), setting);
-    }
-    // 旧表可能以不同的大小写保存了已声明的键，保留原来的数据库主键。
     for (Setting setting : List.copyOf(overrides.values())) {
       String name = setting.getName();
       SettingDefinition definition = definitions.findDeclared(name);
