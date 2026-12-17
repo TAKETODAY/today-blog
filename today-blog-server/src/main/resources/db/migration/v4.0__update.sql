@@ -1,3 +1,15 @@
+create table t_api_key
+(
+    id           bigint unsigned auto_increment primary key,
+    name         varchar(100) not null,
+    key_hash     char(64)     not null,
+    scopes       varchar(255) not null default '',
+    created_at   datetime     not null default CURRENT_TIMESTAMP,
+    last_used_at datetime     null,
+    revoked_at   datetime     null,
+    constraint t_api_key_hash_idx unique (key_hash)
+);
+
 create table t_backup
 (
     id                  bigint unsigned not null auto_increment primary key,
@@ -60,13 +72,6 @@ create table t_upgrade_record
     finished_at                  datetime        null
 );
 
-update t_api_key set revoked_at = current_timestamp where revoked_at is null;
-
-alter table t_api_key
-    drop foreign key api_key_user_fk;
-
-alter table t_api_key
-    drop column user_id;
 
 create table t_passkey
 (
@@ -87,3 +92,9 @@ rename table t_option to t_setting;
 
 alter table blogger
     add column passkey_account_id binary(32) null unique;
+
+alter table t_setting
+    drop column `public`,
+    drop column description,
+    drop column value_type,
+    drop column update_at;
