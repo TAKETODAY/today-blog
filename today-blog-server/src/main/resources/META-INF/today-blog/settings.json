@@ -8,7 +8,7 @@
         "name": "feed.list.size",
         "defaultValue": "10",
         "public": true,
-        "description": "文章配置：RSS、Atom 等文章订阅源的输出设置。",
+        "description": "RSS 和 Atom 订阅源最多包含的文章条数。",
         "valueType": "number",
         "rules": {
           "integer": true,
@@ -25,12 +25,14 @@
         "name": "check",
         "defaultValue": "true",
         "public": true,
+        "description": "开启后，访客提交的评论需审核通过才会公开。",
         "valueType": "bool"
       },
       {
         "name": "content.length",
         "defaultValue": "10240",
         "public": true,
+        "description": "访客评论的长度上限，达到或超过此值时无法提交。",
         "valueType": "number",
         "rules": {
           "integer": true,
@@ -41,6 +43,7 @@
         "name": "list.size",
         "defaultValue": "10",
         "public": true,
+        "description": "预留的评论分页条数，当前文章评论列表不使用此设置。",
         "valueType": "number",
         "rules": {
           "integer": true,
@@ -51,12 +54,14 @@
         "name": "placeholder",
         "defaultValue": "赶快评论一个吧！",
         "public": true,
+        "description": "评论输入框为空时显示的提示文字。",
         "valueType": "string"
       },
       {
         "name": "send.mail",
         "defaultValue": "false",
         "public": true,
+        "description": "是否发送评论邮件通知，包括待审核提醒、审核通过和新回复通知。",
         "valueType": "bool"
       }
     ]
@@ -69,6 +74,7 @@
         "name": "enable",
         "defaultValue": "true",
         "public": true,
+        "description": "预留的站点发信开关，当前邮件队列不读取此设置。",
         "valueType": "bool"
       },
       {
@@ -130,42 +136,49 @@
         "name": "cdn",
         "defaultValue": "https://cdn.taketoday.cn",
         "public": true,
+        "description": "图片和附件的 CDN 地址前缀。留空时使用原始资源地址。",
         "valueType": "string"
       },
       {
         "name": "copyright",
         "defaultValue": "Copyright © TODAY & 2017 - 2026 All Rights Reserved.",
         "public": true,
+        "description": "网站页脚显示的版权声明。",
         "valueType": "string"
       },
       {
         "name": "description",
         "defaultValue": "",
         "public": true,
+        "description": "用于页面 SEO 元数据的默认站点简介。",
         "valueType": "string"
       },
       {
         "name": "host",
         "defaultValue": "https://taketoday.cn",
         "public": true,
+        "description": "站点的公开访问地址，包含协议和域名，用于生成订阅源等对外链接。",
         "valueType": "string"
       },
       {
         "name": "icp",
         "defaultValue": "",
         "public": true,
+        "description": "网站页脚显示的 ICP 备案号。留空则不显示。",
         "valueType": "string"
       },
       {
         "name": "keywords",
         "defaultValue": "电子，编程，Java，分享，STM32，51单片机，ARM，海子杨，开源项目.",
         "public": true,
+        "description": "用于页面 SEO 元数据的默认关键词。",
         "valueType": "string"
       },
       {
         "name": "list.size",
         "defaultValue": "8",
         "public": true,
+        "description": "列表请求未指定分页大小时，每页默认返回的条数。",
         "valueType": "number",
         "rules": {
           "integer": true,
@@ -176,6 +189,7 @@
         "name": "max.list.size",
         "defaultValue": "100",
         "public": true,
+        "description": "未认证请求允许指定的每页最大条数。",
         "valueType": "number",
         "rules": {
           "integer": true,
@@ -186,24 +200,28 @@
         "name": "name",
         "defaultValue": "TODAY BLOG",
         "public": true,
+        "description": "用于页面标题和订阅源的站点名称。",
         "valueType": "string"
       },
       {
         "name": "otherFooter",
         "defaultValue": "",
         "public": true,
+        "description": "在网站页脚补充显示的文字。",
         "valueType": "string"
       },
       {
         "name": "subTitle",
         "defaultValue": "代码是我心中的一首诗",
         "public": true,
+        "description": "站点副标题，用于默认页面标题和订阅源。",
         "valueType": "string"
       },
       {
         "name": "version",
         "defaultValue": "v3.1",
         "public": true,
+        "description": "写入 RSS 和 Atom 订阅源生成器字段的版本标识。",
         "valueType": "string"
       },
       {
