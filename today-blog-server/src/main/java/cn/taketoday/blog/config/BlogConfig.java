@@ -1,5 +1,5 @@
 /*
- * Copyright 2017 - 2025 the original author or authors.
+ * Copyright 2017 - 2026 the original author or authors.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -50,9 +50,6 @@ public class BlogConfig {
   public String description;
 
   public String otherFooter;
-
-  @SettingBinding("author.email")
-  public String email;
 
   public final long startupTimeMillis = System.currentTimeMillis();
 

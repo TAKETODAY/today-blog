@@ -22,6 +22,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
@@ -34,13 +35,11 @@ import cn.taketoday.blog.setting.SettingGroup;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.setting.SettingView;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
-import infra.web.ServerHttpExchange;
 import infra.web.annotation.GET;
 import infra.web.annotation.PUT;
 import infra.web.annotation.RequestBody;
 import infra.web.annotation.RequestMapping;
 import infra.web.annotation.RestController;
-import infra.web.util.WebUtils;
 
 /**
  * 博客系统设置控制台处理器。
@@ -62,8 +61,8 @@ class SettingConsoleHttpHandler {
   }
 
   @GET
-  public List<SettingView> items(@Nullable String name, @Nullable String group, ServerHttpExchange request) {
-    return settingService.listSettings(name, group, WebUtils.resolveLocale(request));
+  public List<SettingView> items(@Nullable String name, @Nullable String group, Locale locale) {
+    return settingService.listSettings(name, group, locale);
   }
 
   @GET("/groups")
