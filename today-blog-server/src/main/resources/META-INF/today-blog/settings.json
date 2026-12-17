@@ -74,14 +74,12 @@
       {
         "name": "smtp.host",
         "defaultValue": "",
-        "public": false,
         "valueType": "string",
         "description": "SMTP 主机名或 IP 地址。留空时沿用部署配置。"
       },
       {
         "name": "smtp.port",
         "defaultValue": 465,
-        "public": false,
         "valueType": "number",
         "rules": {
           "integer": true,
@@ -93,7 +91,6 @@
       {
         "name": "smtp.security",
         "defaultValue": "ssl",
-        "public": false,
         "valueType": "enum",
         "enumType": "smtp-security",
         "description": "SMTP 连接加密方式。"
@@ -101,28 +98,25 @@
       {
         "name": "smtp.auth",
         "defaultValue": true,
-        "public": false,
         "valueType": "bool",
         "description": "是否需要 SMTP 认证。"
       },
       {
         "name": "smtp.username",
         "defaultValue": "",
-        "public": false,
         "valueType": "string",
         "description": "SMTP 登录用户名，通常为邮箱地址。"
       },
       {
         "name": "smtp.password",
-        "defaultValue": "",
-        "public": false,
+        "secret": true,
+        "defaultValue": null,
         "valueType": "string",
         "description": "SMTP 密码或邮箱授权码。已保存的值不会回显。"
       },
       {
         "name": "smtp.from",
         "defaultValue": "",
-        "public": false,
         "valueType": "string",
         "description": "发件人邮箱。留空时使用 SMTP 用户名。"
       }
@@ -243,7 +237,6 @@
       {
         "name": "cache.presets",
         "defaultValue": "{}",
-        "public": false,
         "valueType": "string",
         "description": "内嵌源站缓存预设，由前端缓存页面管理。"
       }
@@ -256,28 +249,24 @@
       {
         "name": "passkey.enabled",
         "defaultValue": "false",
-        "public": false,
         "valueType": "bool",
         "description": "启用 Passkey 登录（在账号设置中编辑）"
       },
       {
         "name": "passkey.relyingPartyId",
         "defaultValue": "",
-        "public": false,
         "valueType": "string",
         "description": "Passkey RP ID（在账号设置中编辑）"
       },
       {
         "name": "passkey.origins",
         "defaultValue": "",
-        "public": false,
         "valueType": "string",
         "description": "Passkey 允许的来源（在账号设置中编辑）"
       },
       {
         "name": "passkey.revision",
         "defaultValue": "",
-        "public": false,
         "valueType": "string",
         "description": "Passkey 配置修订号（系统维护）"
       }

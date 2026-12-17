@@ -104,8 +104,17 @@ final class SettingDefinitions {
         if (!settingFields.containsKey("defaultValue")) {
           throw new IllegalArgumentException("Missing defaultValue: " + name + " in " + resource);
         }
-        if (!(settingFields.get("public") instanceof Boolean open)) {
+        Object publicFlag = settingFields.get("public");
+        if (settingFields.containsKey("public") && !(publicFlag instanceof Boolean)) {
           throw new IllegalArgumentException("Invalid public flag: " + name + " in " + resource);
+        }
+        Object secretFlag = settingFields.get("secret");
+        if (settingFields.containsKey("secret") && !(secretFlag instanceof Boolean)) {
+          throw new IllegalArgumentException("Invalid secret flag: " + name + " in " + resource);
+        }
+        boolean open = Boolean.TRUE.equals(publicFlag);
+        if (open && Boolean.TRUE.equals(secretFlag)) {
+          throw new IllegalArgumentException("Secret setting cannot be public: " + name + " in " + resource);
         }
         if (!(settingFields.get("valueType") instanceof String valueType)) {
           throw new IllegalArgumentException("Invalid valueType: " + name + " in " + resource);

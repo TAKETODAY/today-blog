@@ -48,12 +48,24 @@
       "type": "object",
       "required": [
         "name",
-        "defaultValue",
-        "public",
-        "valueType"
+        "valueType",
+        "defaultValue"
       ],
       "additionalProperties": false,
       "allOf": [
+        {
+          "if": {
+            "required": ["secret"],
+            "properties": {
+              "secret": { "const": true }
+            }
+          },
+          "then": {
+            "properties": {
+              "public": { "const": false }
+            }
+          }
+        },
         {
           "if": { "properties": { "valueType": { "const": "number" } } },
           "then": { "properties": { "rules": { "propertyNames": { "enum": ["integer", "minimum", "maximum"] } } } }
@@ -101,7 +113,13 @@
         },
         "public": {
           "type": "boolean",
-          "description": "是否默认向公开接口暴露此设置项。"
+          "default": false,
+          "description": "默认为 false；只有显式设为 true 才对公开接口可见。secret 为 true 时不得设为 true。"
+        },
+        "secret": {
+          "type": "boolean",
+          "default": false,
+          "description": "是否为敏感设置项。设为 true 时始终不公开。"
         },
         "valueType": {
           "enum": [

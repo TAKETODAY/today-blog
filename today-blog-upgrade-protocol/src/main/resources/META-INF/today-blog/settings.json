@@ -6,14 +6,12 @@
       {
         "name": "upgrade.backupEnabled",
         "defaultValue": "true",
-        "public": false,
         "valueType": "bool",
         "description": "升级前默认执行数据库备份"
       },
       {
         "name": "upgrade.backupTimeoutSeconds",
         "defaultValue": "600",
-        "public": false,
         "valueType": "number",
         "rules": { "integer": true, "minimum": 30, "maximum": 3600 },
         "description": "升级备份超时（秒）"
@@ -21,7 +19,6 @@
       {
         "name": "upgrade.healthTimeoutSeconds",
         "defaultValue": "90",
-        "public": false,
         "valueType": "number",
         "rules": { "integer": true, "minimum": 10, "maximum": 600 },
         "description": "升级后健康检查超时（秒）"
@@ -29,7 +26,6 @@
       {
         "name": "upgrade.note",
         "defaultValue": "",
-        "public": false,
         "valueType": "string",
         "rules": { "maxLength": 500 },
         "description": "默认升级备注"
