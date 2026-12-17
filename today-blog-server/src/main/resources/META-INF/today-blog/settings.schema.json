@@ -109,6 +109,11 @@
           "pattern": "\\S",
           "description": "分组内的设置键名，无需重复添加分组前缀。"
         },
+        "label": {
+          "type": "string",
+          "pattern": "\\S",
+          "description": "后台使用的显示名称。未声明时展示完整设置键。"
+        },
         "defaultValue": {
           "type": [
             "string",

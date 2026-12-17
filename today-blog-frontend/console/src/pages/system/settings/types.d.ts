@@ -18,6 +18,7 @@ export interface SettingItem {
   secret?: boolean;
   configured?: boolean;
   name: string;
+  readonly label?: string;
   value: string | null;
   valueType: SettingValueType;
   readonly allowedValues?: readonly string[];

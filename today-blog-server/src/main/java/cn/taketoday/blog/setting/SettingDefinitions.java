@@ -131,6 +131,10 @@ final class SettingDefinitions {
         if (!(settingFields.get("valueType") instanceof String valueType)) {
           throw new IllegalArgumentException("Invalid valueType: " + name + " in " + resource);
         }
+        Object label = settingFields.get("label");
+        if (settingFields.containsKey("label") && (!(label instanceof String text) || text.isBlank())) {
+          throw new IllegalArgumentException("Invalid label: " + name + " in " + resource);
+        }
         try {
           SettingValueType type = SettingValueType.fromDefinition(valueType);
           SettingValueRules rules = SettingValueRules.forDefinition(settingFields, type);
@@ -141,7 +145,7 @@ final class SettingDefinitions {
           if (!secret) {
             rules.validate(name, type, defaultValue);
           }
-          var definition = new SettingDefinition(name, defaultValue, open, secret,
+          var definition = new SettingDefinition(name, defaultValue, open, secret, (String) label,
                   scalar(settingFields.get("description")), type, rules, (String) settingFields.get("enumType"));
           declaredDefinitions.put(name, definition);
           definitions.put(name, definition);

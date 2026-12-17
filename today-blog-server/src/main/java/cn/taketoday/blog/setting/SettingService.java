@@ -358,13 +358,13 @@ public class SettingService {
   private SettingView settingView(String name, @Nullable String value, Locale locale, Set<String> configured) {
     SettingDefinition definition = definitions.find(name);
     if (definition == null) {
-      return new SettingView(name, value, false, false, null, null, SettingValueType.string, List.of(), null, List.of());
+      return new SettingView(name, value, false, false, null, null, null, SettingValueType.string, List.of(), null, List.of());
     }
     String enumType = definition.enumType();
     List<SettingEnumType.Option> options = enumType == null ? List.of()
             : SettingEnumType.choices(enumType).stream().map(choice -> choice.option(locale)).toList();
     return new SettingView(name, value, isPublic(definition), definition.secret(),
-            definition.secret() ? configured.contains(name) : null, definition.description(), definition.valueType(),
+            definition.secret() ? configured.contains(name) : null, definition.label(), definition.description(), definition.valueType(),
             definition.rules().allowedValues(), enumType, options);
   }
 
@@ -385,7 +385,7 @@ public class SettingService {
   }
 
   /**
-   * 按命名空间和名称分页查询配置。空分组表示全部配置，点号表示无命名空间的配置。
+   * 按命名空间及设置键或显示名称分页查询配置。空分组表示全部配置，点号表示无命名空间的配置。
    */
   public Pagination<SettingView> querySettings(@Nullable String name, @Nullable String group, Pageable pageable) {
     return querySettings(name, group, pageable, Locale.SIMPLIFIED_CHINESE);
@@ -403,7 +403,7 @@ public class SettingService {
   }
 
   /**
-   * 按命名空间和名称查询完整配置列表。省略分组时跨组查询，点号表示无命名空间的配置。
+   * 按命名空间及设置键或显示名称查询配置。省略分组时跨组查询，点号表示无命名空间的配置。
    */
   public List<SettingView> listSettings(@Nullable String name, @Nullable String group) {
     return listSettings(name, group, Locale.SIMPLIFIED_CHINESE);
@@ -414,8 +414,17 @@ public class SettingService {
     Snapshot current = snapshot;
     return current.values().entrySet().stream()
             .filter(entry -> group == null || group.isEmpty() || group.equals(settingGroup(entry.getKey())))
-            .filter(entry -> entry.getKey().toLowerCase(Locale.ROOT).contains(search))
+            .filter(entry -> matchesSetting(entry.getKey(), search))
             .map(entry -> settingView(entry.getKey(), entry.getValue(), locale, current.configured())).toList();
+  }
+
+  private boolean matchesSetting(String key, String search) {
+    if (key.toLowerCase(Locale.ROOT).contains(search)) {
+      return true;
+    }
+    SettingDefinition definition = definitions.find(key);
+    String label = definition == null ? null : definition.label();
+    return label != null && label.toLowerCase(Locale.ROOT).contains(search);
   }
 
   @Unmodifiable

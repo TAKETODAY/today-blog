@@ -32,6 +32,7 @@ import java.util.List;
  */
 public record SettingView(String name, @JsonInclude(Include.NON_NULL) @Nullable String value, boolean open,
         boolean secret, @JsonInclude(Include.NON_NULL) @Nullable Boolean configured,
+        @JsonInclude(Include.NON_NULL) @Nullable String label,
         @Nullable String description, SettingValueType valueType,
         @JsonInclude(Include.NON_EMPTY) List<String> allowedValues,
         @JsonInclude(Include.NON_NULL) @Nullable String enumType,

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Form, Input, InputNumber, message, Modal, Select, Switch } from 'antd';
+import { Form, Input, InputNumber, message, Modal, Select, Switch, Typography } from 'antd';
 import { showHttpErrorMessage } from '@/utils/error-handler';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 import { isTimeZone, SITE_TIME_ZONE } from '../../../../../common/site-settings';
@@ -167,7 +167,7 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
 
   return (
       <Modal
-          title={t('settings.editSetting')}
+          title={setting.label ? t('settings.editNamedSetting', { label: setting.label }) : t('settings.editSetting')}
           visible={visible}
           onCancel={onCancel}
           cancelButtonProps={{ disabled: saving }}
@@ -178,9 +178,14 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
           onOk={handleSave}
           confirmLoading={saving}
       >
+        {setting.description && (
+            <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
+              {setting.description}
+            </Typography.Paragraph>
+        )}
         <Form form={form} layout="vertical">
-          <Form.Item label={t('settings.settingName')}>
-            <Input value={setting.name} disabled/>
+          <Form.Item label={t('settings.settingKey')}>
+            <Typography.Text code copyable>{setting.name}</Typography.Text>
           </Form.Item>
           {secret ? <>
             <Form.Item label={t('settings.value')} name="secretAction">
@@ -225,9 +230,6 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
           ]}>
             {renderValueInput(setting)}
           </Form.Item>}
-          <Form.Item label={t('settings.description')}>
-            <Input.TextArea rows={3} value={setting.description ?? ''} readOnly/>
-          </Form.Item>
           <Form.Item label={t('settings.visibility')}>
             <Switch disabled checked={setting.open} checkedChildren={t('settings.public')} unCheckedChildren={t('settings.internal')}/>
           </Form.Item>

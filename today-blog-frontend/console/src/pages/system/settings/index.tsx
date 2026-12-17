@@ -153,8 +153,12 @@ const ConfigManagement: React.FC = () => {
         const separator = record.name.indexOf('.');
         const recordGroup = separator > 0 ? record.name.slice(0, separator) : UNGROUPED;
         return <>
+          {record.label && <Tooltip title={record.label}>
+            <Typography.Text strong ellipsis style={{ display: 'block' }}>{record.label}</Typography.Text>
+          </Tooltip>}
           <Tooltip title={record.name}>
-            <Typography.Text ellipsis style={{ display: 'block', fontFamily: 'monospace', fontSize: 13 }}>
+            <Typography.Text type={record.label ? 'secondary' : undefined} ellipsis
+                             style={{ display: 'block', fontFamily: 'monospace', fontSize: 13 }}>
               {record.name}
             </Typography.Text>
           </Tooltip>

@@ -70,6 +70,10 @@ class SiteDisplaySettingsTests {
     matches.extractingPath("$[?(@.name == 'site.timezone')].name").isEqualTo(List.of(SITE_TIME_ZONE));
     matches.extractingPath("$[?(@.name == 'maintenance.upgrade.healthTimeoutSeconds')].name")
             .isEqualTo(List.of("maintenance.upgrade.healthTimeoutSeconds"));
+    var byLabel = mvc.get().uri("/api/console/settings").param("name", "评论审核")
+            .assertThat().hasStatusOk().bodyJson();
+    byLabel.extractingPath("$[*].name").isEqualTo(List.of("comment.check"));
+    byLabel.extractingPath("$[0].label").isEqualTo("评论审核");
     mvc.get().uri("/api/console/settings?group=missing").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
   }
