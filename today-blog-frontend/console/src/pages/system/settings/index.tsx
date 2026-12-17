@@ -147,7 +147,7 @@ const ConfigManagement: React.FC = () => {
       fixed: md ? 'left' : undefined,
       title: t('settings.name'),
       key: 'name',
-      width: 220,
+      width: 150,
       ellipsis: true,
       render: (_, record) => {
         const separator = record.name.indexOf('.');
@@ -165,6 +165,15 @@ const ConfigManagement: React.FC = () => {
       },
     },
     {
+      title: t('settings.description'),
+      dataIndex: 'description',
+      key: 'description',
+      width: 240,
+      ellipsis: true,
+      hideInSearch: true,
+      render: (_, record) => record.description || <Tag>N/A</Tag>,
+    },
+    {
       title: t('settings.value'),
       key: 'value',
       width: 220,
@@ -177,15 +186,6 @@ const ConfigManagement: React.FC = () => {
         return record.name === PASSKEY ?
             <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text> : renderConfigValue(record)
       },
-    },
-    {
-      title: t('settings.description'),
-      dataIndex: 'description',
-      key: 'description',
-      width: 240,
-      ellipsis: true,
-      hideInSearch: true,
-      render: (_, record) => record.description || <Tag>N/A</Tag>,
     },
     {
       title: t('settings.visibility'),
