@@ -30,7 +30,8 @@ import java.util.List;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/16
  */
-public record SettingView(String name, @Nullable String value, boolean open,
+public record SettingView(String name, @JsonInclude(Include.NON_NULL) @Nullable String value, boolean open,
+        boolean secret, @JsonInclude(Include.NON_NULL) @Nullable Boolean configured,
         @Nullable String description, SettingValueType valueType,
         @JsonInclude(Include.NON_EMPTY) List<String> allowedValues,
         @JsonInclude(Include.NON_NULL) @Nullable String enumType,

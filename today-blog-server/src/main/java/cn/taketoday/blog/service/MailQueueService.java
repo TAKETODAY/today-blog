@@ -83,8 +83,15 @@ public class MailQueueService {
       return;
     }
     claim(mail);
+    MailSettings.Delivery delivery;
     try {
-      MailSettings.Delivery delivery = mailSettings.delivery();
+      delivery = mailSettings.delivery();
+    }
+    catch (RuntimeException ex) {
+      fail(mail, "SMTP 配置或凭据不可用");
+      return;
+    }
+    try {
       JavaMailSender sender = delivery == null ? beanFactory.getBean(JavaMailSender.class) : delivery.sender();
       String from = delivery == null ? this.from : delivery.from();
       sender.send(message -> {
@@ -102,11 +109,7 @@ public class MailQueueService {
       });
     }
     catch (Exception ex) {
-      mail.setStatus(MailStatus.FAILED);
-      mail.setLastError(StringUtils.truncate(
-              ex.getClass().getSimpleName() + ": " + ex.getMessage(), 4000));
-      update(mail);
-      log.error("邮件发送失败，记录 ID: [{}]", id, ex);
+      fail(mail, "SMTP 发送失败");
       return;
     }
     // SMTP 成功后的状态更新失败不应误标为发送失败。
@@ -114,6 +117,13 @@ public class MailQueueService {
     mail.setSentAt(Instant.now());
     mail.setLastError(null);
     update(mail);
+  }
+
+  private void fail(Mail mail, String reason) {
+    mail.setStatus(MailStatus.FAILED);
+    mail.setLastError(reason);
+    update(mail);
+    log.error("邮件发送失败，记录 ID: [{}]，原因: {}", mail.getId(), reason);
   }
 
   public Pagination<Mail> pagination(MailConditionForm form, Pageable pageable) {

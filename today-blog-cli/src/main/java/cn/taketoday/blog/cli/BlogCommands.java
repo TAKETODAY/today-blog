@@ -60,6 +60,9 @@ final class BlogCommands implements ApplicationRunner {
                                         DATABASE,ATTACHMENTS,WEBSITE,CONFIGURATION,RELEASE,OSS,LOGS
             backup-site --status        查看后台备份执行入口的就绪状态
             restore-site --help         从加密备份按模块恢复到新目录
+            settings migrate-secrets --offline  加密旧敏感值
+            settings rotate-secrets --offline   按活动密钥重加密敏感值
+            settings verify-secrets --offline   核验敏感值和密钥是否匹配
             --help                      显示帮助
           """;
 
@@ -95,6 +98,21 @@ final class BlogCommands implements ApplicationRunner {
     }
     else if (args[0].equals("data")) {
       data.run(java.util.Arrays.copyOfRange(args, 1, args.length));
+    }
+    else if (args.length == 3 && args[0].equals("settings") && args[2].equals("--offline")) {
+      var operation = switch (args[1]) {
+        case "migrate-secrets" -> SecretSettingsCommand.Operation.MIGRATE;
+        case "rotate-secrets" -> SecretSettingsCommand.Operation.ROTATE;
+        case "verify-secrets" -> SecretSettingsCommand.Operation.VERIFY;
+        default -> throw new IllegalArgumentException(USAGE);
+      };
+      try (var channel = FileChannel.open(root.resolve("upgrade.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
+              var lock = channel.tryLock()) {
+        if (lock == null || (service instanceof SystemdServiceControl systemd && systemd.running())) {
+          throw new IllegalStateException("请先停止所有 API 实例和其他写入方，并结束正在运行的运维任务");
+        }
+        SecretSettingsCommand.run(files, operation);
+      }
     }
     else if (args[0].equals("restore-site")) {
       new SiteRestore(files, packages).run(args);

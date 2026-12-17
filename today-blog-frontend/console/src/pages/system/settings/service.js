@@ -16,6 +16,7 @@
  */
 
 import { extractData, http } from '@/utils'
+import { getPasskeyAssertion } from '@/services/passkeys';
 
 export async function queryGroups() {
   return http.get('/api/console/settings/groups').then(extractData)
@@ -29,4 +30,23 @@ export async function querySettings({ group, name }) {
 
 export async function updateSetting(setting) {
   return http.put('/api/console/settings', setting)
+}
+
+export async function updateSecretSetting(change, password) {
+  const url = '/api/console/settings/secret';
+  const config = {
+    errorPresentation: 'local',
+    headers: { 'X-Today-Blog-Secret-Write': '1' },
+  };
+  if (password !== undefined) {
+    await http.put(url, { ...change, password }, config);
+    return true;
+  }
+  const result = await http.post(`${url}/options`, change, config);
+  if (result.status === 204) {
+    return false;
+  }
+  const assertion = JSON.stringify(await getPasskeyAssertion(result.data));
+  await http.put(url, { ...change, assertion }, config);
+  return true;
 }

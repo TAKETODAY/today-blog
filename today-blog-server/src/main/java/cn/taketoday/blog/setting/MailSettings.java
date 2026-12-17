@@ -19,17 +19,20 @@ package cn.taketoday.blog.setting;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
-import java.util.Map;
 import java.util.Properties;
 
-import cn.taketoday.blog.problem.CommonProblems;
-import cn.taketoday.blog.problem.ProblemException;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.stereotype.Component;
-import jakarta.mail.internet.AddressException;
-import jakarta.mail.internet.InternetAddress;
+
+import static cn.taketoday.blog.setting.MailSettingPolicy.AUTH;
+import static cn.taketoday.blog.setting.MailSettingPolicy.FROM;
+import static cn.taketoday.blog.setting.MailSettingPolicy.HOST;
+import static cn.taketoday.blog.setting.MailSettingPolicy.PASSWORD;
+import static cn.taketoday.blog.setting.MailSettingPolicy.PORT;
+import static cn.taketoday.blog.setting.MailSettingPolicy.SECURITY;
+import static cn.taketoday.blog.setting.MailSettingPolicy.USERNAME;
+import static cn.taketoday.blog.setting.MailSettingPolicy.text;
 
 /**
  * 从一次已提交的设置快照读取 SMTP 配置。
@@ -39,22 +42,6 @@ import jakarta.mail.internet.InternetAddress;
  */
 @Component
 public final class MailSettings {
-
-  private static final String PREFIX = "mail.smtp.";
-
-  private static final String HOST = PREFIX + "host";
-
-  private static final String PORT = PREFIX + "port";
-
-  private static final String SECURITY = PREFIX + "security";
-
-  private static final String AUTH = PREFIX + "auth";
-
-  private static final String USERNAME = PREFIX + "username";
-
-  private static final String PASSWORD = PREFIX + "password";
-
-  private static final String FROM = PREFIX + "from";
 
   private final SettingService settings;
 
@@ -66,19 +53,24 @@ public final class MailSettings {
    * 未设置 SMTP 主机时，继续使用部署提供的邮件配置。
    */
   public @Nullable Delivery delivery() {
-    var values = settings.effectiveValues(PREFIX);
-    String host = values.getOrDefault(HOST, "").strip();
+    var snapshot = settings.readSnapshot(PASSWORD);
+    String host = text(snapshot::value, HOST).strip();
     if (host.isEmpty()) {
       return null;
     }
 
-    SmtpSecurity security = SmtpSecurity.fromValue(values.get(SECURITY));
-    boolean auth = Boolean.parseBoolean(values.get(AUTH));
-    String username = values.getOrDefault(USERNAME, "").strip();
-    String password = values.getOrDefault(PASSWORD, "");
-    String from = values.getOrDefault(FROM, "").strip();
-    if (auth && !hasCredentials(username, password)) {
-      throw new IllegalStateException("SMTP 认证需要用户名和密码");
+    SmtpSecurity security = SmtpSecurity.fromValue(snapshot.value(SECURITY));
+    boolean auth = Boolean.parseBoolean(snapshot.value(AUTH));
+    String username = text(snapshot::value, USERNAME).strip();
+    String from = text(snapshot::value, FROM).strip();
+    int port = Integer.parseInt(snapshot.value(PORT));
+    if (auth) {
+      if (security == SmtpSecurity.NONE) {
+        throw new IllegalStateException("SMTP 认证要求使用 TLS");
+      }
+      if (username.isBlank()) {
+        throw new IllegalStateException("SMTP 认证需要用户名和密码");
+      }
     }
 
     var properties = new Properties();
@@ -93,64 +85,13 @@ public final class MailSettings {
 
     var sender = new JavaMailSenderImpl();
     sender.setHost(host);
-    sender.setPort(Integer.parseInt(values.get(PORT)));
+    sender.setPort(port);
     if (auth) {
       sender.setUsername(username);
-      sender.setPassword(password);
+      sender.setPassword(snapshot.secret());
     }
     sender.setJavaMailProperties(properties);
     return new Delivery(sender, from.isEmpty() ? username : from);
-  }
-
-  static boolean isPrivate(String name) {
-    return name.toLowerCase(Locale.ROOT).startsWith(PREFIX);
-  }
-
-  static boolean isPassword(String name) {
-    return PASSWORD.equalsIgnoreCase(name);
-  }
-
-  static void validate(String name, @Nullable String value) {
-    if (value == null) {
-      return;
-    }
-    boolean valid = switch (name.toLowerCase(Locale.ROOT)) {
-      case HOST -> value.strip().matches("[a-zA-Z0-9._:%\\[\\]-]{0,253}");
-      case FROM -> validFrom(value.strip());
-      default -> true;
-    };
-    if (!valid) {
-      throw new ProblemException(CommonProblems.INVALID_REQUEST);
-    }
-  }
-
-  static void validateCredentials(Map<String, String> settings) {
-    if (!value(settings, HOST).isBlank() && Boolean.parseBoolean(value(settings, AUTH))
-            && !hasCredentials(value(settings, USERNAME), value(settings, PASSWORD))) {
-      throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.smtp.credentials_required");
-    }
-  }
-
-  private static boolean hasCredentials(String username, String password) {
-    return !username.isBlank() && !password.isEmpty();
-  }
-
-  private static String value(Map<String, String> settings, String name) {
-    String value = settings.get(name);
-    return value == null ? "" : value;
-  }
-
-  private static boolean validFrom(String value) {
-    if (value.isEmpty()) {
-      return true;
-    }
-    try {
-      new InternetAddress(value, true).validate();
-      return true;
-    }
-    catch (AddressException ex) {
-      return false;
-    }
   }
 
   public record Delivery(JavaMailSender sender, String from) {

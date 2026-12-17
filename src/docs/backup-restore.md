@@ -63,6 +63,8 @@ sudo systemctl list-timers today-blog-site-backup.timer
 
 ## 隔离恢复演练
 
+敏感设置的密钥不得纳入 `source.*` 文件或目录。使用自定义密钥路径时，在 `site-backup.properties` 用 `settingsKeyFile` 声明该路径，供备份预检拒绝包含密钥的来源。密钥通过独立渠道恢复；导入数据库后，在隔离环境使用对应版本的 CLI 执行 `today-blog settings verify-secrets --offline`，启动后再用测试收件地址验证发信。详细步骤见[敏感设置密钥](deployment.md#敏感设置密钥)。
+
 只使用新建隔离 Linux 主机、空且独立的 MySQL 实例；如需演练 OSS 文件访问，另用测试 OSS 桶。网络默认阻止访问生产 DB、生产 OSS、邮件和其他写入型依赖；不要在生产环境试跑任何导入或安装命令。
 
 以下步骤针对完整本地站点范围。部分备份同样要先解密、校验并检查清单，再仅在隔离环境恢复归档中确实存在的内容；不要把不同时间采集的数据库和文件拼成一致性恢复点。

@@ -51,6 +51,8 @@ final class SettingDefinitions {
 
   private final Map<String, SettingDefinition> definitions = new TreeMap<>();
 
+  private final Map<String, SettingDefinition> declaredDefinitions = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+
   SettingDefinitions() {
     try {
       var resources = SettingDefinitions.class.getClassLoader().getResources(DEFINITIONS);
@@ -79,6 +81,15 @@ final class SettingDefinitions {
     return definitions.get(name);
   }
 
+  @Nullable SettingDefinition findSecret(String name) {
+    SettingDefinition definition = findDeclared(name);
+    return definition != null && definition.secret() ? definition : null;
+  }
+
+  @Nullable SettingDefinition findDeclared(String name) {
+    return declaredDefinitions.get(name);
+  }
+
   private void readDefinitions(Map<?, ?> groups, URL resource) {
     for (var groupEntry : groups.entrySet()) {
       if ("$schema".equals(groupEntry.getKey())) {
@@ -98,7 +109,7 @@ final class SettingDefinitions {
         if (key.isBlank() || !group.equals(SettingService.settingGroup(name))) {
           throw new IllegalArgumentException("Invalid setting name: " + name + " in " + resource);
         }
-        if (definitions.containsKey(name)) {
+        if (declaredDefinitions.containsKey(name)) {
           throw new IllegalArgumentException("Duplicate setting definition: " + name + " in " + resource);
         }
         if (!settingFields.containsKey("defaultValue")) {
@@ -113,8 +124,9 @@ final class SettingDefinitions {
           throw new IllegalArgumentException("Invalid secret flag: " + name + " in " + resource);
         }
         boolean open = Boolean.TRUE.equals(publicFlag);
-        if (open && Boolean.TRUE.equals(secretFlag)) {
-          throw new IllegalArgumentException("Secret setting cannot be public: " + name + " in " + resource);
+        boolean secret = Boolean.TRUE.equals(secretFlag);
+        if (secret && (open || settingFields.get("defaultValue") != null)) {
+          throw new IllegalArgumentException("Secret setting cannot be public or have a non-null default: " + name + " in " + resource);
         }
         if (!(settingFields.get("valueType") instanceof String valueType)) {
           throw new IllegalArgumentException("Invalid valueType: " + name + " in " + resource);
@@ -122,13 +134,17 @@ final class SettingDefinitions {
         try {
           SettingValueType type = SettingValueType.fromDefinition(valueType);
           SettingValueRules rules = SettingValueRules.forDefinition(settingFields, type);
-          if (type == SettingValueType.enumeration && !(settingFields.get("defaultValue") instanceof String)) {
+          if (!secret && type == SettingValueType.enumeration && !(settingFields.get("defaultValue") instanceof String)) {
             throw new IllegalArgumentException("Enum settings require a string defaultValue");
           }
           String defaultValue = scalar(settingFields.get("defaultValue"));
-          rules.validate(name, type, defaultValue);
-          definitions.put(name, new SettingDefinition(name, defaultValue, open,
-                  scalar(settingFields.get("description")), type, rules, (String) settingFields.get("enumType")));
+          if (!secret) {
+            rules.validate(name, type, defaultValue);
+          }
+          var definition = new SettingDefinition(name, defaultValue, open, secret,
+                  scalar(settingFields.get("description")), type, rules, (String) settingFields.get("enumType"));
+          declaredDefinitions.put(name, definition);
+          definitions.put(name, definition);
         }
         catch (IllegalArgumentException | ProblemException ex) {
           throw new IllegalArgumentException("Invalid definition for " + name + " in " + resource, ex);

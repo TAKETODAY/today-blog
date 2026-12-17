@@ -60,6 +60,8 @@ public final class SiteBackup {
 
   private static final Path DEV_NULL = Path.of("/dev/null");
 
+  private static final Path SETTINGS_KEYS = Path.of("/etc/today-blog/settings.keys");
+
   private final UpgradeFiles files;
 
   private final UpgradePackage packages;
@@ -313,6 +315,11 @@ public final class SiteBackup {
       var keys = sources(context.settings());
       for (String key : keys) {
         Path source = path(context.settings(), key);
+        String configuredKeys = context.settings().getProperty("settingsKeyFile", System.getenv("TODAY_BLOG_SETTINGS_KEY_FILE"));
+        if (overlaps(source, SETTINGS_KEYS) || (configuredKeys != null && !configuredKeys.isBlank()
+                && overlaps(source, Path.of(configuredKeys).toAbsolutePath().normalize()))) {
+          throw new IOException("备份来源不得包含敏感设置密钥文件: " + key);
+        }
         if (!key.substring(7).matches("[a-z0-9][a-z0-9_-]*") || overlaps(source, context.stage().getParent())
                 || overlaps(source, installRoot) || !source.toRealPath().equals(source)) {
           throw new IOException("网站文件来源无效: " + key);

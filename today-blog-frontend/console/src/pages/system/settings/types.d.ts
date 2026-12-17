@@ -15,6 +15,8 @@ export interface SettingEnumOption {
 
 // 配置项数据结构
 export interface SettingItem {
+  secret?: boolean;
+  configured?: boolean;
   name: string;
   value: string | null;
   valueType: SettingValueType;

@@ -9,7 +9,7 @@ const passkeyHttp = {
   post: (url: string, data?: unknown) => http.post(url, data, localErrors),
 };
 
-export { supportsPasskeys } from '../../../common/passkeys';
+export { getPasskeyAssertion, supportsPasskeys } from '../../../common/passkeys';
 
 export type Passkey = {
   id: number;

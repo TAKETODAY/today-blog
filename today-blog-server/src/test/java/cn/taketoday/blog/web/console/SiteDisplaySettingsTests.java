@@ -125,22 +125,15 @@ class SiteDisplaySettingsTests {
   }
 
   @Test
-  void smtpPasswordCanBeSavedButIsNeverReturnedBySettingsEndpoints() {
-    String key = "mail.smtp.password";
-    try {
-      mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
-              .content("""
-                      {"name":"mail.smtp.password","value":"test-app-password","open":true}
-                      """).assertThat().hasStatusOk();
-      var password = mvc.get().uri("/api/console/settings?group=mail&name=smtp.password").assertThat().hasStatusOk().bodyJson();
-      password.extractingPath("$[0].value").isEqualTo("");
-      password.extractingPath("$[0].open").isEqualTo(false);
-      mvc.get().uri("/api/settings").assertThat().hasStatusOk()
-              .bodyJson().doesNotHavePath("$['mail.smtp.password']");
-    }
-    finally {
-      update(key, "").assertThat().hasStatusOk();
-    }
+  void ordinarySettingsEndpointsCannotWriteOrExposeSecrets() {
+    update("mail.smtp.password", "blocked").assertThat().hasStatus(400);
+    var password = mvc.get().uri("/api/console/settings?group=mail&name=smtp.password").assertThat().hasStatusOk().bodyJson();
+    password.doesNotHavePath("$[0].value");
+    password.extractingPath("$[0].open").isEqualTo(false);
+    password.extractingPath("$[0].secret").isEqualTo(true);
+    password.extractingPath("$[0].configured").isEqualTo(false);
+    mvc.get().uri("/api/settings").assertThat().hasStatusOk()
+            .bodyJson().doesNotHavePath("$['mail.smtp.password']");
   }
 
   @Test

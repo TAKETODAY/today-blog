@@ -72,7 +72,7 @@ class MailQueueServiceTests {
     ArgumentCaptor<Mail> failed = ArgumentCaptor.forClass(Mail.class);
     verify(entityManager, times(2)).updateById(failed.capture(), any(PropertyUpdateStrategy.class));
     assertThat(failed.getAllValues().getLast().getStatus()).isEqualTo(MailStatus.FAILED);
-    assertThat(failed.getAllValues().getLast().getLastError()).contains("SMTP unavailable");
+    assertThat(failed.getAllValues().getLast().getLastError()).isEqualTo("SMTP 发送失败");
     assertThat(failed.getAllValues().getLast().getAttempts()).isEqualTo(1);
 
     queue.retry(1L);

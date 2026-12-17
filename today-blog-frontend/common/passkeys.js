@@ -41,7 +41,10 @@ export async function signInWithPasskey(http) {
   if (result.status === 204) {
     return null;
   }
-  const { publicKey: options } = result.data;
+  return (await http.post(`${base}/login`, await getPasskeyAssertion(result.data))).data;
+}
+
+export async function getPasskeyAssertion({ publicKey: options }) {
   const credential = await navigator.credentials.get({
     publicKey: {
       ...options,
@@ -53,7 +56,7 @@ export async function signInWithPasskey(http) {
     throw new DOMException('No credential selected', 'NotAllowedError');
   }
   const response = credential.response;
-  return (await http.post(`${base}/login`, {
+  return {
     ...envelope(credential),
     response: {
       clientDataJSON: encode(response.clientDataJSON),
@@ -61,7 +64,7 @@ export async function signInWithPasskey(http) {
       signature: encode(response.signature),
       userHandle: response.userHandle ? encode(response.userHandle) : null,
     },
-  })).data;
+  };
 }
 
 export async function addPasskey(http, name, password) {

@@ -10,7 +10,6 @@ import { SettingGroup, SettingItem } from './types';
 import { applySiteSettings } from '@/utils/site-display';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 import { SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
-import { SMTP_PASSWORD } from './mailSettings';
 import ColumnResizeHandle from './ColumnResizeHandle';
 
 type SettingsColumn = ProColumns<SettingItem> & { key: string; width: number; title: string };
@@ -172,8 +171,8 @@ const ConfigManagement: React.FC = () => {
       ellipsis: true,
       hideInSearch: true,
       render: (_, record) => {
-        if (record.name === SMTP_PASSWORD) {
-          return <Typography.Text type="secondary">{t('settings.smtp.passwordHidden')}</Typography.Text>;
+        if (record.secret) {
+          return <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>;
         }
         return record.name === PASSKEY ?
             <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text> : renderConfigValue(record)

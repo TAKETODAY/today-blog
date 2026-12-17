@@ -55,6 +55,9 @@ tasks.named('infraJar') {
 }
 
 processResources {
+  from(project(':today-blog-server').file('src/main/resources/META-INF/today-blog/settings.json')) {
+    into 'META-INF/today-blog'
+  }
   from(project(':today-blog-server').file('src/main/resources/db/migration')) {
     include 'v*.sql'
     into 'db/migration'

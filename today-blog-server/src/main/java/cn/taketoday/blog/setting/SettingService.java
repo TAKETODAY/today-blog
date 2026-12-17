@@ -19,9 +19,11 @@ package cn.taketoday.blog.setting;
 
 import org.jspecify.annotations.Nullable;
 
-import java.time.ZoneId;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -62,8 +64,6 @@ public class SettingService {
 
   public static final String SITE_TIME_ZONE = "site.timezone";
 
-  private static final Set<String> SITE_TIME_ZONES = ZoneId.getAvailableZoneIds();
-
   private final BeanFactory beanFactory;
 
   private final SettingDefinitions definitions = new SettingDefinitions();
@@ -74,18 +74,25 @@ public class SettingService {
 
   private final ConfigurableEnvironment environment;
 
+  private final @Nullable String keyFile;
+
+  private final List<SettingPolicy> policies;
+
   private final ApplicationEventPublisher eventPublisher;
 
   private final SettingsPropertySource settingsPropertySource = new SettingsPropertySource("settingsMap", this);
 
   private final List<SettingGroup> settingGroups;
 
-  private volatile Map<String, String> effectiveValues;
+  private volatile Snapshot snapshot;
 
   public SettingService(BeanFactory beanFactory, ConfigurableEnvironment environment, ApplicationEventPublisher eventPublisher,
-          EntityManager entityManager, PlatformTransactionManager transactionManager) {
+          EntityManager entityManager, PlatformTransactionManager transactionManager, List<SettingPolicy> policies) {
     this.beanFactory = beanFactory;
     this.environment = environment;
+    // 在数据库 PropertySource 注册前读取部署配置。
+    this.keyFile = environment.getProperty("settings.secret.key-file");
+    this.policies = List.copyOf(policies);
     this.eventPublisher = eventPublisher;
     this.entityManager = entityManager;
     this.transaction = new TransactionTemplate(transactionManager);
@@ -94,8 +101,8 @@ public class SettingService {
     for (SettingDefinition definition : definitions.entries()) {
       validateValue(definition.name(), definition.defaultValue());
     }
-    this.effectiveValues = mergeValues(readOverrides());
-    this.settingGroups = createSettingGroups(effectiveValues.keySet());
+    this.snapshot = snapshot(readOverrides());
+    this.settingGroups = createSettingGroups(snapshot.values().keySet());
     environment.getPropertySources().addLast(settingsPropertySource);
     onUpdate();
   }
@@ -109,14 +116,39 @@ public class SettingService {
     return settingsPropertySource.settingsMap.get(name);
   }
 
-  Map<String, String> effectiveValues(String prefix) {
-    var values = new HashMap<String, String>();
-    effectiveValues.forEach((name, value) -> {
-      if (name.startsWith(prefix) && value != null) {
-        values.put(name, value);
+  ReadSnapshot readSnapshot(String secretName) {
+    SettingDefinition definition = requireSecret(secretName);
+    var overrides = readOverrides();
+    return new ReadSnapshot(mergeValues(overrides), definition.name(), storedValue(overrides, definition.name()));
+  }
+
+  final class ReadSnapshot {
+
+    private final Map<String, String> values;
+
+    private final String secretName;
+
+    private final @Nullable String stored;
+
+    private ReadSnapshot(Map<String, String> values, String secretName, @Nullable String stored) {
+      this.values = values;
+      this.secretName = secretName;
+      this.stored = stored;
+    }
+
+    @Nullable String value(String name) {
+      return values.get(name);
+    }
+
+    String secret() {
+      if (stored == null) {
+        throw new IllegalStateException("敏感设置尚未设置");
       }
-    });
-    return values;
+      if (!SecretSettingsCipher.hasEnvelope(stored)) {
+        throw new IllegalStateException("敏感设置需要迁移");
+      }
+      return cipher().decrypt(secretName, stored);
+    }
   }
 
   @Unmodifiable
@@ -138,59 +170,128 @@ public class SettingService {
     if (settings.isEmpty()) {
       return;
     }
-    effectiveValues = transaction.execute(status -> {
+    snapshot = transaction.execute(status -> {
       var overrides = readOverrides();
       var current = mergeValues(overrides);
-      boolean smtpChanged = false;
       for (var entry : settings.entrySet()) {
         String name = entry.getKey();
         String value = entry.getValue();
-        if (name == null || value == null || !current.containsKey(name)) {
+        if (name == null || value == null || !current.containsKey(name) || definitions.findSecret(name) != null) {
           throw new ProblemException(CommonProblems.INVALID_REQUEST);
         }
-        SettingDefinition definition = definitions.find(name);
-        // 继续校验历史数据中使用不同大小写保存的语言和 SMTP 设置。
-        if (definition == null && (SITE_LOCALE.equalsIgnoreCase(name) || MailSettings.isPrivate(name))) {
-          definition = definitions.find(name.toLowerCase(Locale.ROOT));
-        }
+        SettingDefinition definition = definitions.findDeclared(name);
         if (definition != null) {
           definition.rules().validate(definition.name(), definition.valueType(), value);
         }
         validateValue(name, value);
         current.put(name, value);
-        smtpChanged |= MailSettings.isPrivate(name);
       }
-      if (smtpChanged) {
-        MailSettings.validateCredentials(current);
-      }
+      validateChanges(Set.copyOf(settings.keySet()), new Snapshot(current, configuredSecrets(overrides)));
       for (var entry : settings.entrySet()) {
         String name = entry.getKey();
         Setting existing = overrides.get(name);
         if (existing != null) {
-          entityManager.updateById(new Setting(existing.getName(), entry.getValue()));
+          overrides.put(name, new Setting(existing.getName(), entry.getValue()));
+          entityManager.updateById(overrides.get(name));
         }
         else {
-          entityManager.persist(new Setting(name, entry.getValue()));
+          overrides.put(name, new Setting(name, entry.getValue()));
+          entityManager.persist(overrides.get(name));
         }
       }
-      return current;
+      return snapshot(overrides);
     });
     onUpdate();
   }
 
+  SettingDefinition requireSecret(String name) {
+    SettingDefinition definition = definitions.findSecret(name);
+    if (definition == null || !name.equals(definition.name())) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
+    return definition;
+  }
+
+  /**
+   * 保存已通过后台身份确认的敏感设置；null 表示显式清除。
+   */
+  synchronized void changeSecret(String name, @Nullable String value) {
+    SettingDefinition definition = requireSecret(name);
+    if (value != null) {
+      if (value.isEmpty() || value.length() > SecretSettingsCipher.MAX_VALUE_BYTES
+              || value.getBytes(StandardCharsets.UTF_8).length > SecretSettingsCipher.MAX_VALUE_BYTES) {
+        throw new ProblemException(CommonProblems.INVALID_REQUEST);
+      }
+      definition.rules().validate(name, definition.valueType(), value);
+      validateValue(name, value);
+    }
+    snapshot = transaction.execute(status -> {
+      var overrides = readOverrides();
+      Set<String> configured = configuredSecrets(overrides);
+      if (value == null) {
+        configured.remove(name);
+      }
+      else {
+        configured.add(name);
+      }
+      validateChanges(Set.of(name), new Snapshot(mergeValues(overrides), configured));
+      Setting existing = overrides.get(name);
+      if (value == null) {
+        if (existing != null) {
+          entityManager.delete(Setting.class, existing.getName());
+          overrides.remove(name);
+        }
+      }
+      else {
+        String encrypted;
+        try {
+          encrypted = cipher().encrypt(name, value);
+        }
+        catch (IllegalStateException ex) {
+          throw ProblemException.of(CommonProblems.INTERNAL_ERROR, "setting.secret.unavailable");
+        }
+        var saved = new Setting(existing == null ? name : existing.getName(), encrypted);
+        if (existing == null) {
+          entityManager.persist(saved);
+        }
+        else {
+          entityManager.updateById(saved);
+        }
+        overrides.put(name, saved);
+      }
+      return snapshot(overrides);
+    });
+    onUpdate();
+  }
+
+  private void validateChanges(Set<String> names, Snapshot proposed) {
+    for (SettingPolicy policy : policies) {
+      policy.validateChanges(names, proposed);
+    }
+  }
+
+  private SecretSettingsCipher cipher() {
+    try {
+      return SecretSettingsCipher.load(keyFile == null ? SecretSettingsCipher.configuredKeyFile() : Path.of(keyFile));
+    }
+    catch (IllegalArgumentException ex) {
+      throw new IllegalStateException("敏感设置或密钥不可用");
+    }
+  }
+
   private Map<String, Setting> readOverrides() {
     var overrides = new TreeMap<String, Setting>();
-    var declaredNames = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
-    for (SettingDefinition definition : definitions.entries()) {
-      declaredNames.put(definition.name(), definition.name());
-    }
     for (Setting setting : entityManager.find(Setting.class)) {
       overrides.put(setting.getName(), setting);
     }
     // 旧表可能以不同的大小写保存了已声明的键，保留原来的数据库主键。
     for (Setting setting : List.copyOf(overrides.values())) {
       String name = setting.getName();
-      String declaredName = declaredNames.get(name);
+      SettingDefinition definition = definitions.findDeclared(name);
+      String declaredName = definition == null ? null : definition.name();
+      if (definition != null && definition.secret() && !name.equals(declaredName) && overrides.containsKey(declaredName)) {
+        throw new IllegalStateException("敏感设置存在多个大小写变体: " + declaredName);
+      }
       if (declaredName != null && !declaredName.equals(name) && !overrides.containsKey(declaredName)) {
         overrides.put(declaredName, overrides.remove(name));
       }
@@ -203,35 +304,67 @@ public class SettingService {
     for (SettingDefinition definition : definitions.entries()) {
       values.put(definition.name(), definition.defaultValue());
     }
-    overrides.forEach((name, setting) -> values.put(name, setting.getValue()));
+    overrides.forEach((name, setting) -> {
+      if (definitions.findSecret(name) == null) {
+        values.put(name, setting.getValue());
+      }
+    });
     return values;
   }
 
-  private static void validateValue(String name, @Nullable String value) {
-    if (MailSettings.isPrivate(name)) {
-      MailSettings.validate(name, value);
+  private Snapshot snapshot(Map<String, Setting> overrides) {
+    return new Snapshot(Collections.unmodifiableMap(mergeValues(overrides)), Set.copyOf(configuredSecrets(overrides)));
+  }
+
+  private Set<String> configuredSecrets(Map<String, Setting> overrides) {
+    var configured = new HashSet<String>();
+    overrides.forEach((name, setting) -> {
+      if (definitions.findSecret(name) != null && storedValue(overrides, name) != null) {
+        configured.add(name);
+      }
+    });
+    return configured;
+  }
+
+  private static @Nullable String storedValue(Map<String, Setting> overrides, String name) {
+    Setting setting = overrides.get(name);
+    String value = setting == null ? null : setting.getValue();
+    return value == null || value.isEmpty() ? null : value;
+  }
+
+  private record Snapshot(Map<String, String> values, Set<String> configured) implements SettingPolicy.Values {
+
+    @Override
+    public @Nullable String value(String name) {
+      return values.get(name);
     }
-    else if (SITE_TIME_ZONE.equalsIgnoreCase(name) && (value == null || !SITE_TIME_ZONES.contains(value))) {
-      throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.site_timezone.invalid");
+
+    @Override
+    public boolean configured(String name) {
+      return configured.contains(name);
     }
   }
 
-  private static boolean isPublic(String name, @Nullable SettingDefinition definition) {
-    return definition != null && definition.open() && !MailSettings.isPrivate(name);
+  private void validateValue(String name, @Nullable String value) {
+    for (SettingPolicy policy : policies) {
+      policy.validateValue(name, value);
+    }
   }
 
-  private SettingView settingView(String name, @Nullable String value, Locale locale) {
+  private static boolean isPublic(@Nullable SettingDefinition definition) {
+    return definition != null && definition.open() && !definition.secret();
+  }
+
+  private SettingView settingView(String name, @Nullable String value, Locale locale, Set<String> configured) {
     SettingDefinition definition = definitions.find(name);
-    if (MailSettings.isPassword(name)) {
-      value = "";
-    }
     if (definition == null) {
-      return new SettingView(name, value, false, null, SettingValueType.string, List.of(), null, List.of());
+      return new SettingView(name, value, false, false, null, null, SettingValueType.string, List.of(), null, List.of());
     }
     String enumType = definition.enumType();
     List<SettingEnumType.Option> options = enumType == null ? List.of()
             : SettingEnumType.choices(enumType).stream().map(choice -> choice.option(locale)).toList();
-    return new SettingView(name, value, isPublic(name, definition), definition.description(), definition.valueType(),
+    return new SettingView(name, value, isPublic(definition), definition.secret(),
+            definition.secret() ? configured.contains(name) : null, definition.description(), definition.valueType(),
             definition.rules().allowedValues(), enumType, options);
   }
 
@@ -278,10 +411,11 @@ public class SettingService {
 
   public List<SettingView> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
     String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
-    return effectiveValues.entrySet().stream()
+    Snapshot current = snapshot;
+    return current.values().entrySet().stream()
             .filter(entry -> group == null || group.isEmpty() || group.equals(settingGroup(entry.getKey())))
             .filter(entry -> entry.getKey().toLowerCase(Locale.ROOT).contains(search))
-            .map(entry -> settingView(entry.getKey(), entry.getValue(), locale)).toList();
+            .map(entry -> settingView(entry.getKey(), entry.getValue(), locale, current.configured())).toList();
   }
 
   @Unmodifiable
@@ -323,13 +457,13 @@ public class SettingService {
     public synchronized void updateCache() {
       var settingsMap = new HashMap<String, String>();
       var publicSettingsMap = new HashMap<String, String>();
-      for (var entry : source.effectiveValues.entrySet()) {
+      for (var entry : source.snapshot.values().entrySet()) {
         String name = entry.getKey();
-        if (MailSettings.isPassword(name)) {
+        if (source.definitions.findSecret(name) != null) {
           continue;
         }
         settingsMap.put(name, entry.getValue());
-        if (isPublic(name, source.definitions.find(name))) {
+        if (isPublic(source.definitions.find(name))) {
           publicSettingsMap.put(name, entry.getValue());
         }
       }

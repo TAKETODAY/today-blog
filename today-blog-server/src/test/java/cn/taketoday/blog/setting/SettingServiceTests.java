@@ -21,7 +21,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -51,6 +56,9 @@ import static org.mockito.Mockito.when;
  * @since 4.0 2026/12/09
  */
 class SettingServiceTests {
+
+  @TempDir
+  Path temp;
 
   static MariaDB database;
 
@@ -129,28 +137,37 @@ class SettingServiceTests {
   }
 
   @Test
-  void persistsPrivateSmtpSettingsAndUsesUpdatesForNextDelivery() {
+  void persistsPrivateSmtpSettingsAndUsesUpdatesForNextDelivery() throws Exception {
+    Path keys = temp.toRealPath().resolve("settings.keys");
+    Files.createFile(keys, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+    Files.writeString(keys, "active=test\nkey.test=" + Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[32]) + "\n");
+    keyFile = keys.toString();
     var service = startService();
     var mail = new MailSettings(service);
     assertThat(mail.delivery()).isNull();
 
+    service.changeSecret("mail.smtp.password", "smtp-test-one");
     service.update(Map.of("mail.smtp.host", "smtp.example.test", "mail.smtp.port", "587",
-            "mail.smtp.security", "starttls", "mail.smtp.username", "blog@example.test",
-            "mail.smtp.password", "test-app-password"));
+            "mail.smtp.security", "starttls", "mail.smtp.username", "blog@example.test"));
     var delivery = mail.delivery();
     var sender = (JavaMailSenderImpl) delivery.sender();
     assertThat(sender.getHost()).isEqualTo("smtp.example.test");
     assertThat(sender.getPort()).isEqualTo(587);
     assertThat(sender.getUsername()).isEqualTo("blog@example.test");
-    assertThat(sender.getPassword()).isEqualTo("test-app-password");
+    assertThat(sender.getPassword()).isEqualTo("smtp-test-one");
     assertThat(sender.getJavaMailProperties()).containsEntry("mail.smtp.starttls.required", "true");
     assertThat(delivery.from()).isEqualTo("blog@example.test");
 
     assertThatThrownBy(() -> service.update(Map.of("mail.smtp.port", "65536"))).isInstanceOf(ProblemException.class);
+    assertThatThrownBy(() -> service.update(Map.of("mail.smtp.security", "none")))
+            .isInstanceOf(ProblemException.class);
 
-    service.update(Map.of("mail.smtp.from", "notify@example.test", "mail.smtp.password", "new-app-password"));
+    service.update(Map.of("mail.smtp.from", "notify@example.test"));
+    service.changeSecret("mail.smtp.password", "smtp-test-two");
+    String stored = entities.findById(Setting.class, "mail.smtp.password").getValue();
+    assertThat(stored).startsWith("enc:v1:test:").doesNotContain("smtp-test-two");
     assertThat(mail.delivery().from()).isEqualTo("notify@example.test");
-    assertThat(((JavaMailSenderImpl) mail.delivery().sender()).getPassword()).isEqualTo("new-app-password");
+    assertThat(((JavaMailSenderImpl) mail.delivery().sender()).getPassword()).isEqualTo("smtp-test-two");
 
     var restored = startService();
     assertThat(restored.getSettingsMap()).doesNotContainKey("mail.smtp.password");
@@ -158,13 +175,24 @@ class SettingServiceTests {
     assertThat(restored.settings()).filteredOn(setting -> "mail.smtp.password".equals(setting.name()))
             .singleElement().satisfies(setting -> {
               assertThat(setting.open()).isFalse();
-              assertThat(setting.value()).isEmpty();
+              assertThat(setting.value()).isNull();
+              assertThat(setting.configured()).isTrue();
             });
     assertThat(((JavaMailSenderImpl) new MailSettings(restored).delivery().sender()).getPassword())
-            .isEqualTo("new-app-password");
+            .isEqualTo("smtp-test-two");
+
+    service.update(Map.of("mail.smtp.host", "another.example.test"));
+    assertThat(((JavaMailSenderImpl) mail.delivery().sender()).getHost()).isEqualTo("another.example.test");
+    jdbc.update("update t_setting set value = ? where name = ?", "none", "mail.smtp.security");
+    assertThatThrownBy(mail::delivery).isInstanceOf(IllegalStateException.class).hasMessageContaining("TLS");
+    jdbc.update("update t_setting set value = ? where name = ?", "starttls", "mail.smtp.security");
+    Files.delete(keys);
+    assertThatThrownBy(mail::delivery).isInstanceOf(IllegalStateException.class).hasMessageContaining("密钥不可用");
 
     service.update(Map.of("mail.smtp.host", ""));
     assertThat(mail.delivery()).isNull();
+    service.changeSecret("mail.smtp.password", null);
+    assertThat(entities.findById(Setting.class, "mail.smtp.password")).isNull();
   }
 
   @Test
@@ -222,12 +250,16 @@ class SettingServiceTests {
     assertThat(restored.querySettings(null, "site", pageable).getData()).isEmpty();
   }
 
+  private String keyFile;
+
   private SettingService startService() {
     BeanFactory beans = mock(BeanFactory.class);
     when(beans.getAnnotatedBeans(SettingBinding.class)).thenReturn(List.of());
     ConfigurableEnvironment environment = mock(ConfigurableEnvironment.class);
+    when(environment.getProperty("settings.secret.key-file")).thenReturn(keyFile);
     when(environment.getPropertySources()).thenReturn(mock(PropertySources.class));
     ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
-    return new SettingService(beans, environment, publisher, entities, transactions);
+    return new SettingService(beans, environment, publisher, entities, transactions,
+            List.of(new MailSettingPolicy(), new SiteDisplaySettingPolicy()));
   }
 }

@@ -217,6 +217,25 @@ systemd 模式由 `today-blog.service` 以 `today` 身份运行 API，异常退�
 会清除，需要长期维护时请在服务重启后重新开启。健康检查仍返回 `UP:<build>`，维护状态不会
 阻止新版本验收。
 
+### 敏感设置密钥
+
+`secret: true` 的设置以 AES-GCM 密文保存。后台只显示设置状态；设置、替换或清除时需要当前博主密码或 Passkey。此机制保护单独泄露的数据库或备份；持有应用进程权限或解密密钥的一方仍能读取凭据。
+
+每个站点使用独立的 32 字节随机密钥（无填充 Base64URL）。默认文件为 `/etc/today-blog/settings.keys`，包含 `active=<密钥 ID>` 和一行或多行 `key.<密钥 ID>=<密钥>`。密钥 ID 不得重复使用。systemd 推荐通过 `LoadCredential=settings.keys:/etc/today-blog/settings.keys` 交给服务（源文件 root 所有、`0600`）；直接读取时仅授权 API 运行组读取（`0640`）。API 和 CLI 可用 `TODAY_BLOG_SETTINGS_KEY_FILE` 指定规范的绝对路径。共享数据库的实例使用同一组密钥。
+
+后台 SMTP 的主机和端口在后台设置中填写。启用认证时须使用 SSL/TLS 或强制 STARTTLS。未配置后台 SMTP 主机时，继续沿用部署侧邮件配置。
+
+使用与 API 同一发行版的 CLI，确认升级数据库配置指向应用正在使用的数据库，并保留受保护的备份。停止所有 API 实例和其他数据库写入方后执行：
+
+```bash
+sudo today-blog settings migrate-secrets --offline
+sudo today-blog settings verify-secrets --offline
+```
+
+迁移可重跑。旧明文仅由显式迁移处理；应用不会直接使用。启动 API 后验证发信，再轮换 SMTP 授权码。迁移前的备份和数据库历史日志可能仍含明文，须限制访问并按保留策略清理。旧版无法使用新密文；仅回滚程序不会恢复旧版发信能力。
+
+轮换密钥时，在停写窗口向密钥文件加入新密钥、更新 `active` 并保留旧密钥，再执行 `sudo today-blog settings rotate-secrets --offline` 和 `sudo today-blog settings verify-secrets --offline`。确保所有实例已取得新密钥文件后启动并验证发信。旧密钥须保留到依赖它的备份过期，并与数据库备份分开授权和存放。
+
 ### 数据库备份配置
 
 默认启用升级前数据库备份。在线发行 ZIP 不会更新固定的 CLI JAR 和启动脚本。

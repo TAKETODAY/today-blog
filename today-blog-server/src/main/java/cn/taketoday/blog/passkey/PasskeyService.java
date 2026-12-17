@@ -121,6 +121,8 @@ public class PasskeyService {
 
   private final Cache<String, Ceremony> registrations;
 
+  private final Cache<String, Ceremony> confirmations;
+
   @Autowired
   public PasskeyService(PasskeySettings settings, PasskeyRepository credentials, BloggerService bloggers,
           PasswordEncoder passwords) {
@@ -135,6 +137,7 @@ public class PasskeyService {
     this.passwords = passwords;
     this.assertions = Caffeine.newBuilder().maximumSize(4096).expireAfterWrite(CHALLENGE_TTL).ticker(ticker).build();
     this.registrations = Caffeine.newBuilder().maximumSize(256).expireAfterWrite(CHALLENGE_TTL).ticker(ticker).build();
+    this.confirmations = Caffeine.newBuilder().maximumSize(256).expireAfterWrite(CHALLENGE_TTL).ticker(ticker).build();
     // Check the counter against the current stored value under the repository's row lock.
     webAuthn.getAuthenticationDataVerifier().setMaliciousCounterValueHandler(authentication -> {
     });
@@ -147,21 +150,45 @@ public class PasskeyService {
 
   @Nullable String startLogin(Session session, String origin, PasskeySettings.Policy policy) {
     Blogger blogger = bloggers.getBlogger();
+    return startAssertion(assertions, session, origin, policy, blogger, "");
+  }
+
+  public @Nullable String startConfirmation(Session session, String origin, String purpose) {
+    return startAssertion(confirmations, session, origin, settings.current(), requireBlogger(session), purpose);
+  }
+
+  private @Nullable String startAssertion(Cache<String, Ceremony> cache, Session session, String origin,
+          PasskeySettings.Policy policy, @Nullable Blogger blogger, String purpose) {
+    if (!policy.permits(origin)) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
     byte[] handle = blogger == null ? null : blogger.getPasskeyAccountId();
     List<byte[]> allowed = handle == null ? List.of() : credentials.activeCredentialIds();
     if (handle == null || allowed.isEmpty()) {
-      assertions.invalidate(session.getId());
+      cache.invalidate(session.getId());
       return null;
     }
-    Ceremony pending = start(assertions, session, origin, handle, allowed, policy);
+    Ceremony pending = start(cache, session, origin, handle, allowed, policy, purpose);
     return options(Map.of("challenge", encode(pending.challenge.getValue()), "rpId", policy.rpId(),
             "allowCredentials", allowed.stream().map(id -> Map.of("id", encode(id), "type", "public-key")).toList(),
             "userVerification", "required", "timeout", CHALLENGE_TTL.toMillis()));
   }
 
   Blogger finishLogin(Session session, String origin, String json) {
+    return finishAssertion(assertions, session, origin, json, "");
+  }
+
+  public void confirmPasskey(Session session, String origin, String purpose, String json) {
+    requireBlogger(session);
+    finishAssertion(confirmations, session, origin, json, purpose);
+  }
+
+  private Blogger finishAssertion(Cache<String, Ceremony> cache, Session session, String origin, String json, String purpose) {
     ProblemException failure = new ProblemException(CommonProblems.INVALID_CREDENTIALS);
-    Ceremony pending = consume(assertions, session, origin, failure);
+    Ceremony pending = consume(cache, session, origin, failure);
+    if (!pending.purpose.equals(purpose)) {
+      throw failure;
+    }
     AuthenticationData response;
     try {
       response = webAuthn.parseAuthenticationResponseJSON(parseEnvelope(json).toString());
@@ -208,7 +235,7 @@ public class PasskeyService {
     registrations.invalidate(session.getId());
     Blogger account = confirmPassword(session, password);
     byte[] handle = bloggers.getOrCreatePasskeyAccountId();
-    Ceremony pending = start(registrations, session, origin, handle, List.of(), policy);
+    Ceremony pending = start(registrations, session, origin, handle, List.of(), policy, "");
     return options(Map.of(
             "challenge", encode(pending.challenge.getValue()),
             "rp", Map.of("id", policy.rpId(), "name", "TODAY BLOG"),
@@ -279,8 +306,14 @@ public class PasskeyService {
     }
   }
 
-  Blogger confirmPassword(Session session, String password) {
-    Blogger blogger = requireBlogger(session);
+  public Blogger confirmPassword(Session session, String password) {
+    if (!LoginSessions.isBloggerAuthenticated(session)) {
+      throw new ProblemException(CommonProblems.AUTH_REQUIRED);
+    }
+    Blogger blogger = bloggers.findCurrentAccount();
+    if (blogger == null) {
+      throw new ProblemException(CommonProblems.AUTH_REQUIRED);
+    }
     if (blogger.getPasswd() == null || blogger.getPasswd().isBlank() || blogger.getEmail() == null || blogger.getEmail().isBlank()) {
       throw new ProblemException(PasskeyProblems.PASSWORD_REQUIRED);
     }
@@ -302,14 +335,14 @@ public class PasskeyService {
   }
 
   private Ceremony start(Cache<String, Ceremony> cache, Session session, String origin, byte[] userHandle,
-          List<byte[]> allowedCredentials, PasskeySettings.Policy policy) {
+          List<byte[]> allowedCredentials, PasskeySettings.Policy policy, String purpose) {
     if (!policy.permits(origin)) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
     byte[] bytes = new byte[32];
     random.nextBytes(bytes);
     Ceremony pending = new Ceremony(origin, LoginSessions.isBloggerAuthenticated(session), userHandle,
-            new DefaultChallenge(bytes), allowedCredentials, policy);
+            new DefaultChallenge(bytes), allowedCredentials, policy, purpose);
     cache.put(session.getId(), pending);
     return pending;
   }
@@ -386,6 +419,6 @@ public class PasskeyService {
   }
 
   private record Ceremony(String origin, boolean bloggerAuthenticated, byte[] userHandle, DefaultChallenge challenge,
-          List<byte[]> allowedCredentials, PasskeySettings.Policy policy) {
+          List<byte[]> allowedCredentials, PasskeySettings.Policy policy, String purpose) {
   }
 }

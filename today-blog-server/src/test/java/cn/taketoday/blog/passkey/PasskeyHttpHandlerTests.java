@@ -412,12 +412,72 @@ class PasskeyHttpHandlerTests {
     var options = mvc.post().uri(BASE + "/login/options").header("Origin", ORIGIN)
             .header(HEADER_AUTHENTICATION_INFO, session).exchange();
     assertThat(options).hasStatusOk();
+    String assertion = assertion(options.getResponse().getContentAsByteArray(), keyPair, credentialId,
+            sendsUserHandle ? handle : null, 4);
+    mvc.post().uri(BASE + "/login").header("Origin", ORIGIN).header(HEADER_AUTHENTICATION_INFO, session)
+            .contentType(MediaType.APPLICATION_JSON).content(assertion)
+            .assertThat().hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo("passkey@example.test");
+    assertThat(credentials.lookup(credentialId)).get().extracting(PasskeyRepository.Credential::signatureCount)
+            .isEqualTo(4L);
+    assertThat(loginMails()).singleElement().satisfies(mail -> {
+      assertThat(mail.getStatus()).isEqualTo(MailStatus.PENDING);
+      assertThat(mail.getContent()).contains("登录方式：Passkey", "登录时间（UTC）");
+    });
+  }
+
+  @Test
+  void requiresFreshConfirmationForEachSecretChange() throws Exception {
+    var generator = KeyPairGenerator.getInstance("EC");
+    generator.initialize(new ECGenParameterSpec("secp256r1"));
+    var keyPair = generator.generateKeyPair();
+    var point = ((ECPublicKey) keyPair.getPublic()).getW();
+    byte[] publicKey = HexFormat.of().parseHex("a5010203262001215820%064x225820%064x"
+            .formatted(point.getAffineX(), point.getAffineY()));
+    byte[] credentialId = { 3, 7, 12 };
+    byte[] handle = bloggers.getOrCreatePasskeyAccountId();
+    credentials.insert("Settings key", new PasskeyRepository.Credential(credentialId, publicKey, 3, false, false));
+    String session = bloggerSession("secret-confirmation");
+    String endpoint = "/api/console/settings/secret";
+    String clear = "{\"name\":\"mail.smtp.password\",\"action\":\"clear\"}";
+
+    var options = secretOptions(endpoint, session, clear).exchange();
+    assertThat(options).hasStatusOk().bodyJson().extractingPath("$.publicKey.userVerification").isEqualTo("required");
+    String assertion = assertion(options.getResponse().getContentAsByteArray(), keyPair, credentialId, handle, 4);
     var mapper = JsonMapper.builder().build();
-    String challenge = mapper.readTree(options.getResponse().getContentAsByteArray()).path("publicKey").path("challenge").asString();
+    String differentAction = mapper.writeValueAsString(Map.of("name", "mail.smtp.password", "action", "replace",
+            "value", "test-secret", "assertion", assertion));
+    secretUpdate(endpoint, session, differentAction).assertThat().hasStatus(401);
+
+    options = secretOptions(endpoint, session, clear).exchange();
+    assertThat(options).hasStatusOk();
+    assertion = assertion(options.getResponse().getContentAsByteArray(), keyPair, credentialId, handle, 4);
+    String confirmed = mapper.writeValueAsString(Map.of("name", "mail.smtp.password", "action", "clear", "assertion", assertion));
+    secretUpdate(endpoint, session, confirmed).assertThat().hasStatus(204);
+    secretUpdate(endpoint, session, confirmed).assertThat().hasStatus(401);
+
+    String password = "{\"name\":\"mail.smtp.password\",\"action\":\"clear\",\"password\":\"backup password\"}";
+    secretUpdate(endpoint, session, password.replace("backup password", "wrong password")).assertThat().hasStatus(400);
+    secretUpdate(endpoint, session, password).assertThat().hasStatus(204);
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder secretOptions(String endpoint, String session, String body) {
+    return mvc.post().uri(endpoint + "/options").header("Origin", ORIGIN).header("X-Today-Blog-Secret-Write", "1")
+            .header(HEADER_AUTHENTICATION_INFO, session).contentType(MediaType.APPLICATION_JSON).content(body);
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder secretUpdate(String endpoint, String session, String body) {
+    return mvc.put().uri(endpoint).header("Origin", ORIGIN).header("X-Today-Blog-Secret-Write", "1")
+            .header(HEADER_AUTHENTICATION_INFO, session).contentType(MediaType.APPLICATION_JSON).content(body);
+  }
+
+  private static String assertion(byte[] options, java.security.KeyPair keyPair, byte[] credentialId,
+          byte[] userHandle, int counter) throws Exception {
+    var mapper = JsonMapper.builder().build();
+    String challenge = mapper.readTree(options).path("publicKey").path("challenge").asString();
     byte[] clientData = mapper.writeValueAsBytes(Map.of("type", "webauthn.get", "challenge", challenge, "origin", ORIGIN));
     var hash = MessageDigest.getInstance("SHA-256");
     byte[] authenticatorData = ByteBuffer.allocate(37).put(hash.digest("localhost".getBytes(StandardCharsets.UTF_8)))
-            .put((byte) 0x05).putInt(4).array();
+            .put((byte) 0x05).putInt(counter).array();
     var signature = Signature.getInstance("SHA256withECDSA");
     signature.initSign(keyPair.getPrivate());
     signature.update(authenticatorData);
@@ -431,17 +491,8 @@ class PasskeyHttpHandlerTests {
     response.put("clientDataJSON", base64.encodeToString(clientData));
     response.put("authenticatorData", base64.encodeToString(authenticatorData));
     response.put("signature", base64.encodeToString(signature.sign()));
-    response.put("userHandle", sendsUserHandle ? base64.encodeToString(handle) : null);
-
-    mvc.post().uri(BASE + "/login").header("Origin", ORIGIN).header(HEADER_AUTHENTICATION_INFO, session)
-            .contentType(MediaType.APPLICATION_JSON).content(assertion.toString())
-            .assertThat().hasStatusOk().bodyJson().extractingPath("$.email").isEqualTo("passkey@example.test");
-    assertThat(credentials.lookup(credentialId)).get().extracting(PasskeyRepository.Credential::signatureCount)
-            .isEqualTo(4L);
-    assertThat(loginMails()).singleElement().satisfies(mail -> {
-      assertThat(mail.getStatus()).isEqualTo(MailStatus.PENDING);
-      assertThat(mail.getContent()).contains("登录方式：Passkey", "登录时间（UTC）");
-    });
+    response.put("userHandle", userHandle == null ? null : base64.encodeToString(userHandle));
+    return assertion.toString();
   }
 
   @Test

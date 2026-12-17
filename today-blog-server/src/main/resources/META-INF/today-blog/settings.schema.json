@@ -62,7 +62,8 @@
           },
           "then": {
             "properties": {
-              "public": { "const": false }
+              "public": { "const": false },
+              "defaultValue": { "type": "null" }
             }
           }
         },
@@ -82,7 +83,6 @@
               { "required": ["enumType"] }
             ],
             "properties": {
-              "defaultValue": { "type": "string" },
               "rules": {
                 "required": ["allowedValues"],
                 "propertyNames": { "const": "allowedValues" }
@@ -90,6 +90,13 @@
             }
           },
           "else": { "not": { "required": ["enumType"] } }
+        },
+        {
+          "if": {
+            "properties": { "valueType": { "const": "enum" } },
+            "not": { "required": ["secret"], "properties": { "secret": { "const": true } } }
+          },
+          "then": { "properties": { "defaultValue": { "type": "string" } } }
         },
         {
           "if": { "properties": { "valueType": { "const": "bool" } } },

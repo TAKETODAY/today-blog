@@ -3,8 +3,9 @@ import { Form, Input, InputNumber, message, Modal, Select, Switch } from 'antd';
 import { showHttpErrorMessage } from '@/utils/error-handler';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 import { isTimeZone, SITE_TIME_ZONE } from '../../../../../common/site-settings';
-import { SMTP_PASSWORD, SMTP_PREFIX } from './mailSettings';
-import { updateSetting } from './service';
+import { passkeyStatus, supportsPasskeys } from '@/services/passkeys';
+import { SMTP_PREFIX } from './mailSettings';
+import { updateSecretSetting, updateSetting } from './service';
 import { SettingItem, SettingValueType } from './types';
 
 
@@ -41,23 +42,51 @@ const convertAndValidate = (rawValue: any, valueType: SettingValueType): Convert
 const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, onSuccess, onCancel }) => {
   const [form] = Form.useForm();
   const currentValue = Form.useWatch('value', form);
+  const secretAction = Form.useWatch('secretAction', form);
+  const verification = Form.useWatch('verification', form);
   const [saving, setSaving] = React.useState(false);
+  const [passkeyAvailable, setPasskeyAvailable] = React.useState(false);
   const t = useSiteTranslation();
   const isPoliceFiling = setting?.name === 'site.policeFiling';
   const isSmtp = setting?.name.startsWith(SMTP_PREFIX);
-  const isSmtpPassword = setting?.name === SMTP_PASSWORD;
+  const secret = setting?.secret === true;
   const allowsEmptyValue = isPoliceFiling || [
     `${SMTP_PREFIX}host`, `${SMTP_PREFIX}from`, `${SMTP_PREFIX}username`,
   ].includes(setting?.name ?? '');
 
   useEffect(() => {
     if (setting && visible) {
-      form.setFieldsValue({ value: isSmtpPassword ? '' : setting.value });
+      form.setFieldsValue({ value: secret ? '' : setting.value, secretAction: 'keep', verification: 'password', password: '' });
     }
-  }, [setting, visible, form, isSmtpPassword]);
+    else if (secret) {
+      form.setFieldsValue({ value: '', password: '' });
+    }
+  }, [setting, visible, form, secret]);
+
+  useEffect(() => {
+    setPasskeyAvailable(false);
+    if (!visible || !secret || !supportsPasskeys()) {
+      return undefined;
+    }
+    let active = true;
+    passkeyStatus().then(status => {
+      if (active) {
+        setPasskeyAvailable(status.enabled && status.loginAvailable);
+      }
+    }).catch(() => {
+      // Password confirmation remains available.
+    });
+    return () => {
+      active = false;
+    };
+  }, [visible, secret]);
 
   const handleSave = async () => {
     if (!setting) {
+      return;
+    }
+    if (secret && secretAction === 'keep') {
+      onCancel();
       return;
     }
     const values = await form.validateFields().catch(() => null);
@@ -68,6 +97,20 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
       const { value: rawValue } = values;
       const { valueType, name } = setting;
 
+      if (secret) {
+        setSaving(true);
+        const action = values.secretAction;
+        const change = action === 'replace' ? { name, action, value: rawValue } : { name, action };
+        const saved = await updateSecretSetting(change, values.verification === 'password' ? values.password : undefined);
+        if (!saved) {
+          message.error(t('settings.secret.passkeyUnavailable'));
+          return;
+        }
+        message.success(t('settings.saved'));
+        onSuccess?.({ ...setting, configured: action === 'replace' });
+        return;
+      }
+
       const { valid, converted } = convertAndValidate(allowsEmptyValue ? (rawValue ?? '').trim() : rawValue, valueType);
       if (!valid) {
         message.error(t('settings.enterAValidNumber'));
@@ -77,10 +120,13 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
       setSaving(true);
       await updateSetting({ name, value: converted });
       message.success(t('settings.saved'));
-      onSuccess?.({ ...setting, value: isSmtpPassword ? '' : converted });
+      onSuccess?.({ ...setting, value: converted });
     }
     catch (error) {
-      if (isSmtp) {
+      if (secret) {
+        showHttpErrorMessage(error, t('settings.secret.saveFailed'));
+      }
+      else if (isSmtp) {
         showHttpErrorMessage(error, t('settings.smtp.saveFailed'));
       }
       else {
@@ -88,8 +134,8 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
       }
     }
     finally {
-      if (isSmtpPassword) {
-        form.setFieldsValue({ value: '' });
+      if (secret) {
+        form.setFieldsValue({ password: '' });
       }
       setSaving(false);
     }
@@ -102,9 +148,6 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
     }
     if (setting.name === SITE_TIME_ZONE) {
       return <Input placeholder="Asia/Shanghai"/>;
-    }
-    if (isSmtpPassword) {
-      return <Input.Password autoComplete="new-password" placeholder={t('settings.smtp.passwordPlaceholder')}/>;
     }
     if (setting.name === `${SMTP_PREFIX}port`) {
       return <InputNumber style={{ width: '100%' }} min={1} max={65535} precision={0}/>;
@@ -127,6 +170,10 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
           title={t('settings.editSetting')}
           visible={visible}
           onCancel={onCancel}
+          cancelButtonProps={{ disabled: saving }}
+          closable={!saving}
+          maskClosable={!saving}
+          keyboard={!saving}
           width={600}
           onOk={handleSave}
           confirmLoading={saving}
@@ -135,7 +182,33 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
           <Form.Item label={t('settings.settingName')}>
             <Input value={setting.name} disabled/>
           </Form.Item>
-          <Form.Item label={t('settings.value')} name="value"
+          {secret ? <>
+            <Form.Item label={t('settings.value')} name="secretAction">
+              <Select disabled={saving} options={[
+                { value: 'keep', label: t('settings.secret.keep') },
+                { value: 'replace', label: t('settings.secret.replace') },
+                ...(setting.configured ? [{ value: 'clear', label: t('settings.secret.clear') }] : []),
+              ]}/>
+            </Form.Item>
+            {secretAction === 'replace' &&
+                <Form.Item label={t('settings.secret.newValue')} name="value" preserve={false}
+                           rules={[{ required: true, message: t('settings.enterAValue') }]}>
+                  <Input.Password disabled={saving} autoComplete="new-password" visibilityToggle={false}/>
+                </Form.Item>}
+            {secretAction !== 'keep' && <>
+              <Form.Item label={t('settings.secret.verify')} name="verification">
+                <Select disabled={saving} options={[
+                  { value: 'password', label: t('settings.secret.password') },
+                  ...(passkeyAvailable ? [{ value: 'passkey', label: 'Passkey' }] : []),
+                ]}/>
+              </Form.Item>
+              {verification === 'password' &&
+                  <Form.Item label={t('settings.secret.password')} name="password" preserve={false}
+                             rules={[{ required: true, message: t('settings.enterAValue') }]}>
+                    <Input.Password disabled={saving} autoComplete="current-password" visibilityToggle={false}/>
+                  </Form.Item>}
+            </>}
+          </> : <Form.Item label={t('settings.value')} name="value"
                      extra={setting.enumOptions?.find(option => option.value === currentValue)?.description}
                      {...(setting.valueType === 'bool' ? {
             getValueProps: value => ({ checked: value === 'true' }),
@@ -151,7 +224,7 @@ const SettingEditModal: React.FC<SettingEditModalProps> = ({ visible, setting, o
             }] : []),
           ]}>
             {renderValueInput(setting)}
-          </Form.Item>
+          </Form.Item>}
           <Form.Item label={t('settings.description')}>
             <Input.TextArea rows={3} value={setting.description ?? ''} readOnly/>
           </Form.Item>
