@@ -33,14 +33,12 @@ import java.util.TreeMap;
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.util.StringUtils;
 import infra.beans.BeanMetadata;
 import infra.beans.BeanProperty;
 import infra.beans.factory.BeanFactory;
 import infra.context.ApplicationEventPublisher;
 import infra.context.annotation.ImportRuntimeHints;
 import infra.core.env.ConfigurableEnvironment;
-import infra.core.env.EnumerablePropertySource;
 import infra.lang.Unmodifiable;
 import infra.persistence.EntityManager;
 import infra.sql.init.dependency.DependsOnDatabaseInitialization;
@@ -78,7 +76,7 @@ public class SettingService {
 
   private final ApplicationEventPublisher eventPublisher;
 
-  private final SettingsPropertySource settingsPropertySource = new SettingsPropertySource("settingsMap", this);
+  private final SettingsCache settingsCache = new SettingsCache();
 
   private final List<SettingGroup> settingGroups;
 
@@ -88,7 +86,7 @@ public class SettingService {
           EntityManager entityManager, PlatformTransactionManager transactionManager, List<SettingPolicy> policies) {
     this.beanFactory = beanFactory;
     this.environment = environment;
-    // 在数据库 PropertySource 注册前读取部署配置。
+    // 密钥文件路径仅从部署配置读取。
     this.keyFile = environment.getProperty("settings.secret.key-file");
     this.policies = List.copyOf(policies);
     this.eventPublisher = eventPublisher;
@@ -101,17 +99,16 @@ public class SettingService {
     }
     this.snapshot = snapshot(readOverrides());
     this.settingGroups = createSettingGroups(snapshot.values().keySet());
-    environment.getPropertySources().addLast(settingsPropertySource);
     onUpdate();
   }
 
   @Unmodifiable
   public Map<String, String> getSettingsMap() {
-    return settingsPropertySource.settingsMap;
+    return settingsCache.settingsMap;
   }
 
   public @Nullable String getSettingValue(String name) {
-    return settingsPropertySource.settingsMap.get(name);
+    return settingsCache.settingsMap.get(name);
   }
 
   /**
@@ -132,7 +129,7 @@ public class SettingService {
 
   @Unmodifiable
   public Map<String, String> publicSettings() {
-    return settingsPropertySource.publicSettingsMap;
+    return settingsCache.publicSettingsMap;
   }
 
   /**
@@ -142,6 +139,9 @@ public class SettingService {
     return listSettings(null, null);
   }
 
+  /**
+   * 获取配置组
+   */
   @Unmodifiable
   public List<SettingGroup> settingGroups() {
     return settingGroups;
@@ -364,7 +364,7 @@ public class SettingService {
   }
 
   private void onUpdate() {
-    settingsPropertySource.updateCache();
+    settingsCache.updateCache();
     eventPublisher.publishEvent(new SettingsUpdatedEvent(this));
   }
 
@@ -430,29 +430,25 @@ public class SettingService {
   }
 
   // ------------------------------------------------------------------------
-  // Implementation EnumerablePropertySource
+  // Settings cache and binding
   // ------------------------------------------------------------------------
 
-  private static final class SettingsPropertySource extends EnumerablePropertySource<SettingService> {
+  private final class SettingsCache {
 
     private volatile Map<String, String> settingsMap = Collections.emptyMap();
 
     private volatile Map<String, String> publicSettingsMap = Collections.emptyMap();
 
-    public SettingsPropertySource(String name, SettingService source) {
-      super(name, source);
-    }
-
-    public synchronized void updateCache() {
+    public void updateCache() {
       var settingsMap = new HashMap<String, String>();
       var publicSettingsMap = new HashMap<String, String>();
-      for (var entry : source.snapshot.values().entrySet()) {
+      for (var entry : snapshot.values().entrySet()) {
         String name = entry.getKey();
-        if (source.definitions.findSecret(name) != null) {
+        if (definitions.findSecret(name) != null) {
           continue;
         }
         settingsMap.put(name, entry.getValue());
-        if (isPublic(source.definitions.find(name))) {
+        if (isPublic(definitions.find(name))) {
           publicSettingsMap.put(name, entry.getValue());
         }
       }
@@ -460,34 +456,19 @@ public class SettingService {
       this.settingsMap = Collections.unmodifiableMap(settingsMap);
       this.publicSettingsMap = Collections.unmodifiableMap(publicSettingsMap);
 
-      List<Object> settingBindingBeans = source.beanFactory.getAnnotatedBeans(SettingBinding.class);
+      List<Object> settingBindingBeans = beanFactory.getAnnotatedBeans(SettingBinding.class);
       for (Object settingBindingBean : settingBindingBeans) {
         resolveBinding(settingBindingBean);
       }
     }
 
-    @Override
-    public synchronized @Nullable String getProperty(String name) {
-      return settingsMap.get(name);
-    }
-
-    @Override
-    public synchronized boolean containsProperty(String name) {
-      return settingsMap.containsKey(name);
-    }
-
-    @Override
-    public synchronized String[] getPropertyNames() {
-      return StringUtils.toStringArray(settingsMap.keySet());
-    }
-
     private void resolveBinding(Object bean) {
       Class<?> beanClass = bean.getClass();
       String prefix = getPrefix(beanClass);
-      var conversionService = source.environment.getConversionService();
+      var conversionService = environment.getConversionService();
       for (BeanProperty property : BeanMetadata.forClass(beanClass).getPropertyList()) {
         String key = getKey(prefix, property);
-        String value = getProperty(key);
+        String value = settingsMap.get(key);
         if (value != null) {
           property.setValue(bean, value, conversionService);
         }

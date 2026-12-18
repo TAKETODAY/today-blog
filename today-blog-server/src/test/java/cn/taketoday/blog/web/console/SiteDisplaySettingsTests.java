@@ -19,11 +19,14 @@ package cn.taketoday.blog.web.console;
 
 import java.util.List;
 
+import cn.taketoday.blog.config.BlogConfig;
 import cn.taketoday.blog.config.BlogLocaleResolver;
+import cn.taketoday.blog.config.CommentConfig;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.setting.SettingView;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
+import infra.core.env.ConfigurableEnvironment;
 import infra.http.HttpHeaders;
 import infra.http.MediaType;
 import infra.test.web.mock.assertj.MockMvcTester;
@@ -45,6 +48,37 @@ class SiteDisplaySettingsTests {
 
   @Autowired
   SettingService settings;
+
+  @Autowired
+  ConfigurableEnvironment environment;
+
+  @Autowired
+  BlogConfig blogConfig;
+
+  @Autowired
+  CommentConfig commentConfig;
+
+  @Test
+  void bindsSettingsWithoutRegisteringAnEnvironmentPropertySource() {
+    String originalName = settings.getSettingValue("site.name");
+    String originalCheck = settings.getSettingValue("comment.check");
+    String deploymentName = environment.getProperty("site.name");
+    assertThat(environment.getPropertySources().contains("settingsMap")).isFalse();
+    assertThat(blogConfig.name).isEqualTo(originalName);
+    assertThat(commentConfig.isCheck()).isEqualTo(Boolean.parseBoolean(originalCheck));
+    try {
+      update("site.name", "测试博客名称").assertThat().hasStatusOk();
+      boolean check = !Boolean.parseBoolean(originalCheck);
+      update("comment.check", Boolean.toString(check)).assertThat().hasStatusOk();
+      assertThat(blogConfig.name).isEqualTo("测试博客名称");
+      assertThat(commentConfig.isCheck()).isEqualTo(check);
+      assertThat(environment.getProperty("site.name")).isEqualTo(deploymentName);
+    }
+    finally {
+      update("site.name", originalName).assertThat().hasStatusOk();
+      update("comment.check", originalCheck).assertThat().hasStatusOk();
+    }
+  }
 
   @Test
   void returnsGroupMetadataFromDefinitions() {

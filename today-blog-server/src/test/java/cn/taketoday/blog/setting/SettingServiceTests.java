@@ -35,7 +35,6 @@ import cn.taketoday.blog.problem.ProblemException;
 import infra.beans.factory.BeanFactory;
 import infra.context.ApplicationEventPublisher;
 import infra.core.env.ConfigurableEnvironment;
-import infra.core.env.PropertySources;
 import infra.jdbc.RepositoryManager;
 import infra.jdbc.core.JdbcTemplate;
 import infra.jdbc.datasource.DataSourceTransactionManager;
@@ -266,7 +265,6 @@ class SettingServiceTests {
     when(beans.getAnnotatedBeans(SettingBinding.class)).thenReturn(List.of());
     ConfigurableEnvironment environment = mock(ConfigurableEnvironment.class);
     when(environment.getProperty("settings.secret.key-file")).thenReturn(keyFile);
-    when(environment.getPropertySources()).thenReturn(mock(PropertySources.class));
     ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     return new SettingService(beans, environment, publisher, entities, transactions,
             List.of(new MailSettingPolicy(), new SiteDisplaySettingPolicy()));
