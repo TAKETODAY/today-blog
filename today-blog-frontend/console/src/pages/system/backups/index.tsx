@@ -4,6 +4,7 @@ import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table';
 import { Alert, Button, Card, Checkbox, Descriptions, Drawer, Modal, Space, Table, Tag, Tooltip } from 'antd';
 import { LockOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { history } from '@umijs/max';
+import { getLocalHttpErrorPresentation } from '@/utils/error-handler';
 import { http } from '@/utils/http';
 import { format } from '@/utils/site-format';
 import { useSiteTranslation } from '@/utils/use-site-translation';
@@ -80,38 +81,42 @@ export default function Backups() {
   const [jobs, setJobs] = useState<BackupJob[]>([]);
   const jobsRequest = useRef(0);
   const hasActiveJob = jobs.some(job => job.status === 'STARTING' || job.status === 'CREATING');
-  const [jobsError, setJobsError] = useState(false);
+  const [jobsError, setJobsError] = useState<ReturnType<typeof getLocalHttpErrorPresentation>>();
   const [createOpen, setCreateOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [offsite, setOffsite] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState(false);
+  const [submitError, setSubmitError] = useState<ReturnType<typeof getLocalHttpErrorPresentation>>();
   const allowed = capabilities?.types ?? [];
   const fullLocalScope = capabilities?.recommendedTypes ?? legacyRecommendedTypes;
   const recommended = fullLocalScope.filter(type => allowed.includes(type));
   const isFullScope = (types: string[]) => fullLocalScope.every(type => types.includes(type));
   const typeLabel = (type: string) => t(`backups.type.${type}`);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<ReturnType<typeof getLocalHttpErrorPresentation>>();
   const [detail, setDetail] = useState<BackupDetail>();
   const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState(false);
+  const [detailError, setDetailError] = useState<ReturnType<typeof getLocalHttpErrorPresentation>>();
   const [detailId, setDetailId] = useState<number>();
   const [downloading, setDownloading] = useState<number>();
-  const [downloadError, setDownloadError] = useState(false);
+  const [downloadError, setDownloadError] = useState<ReturnType<typeof getLocalHttpErrorPresentation>>();
   const reason = error ? t('backups.couldNotCheckBackupReadiness')
     : !capabilities ? t('backups.checkingBackupReadiness')
       : capabilities.reason || t('backups.backupOperationsAreNotAvailable');
 
   const loadCapabilities = useCallback(async () => {
-    setError(false);
+    setError(undefined);
     try {
       const response = await http.get('/api/console/backups/capabilities', { errorPresentation: 'local' });
       setCapabilities(response.data);
     }
     catch (failure) {
-      setError(true);
+      const presentation = getLocalHttpErrorPresentation(failure, t('backups.couldNotLoadBackupInformation'));
+      setError(presentation);
+      if (!presentation) {
+        setCapabilities(undefined);
+      }
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     loadCapabilities();
@@ -123,15 +128,15 @@ export default function Backups() {
       const response = await http.get('/api/console/backups/jobs', { errorPresentation: 'local' });
       if (request === jobsRequest.current) {
         setJobs(response.data);
-        setJobsError(false);
+        setJobsError(undefined);
       }
     }
-    catch {
+    catch (failure) {
       if (request === jobsRequest.current) {
-        setJobsError(true);
+        setJobsError(getLocalHttpErrorPresentation(failure, t('backups.jobsUnavailable')));
       }
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadJobs();
@@ -157,7 +162,7 @@ export default function Backups() {
 
   const submit = async () => {
     setSubmitting(true);
-    setSubmitError(false);
+    setSubmitError(undefined);
     try {
       const { data } = await http.post('/api/console/backups', { types: selected, offsite }, { errorPresentation: 'local' });
       const job: BackupJob = {
@@ -172,8 +177,8 @@ export default function Backups() {
       setCreateOpen(false);
       void loadJobs();
     }
-    catch {
-      setSubmitError(true);
+    catch (failure) {
+      setSubmitError(getLocalHttpErrorPresentation(failure, t('backups.submitFailed')));
     }
     finally {
       setSubmitting(false);
@@ -187,14 +192,14 @@ export default function Backups() {
     let cancelled = false;
     setDetail(undefined);
     setDetailLoading(true);
-    setDetailError(false);
+    setDetailError(undefined);
     http.get(`/api/console/backups/${detailId}`, { errorPresentation: 'local' }).then(response => {
       if (!cancelled) {
         setDetail(response.data);
       }
-    }).catch(() => {
+    }).catch(failure => {
       if (!cancelled) {
-        setDetailError(true);
+        setDetailError(getLocalHttpErrorPresentation(failure, t('backups.couldNotReadTheBackup')));
       }
     }).finally(() => {
       if (!cancelled) {
@@ -204,7 +209,7 @@ export default function Backups() {
     return () => {
       cancelled = true;
     };
-  }, [detailId]);
+  }, [detailId, t]);
 
   const refresh = () => {
     actionRef.current?.reload();
@@ -214,7 +219,7 @@ export default function Backups() {
 
   const download = async (id: number) => {
     setDownloading(id);
-    setDownloadError(false);
+    setDownloadError(undefined);
     const url = `/api/console/backups/${id}/download`;
     try {
       await http.head(url, { errorPresentation: 'local' });
@@ -230,8 +235,8 @@ export default function Backups() {
         link.remove();
       }
     }
-    catch {
-      setDownloadError(true);
+    catch (failure) {
+      setDownloadError(getLocalHttpErrorPresentation(failure, t('backups.downloadFailed')));
     }
     finally {
       setDownloading(undefined);
@@ -320,11 +325,11 @@ export default function Backups() {
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Alert type="warning" showIcon message={t('backups.restoringABackupRollsBack')}
              description={t('backups.aRestoreRevertsTheApplication')}/>
-      {(!capabilities?.create || error) && <Alert type={error ? 'error' : 'info'} showIcon message={error ? t('backups.couldNotLoadBackupInformation') : t('backups.backupOperationsAreNotReady')}
-                                                  description={error ? t('backups.theListAndEnvironmentStatus') : reason}
+      {(!capabilities?.create || error) && <Alert type={error ? 'error' : 'info'} showIcon message={error?.message ?? t('backups.backupOperationsAreNotReady')}
+                                                  description={error ? error.description ?? t('backups.theListAndEnvironmentStatus') : reason}
                                                   action={error ? <Button size="small" onClick={refresh}>{t('backups.retry')}</Button> : undefined}/>}
       {(capabilities?.create || jobs.length > 0 || jobsError) && <Card title={t('backups.jobs')}>
-        {jobsError && <Alert type="warning" showIcon message={t('backups.jobsUnavailable')}/>}
+        {jobsError && <Alert type="warning" showIcon {...jobsError}/>}
         <Table<BackupJob> rowKey="id" dataSource={jobs} size="small" pagination={{ pageSize: 5 }}
                           scroll={{ x: 800 }} columns={[
           {
@@ -348,8 +353,7 @@ export default function Backups() {
           { title: t('backups.filePath'), dataIndex: 'archive' },
         ]}/>
       </Card>}
-      {downloadError && <Alert type="error" showIcon closable onClose={() => setDownloadError(false)}
-                               message={t('backups.downloadFailed')}/>}
+      {downloadError && <Alert type="error" showIcon closable onClose={() => setDownloadError(undefined)} {...downloadError}/>}
       <ProTable<Backup>
         rowKey="id"
         actionRef={actionRef}
@@ -396,10 +400,10 @@ export default function Backups() {
         toolBarRender={() => [
           <Button key="refresh" icon={<ReloadOutlined/>} onClick={refresh}>{t('backups.refresh')}</Button>,
           <Tooltip key="create" title={capabilities?.create ? undefined : reason}>
-            <span><Button type="primary" icon={<PlusOutlined/>} disabled={!capabilities?.create || error || hasActiveJob} onClick={() => {
+            <span><Button type="primary" icon={<PlusOutlined/>} disabled={!capabilities?.create || !!error || hasActiveJob} onClick={() => {
               setSelected(recommended);
               setOffsite(!!capabilities?.offsite);
-              setSubmitError(false);
+              setSubmitError(undefined);
               setCreateOpen(true);
             }}>{t('backups.createBackup')}</Button></span>
           </Tooltip>,
@@ -423,13 +427,13 @@ export default function Backups() {
           </Space>
         </Checkbox.Group>
         <Checkbox checked={offsite} disabled={!capabilities?.offsite} onChange={event => setOffsite(event.target.checked)}>{t('backups.offsite')}</Checkbox>
-        {submitError && <Alert type="error" showIcon message={t('backups.submitFailed')}/>}
+        {submitError && <Alert type="error" showIcon {...submitError}/>}
       </Space>
     </Modal>
     <Drawer className="backup-detail-drawer" title={t('backups.backupDetails')} open={detailId !== undefined} onClose={() => setDetailId(undefined)} width={640}
             contentWrapperStyle={{ maxWidth: '100vw' }}>
-      {detailError && <Alert type="error" showIcon message={t('backups.couldNotReadTheBackup')}
-                             description={t('backups.theBackupMayHaveBeen')}/>}
+      {detailError && <Alert type="error" showIcon message={detailError.message}
+                             description={detailError.description ?? t('backups.theBackupMayHaveBeen')}/>}
       {detailLoading && <Card loading bordered={false}/>}
       {detail && <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Alert type="info" showIcon message={t('backups.verifyBeforeRestoring')}

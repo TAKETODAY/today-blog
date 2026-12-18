@@ -31,7 +31,7 @@ let loginDialogOpened = false;
 
 const hideLoginDialogPaths = ['/not-found', '/user/login'];
 
-export function showLoginDialog(loginCallback, onCancel) {
+export function showLoginDialog(loginCallback, onCancel, problem = undefined) {
   if (loginDialogOpened) {
     return true;
   }
@@ -46,8 +46,8 @@ export function showLoginDialog(loginCallback, onCancel) {
 
   loginDialogOpened = true;
   Modal.confirm({
-    title: t('errors.signInRequired'),
-    content: <span style={{ color: 'red' }}>{t('errors.youAreSignedOutOr')}<br/>
+    title: problem?.title ?? t('errors.signInRequired'),
+    content: <span style={{ color: 'red' }}>{problem?.detail ?? t('errors.youAreSignedOutOr')}<br/>
       <strong>{t('errors.ifYouHaveUnsavedChanges')}</strong>
     </span>,
     cancelText: t('errors.cancel'),
@@ -68,7 +68,14 @@ export function showLoginDialog(loginCallback, onCancel) {
   return true;
 }
 
-export function getLocalHttpErrorMessage(error, fallback = translateHttpError('theServiceIsUnavailable')) {
+function problemPresentation(problem, fallbackTitle) {
+  return {
+    message: problem.title ?? fallbackTitle,
+    description: problem.detail ?? (problem.message !== problem.title ? problem.message : undefined),
+  };
+}
+
+export function getLocalHttpErrorPresentation(error, fallback = translateHttpError('theServiceIsUnavailable')) {
   if (presentedErrors.has(error)) {
     return undefined;
   }
@@ -76,10 +83,13 @@ export function getLocalHttpErrorMessage(error, fallback = translateHttpError('t
   if (problem.canceled) {
     return undefined;
   }
-  if (!error?.isAxiosError && !error?.response) {
-    return fallback;
+  if (problem.title || problem.detail) {
+    return problemPresentation(problem, fallback);
   }
-  return problem.message;
+  return {
+    message: error?.isAxiosError || error?.response ? problem.message : fallback,
+    description: undefined,
+  };
 }
 
 export function handleHttpError(error) {
@@ -88,7 +98,7 @@ export function handleHttpError(error) {
     return;
   }
   const sessionRequired = problem.status === 401 && (!problem.code || problem.code === 'auth.required');
-  if (sessionRequired && showLoginDialog()) {
+  if (sessionRequired && showLoginDialog(undefined, undefined, problem)) {
     presentedErrors.add(error);
     return;
   }
@@ -98,19 +108,21 @@ export function handleHttpError(error) {
   if (error && typeof error === 'object') {
     presentedErrors.add(error);
   }
-  notification.warn({
-    message: t('errors.notice'),
-    description: problem.message,
-  });
+  notification.warn(problemPresentation(problem, t('errors.notice')));
 }
 
 export function showHttpErrorMessage(error, fallback) {
-  const text = getLocalHttpErrorMessage(error, fallback);
-  if (!text) {
+  const presentation = getLocalHttpErrorPresentation(error, fallback);
+  if (!presentation) {
     return;
   }
   if (error && typeof error === 'object') {
     presentedErrors.add(error);
   }
-  message.error(text);
+  if (presentation.description) {
+    notification.error(presentation);
+  }
+  else {
+    message.error(presentation.message);
+  }
 }

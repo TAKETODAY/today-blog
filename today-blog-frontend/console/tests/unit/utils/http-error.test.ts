@@ -1,7 +1,7 @@
 import { AxiosError, CanceledError } from 'axios';
 import { message, Modal, notification } from 'antd';
 import { describeHttpError } from '../../../../common/http-error';
-import { getLocalHttpErrorMessage, showHttpErrorMessage } from '@/utils/error-handler';
+import { getLocalHttpErrorPresentation, showHttpErrorMessage } from '@/utils/error-handler';
 import { http } from '@/utils/http';
 import { login } from '@/services/ant-design-pro/login';
 import { getPath } from '@/utils/common';
@@ -9,7 +9,7 @@ import { getPath } from '@/utils/common';
 jest.mock('antd', () => ({
   message: { error: jest.fn() },
   Modal: { confirm: jest.fn() },
-  notification: { warn: jest.fn() },
+  notification: { error: jest.fn(), warn: jest.fn() },
 }));
 jest.mock('@/utils/common', () => ({
   getPath: jest.fn(),
@@ -24,12 +24,14 @@ const translate = (key: string) => key;
 describe('HTTP error description', () => {
   it('uses the localized field error and keeps the problem code and field metadata', () => {
     const error = { response: { status: 400, data: {
-      code: 'request.validation_failed', detail: 'Invalid input',
+      code: 'request.validation_failed', title: 'Validation failed', detail: 'Invalid input',
       errors: [null, { field: 'email', code: 'NotBlank', detail: 'Enter your email' }],
     } } };
     expect(describeHttpError(error, translate)).toEqual({
       status: 400,
       code: 'request.validation_failed',
+      title: 'Validation failed',
+      detail: 'Invalid input',
       canceled: false,
       validation: [{ field: 'email', code: 'NotBlank', detail: 'Enter your email' }],
       message: 'Enter your email',
@@ -86,22 +88,57 @@ describe('Console request failure presentation', () => {
     expect(error.response.status).toBe(429);
     expect(error.message).toBe('errors.tooManyRequests');
     expect(notification.warn).toHaveBeenCalledTimes(1);
-    expect(notification.warn).toHaveBeenCalledWith(expect.objectContaining({ description: error.message }));
+    expect(notification.warn).toHaveBeenCalledWith({ message: 'errors.notice', description: error.message });
+    expect(notification.error).not.toHaveBeenCalled();
     expect(message.error).not.toHaveBeenCalled();
+  });
+
+  it('uses the problem title and detail in the notification, even with field errors', async () => {
+    rejectWith(400, {
+      title: 'Invalid settings', detail: 'Check the submitted settings.',
+      errors: [{ field: 'site.timezone', detail: 'Enter a valid time zone.' }],
+    });
+
+    await expect(http.put('/api/console/settings', {})).rejects.toMatchObject({ message: 'Enter a valid time zone.' });
+
+    expect(notification.warn).toHaveBeenCalledWith({ message: 'Invalid settings', description: 'Check the submitted settings.' });
+  });
+
+  it.each([
+    [{ title: 'Invalid settings', detail: ' ' }, { message: 'Invalid settings', description: undefined }],
+    [{ title: 400, detail: 'Check the settings.' }, { message: 'errors.notice', description: 'Check the settings.' }],
+  ])('falls back when a problem field is missing or invalid (%j)', async (data, presentation) => {
+    rejectWith(400, data);
+
+    await requestError();
+
+    expect(notification.warn).toHaveBeenCalledWith(presentation);
+  });
+
+  it('lets a page show the problem notification without a duplicate global warning', async () => {
+    rejectWith(400, { title: 'Invalid setting', detail: 'Check the new value.' });
+    const error = await http.put('/api/console/settings/secret', {}, { errorPresentation: 'local' }).catch(failure => failure);
+
+    showHttpErrorMessage(error);
+    showHttpErrorMessage(error);
+
+    expect(notification.error).toHaveBeenCalledTimes(1);
+    expect(notification.error).toHaveBeenCalledWith({ message: 'Invalid setting', description: 'Check the new value.' });
+    expect(notification.warn).not.toHaveBeenCalled();
   });
 
   it('lets the sign-in form show invalid credentials as an inline error', async () => {
     jest.mocked(getPath).mockReturnValue('/user/login');
-    rejectWith(401, { code: 'auth.invalid_credentials', detail: 'Check your email or password' });
+    rejectWith(401, { code: 'auth.invalid_credentials', title: 'Sign-in failed', detail: 'Check your email or password' });
     const error = await login({ email: 'editor@example.test', password: 'test password' }).catch(failure => failure);
 
-    expect(getLocalHttpErrorMessage(error)).toBe('Check your email or password');
+    expect(getLocalHttpErrorPresentation(error)).toEqual({ message: 'Sign-in failed', description: 'Check your email or password' });
     expect(Modal.confirm).not.toHaveBeenCalled();
     expect(notification.warn).not.toHaveBeenCalled();
   });
 
   it('shows one dialog for concurrent session failures, including page-owned requests', async () => {
-    rejectWith(401, { code: 'auth.required' });
+    rejectWith(401, { code: 'auth.required', title: 'Sign in required', detail: 'Sign in to continue.' });
     const errors = await Promise.all([
       requestError(),
       http.get('/api/console/sessions', { errorPresentation: 'local' }).catch(error => error),
@@ -109,7 +146,9 @@ describe('Console request failure presentation', () => {
     errors.forEach(error => showHttpErrorMessage(error));
 
     expect(Modal.confirm).toHaveBeenCalledTimes(1);
+    expect(Modal.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Sign in required' }));
     expect(notification.warn).not.toHaveBeenCalled();
+    expect(notification.error).not.toHaveBeenCalled();
     expect(message.error).not.toHaveBeenCalled();
     jest.mocked(Modal.confirm).mock.calls[0][0].onCancel();
   });
@@ -124,6 +163,7 @@ describe('Console request failure presentation', () => {
     showHttpErrorMessage(error);
 
     expect(notification.warn).not.toHaveBeenCalled();
+    expect(notification.error).not.toHaveBeenCalled();
     expect(message.error).not.toHaveBeenCalled();
   });
 });

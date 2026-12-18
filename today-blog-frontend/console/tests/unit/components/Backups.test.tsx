@@ -6,6 +6,7 @@ import { http } from '@/utils/http';
 jest.mock('@/utils/http', () => ({ http: { get: jest.fn(), head: jest.fn(), post: jest.fn() } }));
 jest.mock('@umijs/max', () => ({
   history: { push: jest.fn() },
+  getIntl: require('../../site-intl').getTestIntl,
   useIntl: require('../../site-intl').getTestIntl,
 }));
 jest.mock('@ant-design/pro-layout', () => ({ PageContainer: ({ children }) => <div>{children}</div> }));
@@ -76,6 +77,18 @@ describe('Backups', () => {
     await flushTableRequest();
     expect(container.textContent).toContain('更新前恢复点');
     expect(container.textContent).not.toContain('备份数据加载失败');
+  });
+
+  it('renders the backup problem title and detail in separate alert slots', async () => {
+    (http.get as jest.Mock).mockRejectedValueOnce({
+      response: { status: 503, data: { title: '备份暂不可用', detail: '请稍后重试。' } },
+    });
+
+    await act(async () => root.render(<Backups />));
+
+    const alert = container.querySelector('.ant-alert-error');
+    expect(alert?.querySelector('.ant-alert-message')?.textContent).toBe('备份暂不可用');
+    expect(alert?.querySelector('.ant-alert-description')?.textContent).toBe('请稍后重试。');
   });
 
   it('polls only while a backup job is running', async () => {

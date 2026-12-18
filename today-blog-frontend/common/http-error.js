@@ -36,6 +36,8 @@ export function describeHttpError(error, translate) {
   const status = Number.isInteger(response?.status) ? response.status : -1;
   const data = response?.data;
   const code = text(data?.code);
+  const title = text(data?.title);
+  const detail = text(data?.detail);
   const canceled = error?.code === 'ERR_CANCELED' || error?.__CANCEL__ === true;
   const errors = fieldErrors(data?.errors);
   const validation = errors.length ? errors : legacyFieldErrors(data?.validation);
@@ -47,11 +49,11 @@ export function describeHttpError(error, translate) {
   else if (timedOut) {
     fallback = 'theRequestTimedOut';
   }
-  const message = validation[0]?.detail ?? text(data?.detail) ?? text(data?.message) ?? text(data?.title)
+  const message = validation[0]?.detail ?? detail ?? text(data?.message) ?? title
     ?? (timedOut ? text(error?.config?.timeoutErrorMessage) : undefined)
     ?? translate(fallback);
 
-  return { status, code, canceled, validation, message };
+  return { status, code, title, detail, canceled, validation, message };
 }
 
 // Preserve the Axios error for existing callers that use response, code or isAxiosError.

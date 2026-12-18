@@ -5,6 +5,7 @@ import { http } from '@/utils/http';
 
 jest.mock('@/utils/http', () => ({ http: { get: jest.fn() } }));
 jest.mock('@umijs/max', () => ({
+  getIntl: require('../../site-intl').getTestIntl,
   useIntl: require('../../site-intl').getTestIntl,
 }));
 

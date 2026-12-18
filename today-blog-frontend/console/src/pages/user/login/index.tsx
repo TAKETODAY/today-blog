@@ -29,7 +29,8 @@ import { passkeyStatus, signInWithPasskey, supportsPasskeys } from '@/services/p
 import styles from './index.less';
 import logo from '@/assets/logo.svg';
 
-import { getStorage, getLocalHttpErrorMessage, removeStorage, saveStorage } from "@/utils";
+import { getStorage, removeStorage, saveStorage } from "@/utils";
+import { getLocalHttpErrorPresentation } from '@/utils/error-handler';
 
 function getInitialValue() {
   return {
@@ -37,14 +38,6 @@ function getInitialValue() {
     remember: true
   }
 }
-
-const LoginMessage: React.FC<{ content?: string; }> = ({ content }) => (
-    <Alert style={{ marginBottom: 24, }}
-           message={content}
-           type="error"
-           showIcon
-    />
-);
 
 /** 此方法会跳转到 redirect 参数所在的位置 */
 const goto = () => {
@@ -59,7 +52,7 @@ const Login: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [passkeyPending, setPasskeyPending] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string>();
+  const [errorMessage, setErrorMessage] = useState<ReturnType<typeof getLocalHttpErrorPresentation>>();
   const { setInitialState } = useModel('@@initialState');
 
   const intl = useIntl();
@@ -89,7 +82,7 @@ const Login: React.FC = () => {
       const { remember, ...credentials } = values;
       const { data: user } = await login(credentials);
       if (!isBloggerSession(user)) {
-        setErrorMessage(t('login.unknownError'));
+        setErrorMessage({ message: t('login.unknownError'), description: undefined });
         return;
       }
       if (remember) {
@@ -101,7 +94,7 @@ const Login: React.FC = () => {
       await completeSignIn(user);
     }
     catch (error) {
-      setErrorMessage(getLocalHttpErrorMessage(error, t('login.unknownError')));
+      setErrorMessage(getLocalHttpErrorPresentation(error, t('login.unknownError')));
     }
     finally {
       setSubmitting(false)
@@ -126,11 +119,11 @@ const Login: React.FC = () => {
         setPasskeyAvailable(false);
       }
       else {
-        setErrorMessage(t('passkey.signInFailed'));
+        setErrorMessage({ message: t('passkey.signInFailed'), description: undefined });
       }
     }
     catch (error) {
-      setErrorMessage(getLocalHttpErrorMessage(error, t('passkey.signInFailed')));
+      setErrorMessage(getLocalHttpErrorPresentation(error, t('passkey.signInFailed')));
     }
     finally {
       setPasskeyPending(false);
@@ -150,7 +143,7 @@ const Login: React.FC = () => {
                 await handleSubmit(values as API.LoginParams);
               }}
               message={errorMessage && (
-                  <LoginMessage content={errorMessage}/>
+                  <Alert type="error" showIcon style={{ marginBottom: 24 }} {...errorMessage}/>
               )}
               submitter={{ submitButtonProps: { disabled: passkeyPending } }}
           >

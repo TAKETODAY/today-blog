@@ -5,7 +5,7 @@ import {
   addPasskey, getPasskeySettings, listPasskeys, removePasskey, savePasskeySettings, supportsPasskeys,
 } from '@/services/passkeys';
 import type { Passkey, PasskeySettings } from '@/services/passkeys';
-import { getLocalHttpErrorMessage } from '@/utils/error-handler';
+import { getLocalHttpErrorPresentation } from '@/utils/error-handler';
 import { format } from '@/utils/site-format';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
@@ -15,30 +15,30 @@ type Values = Partial<PasskeySettings> & { name?: string; password: string };
 export default function PasskeyPanel() {
   const t = useSiteTranslation();
   const [settings, setSettings] = useState<PasskeySettings>();
-  const [settingsFailed, setSettingsFailed] = useState(false);
+  const [settingsError, setSettingsError] = useState<ReturnType<typeof getLocalHttpErrorPresentation> | null>();
   const [statusAttempt, setStatusAttempt] = useState(0);
   const [keys, setKeys] = useState<Passkey[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState<ReturnType<typeof getLocalHttpErrorPresentation>>();
   const [action, setAction] = useState<Action>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ReturnType<typeof getLocalHttpErrorPresentation>>();
   const [form] = Form.useForm<Values>();
   const supported = supportsPasskeys();
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    setLoadFailed(false);
+    setLoadFailed(undefined);
     try {
       setKeys(await listPasskeys());
     }
-    catch {
-      setLoadFailed(true);
+    catch (failure) {
+      setLoadFailed(getLocalHttpErrorPresentation(failure, t('passkey.loadFailed')));
     }
     finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     let mounted = true;
@@ -49,23 +49,23 @@ export default function PasskeyPanel() {
           void refresh();
         }
       }
-    }).catch(() => {
+    }).catch(failure => {
       if (mounted) {
-        setSettingsFailed(true);
+        setSettingsError(getLocalHttpErrorPresentation(failure, t('passkey.statusFailed')) ?? null);
       }
     });
     return () => {
       mounted = false;
     };
-  }, [refresh, statusAttempt]);
+  }, [refresh, statusAttempt, t]);
 
   const retryStatus = () => {
-    setSettingsFailed(false);
+    setSettingsError(undefined);
     setStatusAttempt(attempt => attempt + 1);
   };
 
   const open = (next: Action) => {
-    setError('');
+    setError(undefined);
     if (next === 'settings' && settings) {
       form.setFieldsValue(settings);
     }
@@ -82,7 +82,7 @@ export default function PasskeyPanel() {
       return;
     }
     setBusy(true);
-    setError('');
+    setError(undefined);
     form.setFieldsValue({ password: '' });
     try {
       if (action === 'settings') {
@@ -105,7 +105,7 @@ export default function PasskeyPanel() {
       await refresh();
     }
     catch (failure) {
-      setError(getLocalHttpErrorMessage(failure, t('passkey.actionFailed')) ?? '');
+      setError(getLocalHttpErrorPresentation(failure, t('passkey.actionFailed')));
     }
     finally {
       setBusy(false);
@@ -115,9 +115,9 @@ export default function PasskeyPanel() {
   if (!settings) {
     return (
       <Card title={t('passkey.title')} bordered={false}>
-        {!settingsFailed && <Spin size="small" />}
-        {settingsFailed && (
-          <Alert type="error" showIcon message={t('passkey.statusFailed')}
+        {settingsError === undefined && <Spin size="small" />}
+        {settingsError && (
+          <Alert type="error" showIcon {...settingsError}
                  action={<Button onClick={retryStatus}>{t('passkey.retry')}</Button>} />
         )}
       </Card>
@@ -141,7 +141,7 @@ export default function PasskeyPanel() {
       {!settings.enabled && <Alert type="info" showIcon message={t('passkey.disabled')} />}
       {settings.enabled && !supported && <Alert showIcon type="info" message={t('passkey.unsupportedRegistration')} />}
       {settings.enabled && (loadFailed ? (
-        <Alert showIcon type="error" message={t('passkey.loadFailed')}
+        <Alert showIcon type="error" {...loadFailed}
                action={<Button onClick={refresh}>{t('passkey.retry')}</Button>} />
       ) : (
         <List<Passkey> dataSource={keys} loading={loading} rowKey="id" locale={{ emptyText: t('passkey.empty') }}
@@ -167,7 +167,7 @@ export default function PasskeyPanel() {
         {action && typeof action === 'object' && (
           <Typography.Paragraph>{t(action.key.revokedAt ? 'passkey.deleteHint' : 'passkey.revokeHint', { name: action.key.name })}</Typography.Paragraph>
         )}
-        {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} />}
+        {error && <Alert type="error" showIcon {...error} style={{ marginBottom: 16 }} />}
         <Form id="passkey-action" name="passkey-action" form={form} layout="vertical" onFinish={submit} disabled={busy}>
           {action === 'settings' && (
             <>
