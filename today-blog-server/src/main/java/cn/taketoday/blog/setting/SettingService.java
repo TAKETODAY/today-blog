@@ -48,6 +48,9 @@ import infra.transaction.TransactionDefinition;
 import infra.transaction.support.TransactionTemplate;
 
 /**
+ * 管理博客设置，合并设置定义中的默认值与数据库中已保存的值，并在更新提交后刷新缓存和配置绑定。
+ * 常规读取接口不返回已保存的敏感值。
+ *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 2019-03-16 21:13
  */
@@ -56,8 +59,14 @@ import infra.transaction.support.TransactionTemplate;
 @ImportRuntimeHints(SettingDefinitions.Hints.class)
 public class SettingService {
 
+  /**
+   * 站点默认语言的设置键。
+   */
   public static final String SITE_LOCALE = "site.locale";
 
+  /**
+   * 站点默认时区的设置键。
+   */
   public static final String SITE_TIME_ZONE = "site.timezone";
 
   private final BeanFactory beanFactory;
@@ -82,6 +91,16 @@ public class SettingService {
 
   private volatile Snapshot snapshot;
 
+  /**
+   * 加载设置定义和数据库中的设置，初始化缓存与配置绑定。
+   *
+   * @param beanFactory 用于查找带有 {@link SettingBinding} 的 Bean
+   * @param environment 用于读取密钥文件路径和获取配置绑定所需的类型转换服务
+   * @param eventPublisher 设置加载或更新后的事件发布器
+   * @param entityManager 用于读取和保存数据库中的设置
+   * @param transactionManager 用于独立提交设置更新的事务管理器
+   * @param policies 设置值及跨设置项约束的校验策略
+   */
   public SettingService(BeanFactory beanFactory, ConfigurableEnvironment environment, ApplicationEventPublisher eventPublisher,
           EntityManager entityManager, PlatformTransactionManager transactionManager, List<SettingPolicy> policies) {
     this.beanFactory = beanFactory;
@@ -102,22 +121,47 @@ public class SettingService {
     onUpdate();
   }
 
+  /**
+   * 获取当前生效的非敏感设置，包括公开和仅供内部使用的设置。
+   *
+   * @return 不可修改的设置键值快照，部分历史设置的值可能为 {@code null}
+   * @see #publicSettings()
+   */
   @Unmodifiable
   public Map<String, String> getSettingsMap() {
     return settingsCache.settingsMap;
   }
 
+  /**
+   * 按设置键精确读取当前生效的非敏感值。
+   *
+   * @param name 设置键，区分大小写
+   * @return 生效值；键不存在、属于敏感设置或其值为 {@code null} 时返回 {@code null}
+   */
   public @Nullable String getSettingValue(String name) {
     return settingsCache.settingsMap.get(name);
   }
 
   /**
-   * 按命名空间及设置键或显示名称查询配置。省略分组时跨组查询，点号表示无命名空间的配置。
+   * 查询设置项，使用简体中文显示枚举选项。
+   *
+   * @param name 设置键或显示名称的搜索词，不区分大小写；{@code null} 或空字符串表示不限
+   * @param group 分组键；{@code null} 或空字符串表示全部分组，{@code "."} 表示无命名空间的设置
+   * @return 按设置键排序的不可修改列表
+   * @see #listSettings(String, String, Locale)
    */
   public List<SettingView> listSettings(@Nullable String name, @Nullable String group) {
     return listSettings(name, group, Locale.SIMPLIFIED_CHINESE);
   }
 
+  /**
+   * 按分组和搜索词查询设置项。敏感设置仅提供是否已设置的状态，不返回已保存的值。
+   *
+   * @param name 按设置键或显示名称进行不区分大小写的子串匹配；{@code null} 或空字符串表示不限
+   * @param group 分组键；{@code null} 或空字符串表示全部分组，{@code "."} 表示无命名空间的设置
+   * @param locale 枚举选项名称和说明使用的语言区域
+   * @return 按设置键排序的不可修改列表，无匹配项时返回空列表
+   */
   public List<SettingView> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
     String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
     Snapshot current = snapshot;
@@ -127,12 +171,20 @@ public class SettingService {
             .map(entry -> settingView(entry.getKey(), entry.getValue(), locale, current.configured())).toList();
   }
 
+  /**
+   * 获取可对外公开的生效设置。只有定义为公开且非敏感的设置才会包含在内。
+   *
+   * @return 不可修改的公开设置键值快照
+   */
   @Unmodifiable
   public Map<String, String> publicSettings() {
     return settingsCache.publicSettingsMap;
   }
 
   /**
+   * 列出所有分组的设置项，使用简体中文显示枚举选项。
+   *
+   * @return 按设置键排序的不可修改列表
    * @since 3.3
    */
   public List<SettingView> settings() {
@@ -140,13 +192,23 @@ public class SettingService {
   }
 
   /**
-   * 获取配置组
+   * 获取初始化时按命名空间划分的设置分组，包含分组名称、说明和设置项数量。
+   *
+   * @return 按分组键排序的不可修改列表；无命名空间的设置归入 {@code "."} 组
    */
   @Unmodifiable
   public List<SettingGroup> settingGroups() {
     return settingGroups;
   }
 
+  /**
+   * 校验并保存单个非敏感设置，提交成功后刷新缓存和配置绑定。
+   *
+   * @param name 要更新的设置键
+   * @param value 要保存的字符串值
+   * @throws ProblemException 如果键或值为 {@code null}、键未知或属于敏感设置，或者新值未通过校验
+   * @see #update(Map)
+   */
   public synchronized void update(String name, String value) {
     if (name == null || value == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
@@ -155,7 +217,11 @@ public class SettingService {
   }
 
   /**
-   * 校验并原子保存一批配置值。未声明的键只有在数据库已存在时才允许修改。
+   * 在同一个独立事务中校验并保存一批非敏感设置，提交成功后刷新缓存和配置绑定，并发布
+   * {@link SettingsUpdatedEvent}。未声明的键只有在已存在于数据库中时才允许修改。
+   *
+   * @param settings 要保存的设置键值对；空映射不执行更新
+   * @throws ProblemException 如果包含 {@code null} 键或值、未知键或敏感设置，或者更新后的配置未通过校验
    */
   public synchronized void update(Map<String, String> settings) {
     if (settings.isEmpty()) {
