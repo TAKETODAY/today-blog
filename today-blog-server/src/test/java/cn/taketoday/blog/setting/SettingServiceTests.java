@@ -32,7 +32,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.web.Pageable;
 import infra.beans.factory.BeanFactory;
 import infra.context.ApplicationEventPublisher;
 import infra.core.env.ConfigurableEnvironment;
@@ -256,15 +255,8 @@ class SettingServiceTests {
               .filter(setting -> SettingService.settingGroup(setting.name()).equals(group.group())).count());
     });
 
-    Pageable pageable = mock(Pageable.class);
-    when(pageable.pageNumber()).thenReturn(1);
-    when(pageable.pageSize()).thenReturn(1);
-    var page = restored.querySettings("TIMEZONE", "site", pageable);
-    assertThat(page.getTotal()).isEqualTo(1);
-    assertThat(page.getData()).extracting(SettingView::name).containsExactly("site.timezone");
-    assertThat(restored.querySettings("TIMEZONE", "comment", pageable).getTotal()).isZero();
-    when(pageable.pageNumber()).thenReturn(Integer.MAX_VALUE);
-    assertThat(restored.querySettings(null, "site", pageable).getData()).isEmpty();
+    assertThat(restored.listSettings("TIMEZONE", "site")).extracting(SettingView::name).containsExactly("site.timezone");
+    assertThat(restored.listSettings("TIMEZONE", "comment")).isEmpty();
   }
 
   private String keyFile;

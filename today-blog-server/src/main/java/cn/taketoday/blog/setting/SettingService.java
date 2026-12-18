@@ -34,8 +34,6 @@ import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.util.StringUtils;
-import cn.taketoday.blog.web.Pageable;
-import cn.taketoday.blog.web.Pagination;
 import infra.beans.BeanMetadata;
 import infra.beans.BeanProperty;
 import infra.beans.factory.BeanFactory;
@@ -116,39 +114,20 @@ public class SettingService {
     return settingsPropertySource.settingsMap.get(name);
   }
 
-  ReadSnapshot readSnapshot(String secretName) {
-    SettingDefinition definition = requireSecret(secretName);
-    var overrides = readOverrides();
-    return new ReadSnapshot(mergeValues(overrides), definition.name(), storedValue(overrides, definition.name()));
+  /**
+   * 按命名空间及设置键或显示名称查询配置。省略分组时跨组查询，点号表示无命名空间的配置。
+   */
+  public List<SettingView> listSettings(@Nullable String name, @Nullable String group) {
+    return listSettings(name, group, Locale.SIMPLIFIED_CHINESE);
   }
 
-  final class ReadSnapshot {
-
-    private final Map<String, String> values;
-
-    private final String secretName;
-
-    private final @Nullable String stored;
-
-    private ReadSnapshot(Map<String, String> values, String secretName, @Nullable String stored) {
-      this.values = values;
-      this.secretName = secretName;
-      this.stored = stored;
-    }
-
-    @Nullable String value(String name) {
-      return values.get(name);
-    }
-
-    String secret() {
-      if (stored == null) {
-        throw new IllegalStateException("敏感设置尚未设置");
-      }
-      if (!SecretSettingsCipher.hasEnvelope(stored)) {
-        throw new IllegalStateException("敏感设置需要迁移");
-      }
-      return cipher().decrypt(secretName, stored);
-    }
+  public List<SettingView> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
+    String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
+    Snapshot current = snapshot;
+    return current.values().entrySet().stream()
+            .filter(entry -> group == null || group.isEmpty() || group.equals(settingGroup(entry.getKey())))
+            .filter(entry -> matchesSetting(entry.getKey(), search))
+            .map(entry -> settingView(entry.getKey(), entry.getValue(), locale, current.configured())).toList();
   }
 
   @Unmodifiable
@@ -161,6 +140,11 @@ public class SettingService {
    */
   public List<SettingView> settings() {
     return listSettings(null, null);
+  }
+
+  @Unmodifiable
+  public List<SettingGroup> settingGroups() {
+    return settingGroups;
   }
 
   public synchronized void update(String name, String value) {
@@ -178,12 +162,13 @@ public class SettingService {
       return;
     }
     snapshot = transaction.execute(status -> {
-      var overrides = readOverrides();
-      var current = mergeValues(overrides);
+      var current = snapshot;
+      var values = new TreeMap<>(current.values());
+      var storedNames = new HashMap<>(current.storedNames());
       for (var entry : settings.entrySet()) {
         String name = entry.getKey();
         String value = entry.getValue();
-        if (name == null || value == null || !current.containsKey(name) || definitions.findSecret(name) != null) {
+        if (name == null || value == null || !values.containsKey(name) || definitions.findSecret(name) != null) {
           throw new ProblemException(CommonProblems.INVALID_REQUEST);
         }
         SettingDefinition definition = definitions.findDeclared(name);
@@ -191,22 +176,19 @@ public class SettingService {
           definition.rules().validate(definition.name(), definition.valueType(), value);
         }
         validateValue(name, value);
-        current.put(name, value);
-      }
-      validateChanges(Set.copyOf(settings.keySet()), new Snapshot(current, configuredSecrets(overrides)));
-      for (var entry : settings.entrySet()) {
-        String name = entry.getKey();
-        Setting existing = overrides.get(name);
-        if (existing != null) {
-          overrides.put(name, new Setting(existing.getName(), entry.getValue()));
-          entityManager.updateById(overrides.get(name));
+        var saved = new Setting(storedNames.getOrDefault(name, name), value);
+        if (entityManager.updateById(saved) == 0 && entityManager.findById(Setting.class, saved.getName()) == null) {
+          if (definitions.find(name) == null) {
+            throw new ProblemException(CommonProblems.INVALID_REQUEST);
+          }
+          entityManager.persist(saved);
         }
-        else {
-          overrides.put(name, new Setting(name, entry.getValue()));
-          entityManager.persist(overrides.get(name));
-        }
+        values.put(name, value);
+        storedNames.put(name, saved.getName());
       }
-      return snapshot(overrides);
+      var proposed = new Snapshot(Collections.unmodifiableMap(values), current.configured(), Map.copyOf(storedNames));
+      validateChanges(settings.keySet(), proposed);
+      return proposed;
     });
     onUpdate();
   }
@@ -241,7 +223,7 @@ public class SettingService {
       else {
         configured.add(name);
       }
-      validateChanges(Set.of(name), new Snapshot(mergeValues(overrides), configured));
+      validateChanges(Set.of(name), snapshot(overrides, configured));
       Setting existing = overrides.get(name);
       if (value == null) {
         if (existing != null) {
@@ -319,7 +301,13 @@ public class SettingService {
   }
 
   private Snapshot snapshot(Map<String, Setting> overrides) {
-    return new Snapshot(Collections.unmodifiableMap(mergeValues(overrides)), Set.copyOf(configuredSecrets(overrides)));
+    return snapshot(overrides, configuredSecrets(overrides));
+  }
+
+  private Snapshot snapshot(Map<String, Setting> overrides, Set<String> configured) {
+    var storedNames = new HashMap<String, String>();
+    overrides.forEach((name, setting) -> storedNames.put(name, setting.getName()));
+    return new Snapshot(Collections.unmodifiableMap(mergeValues(overrides)), Set.copyOf(configured), Map.copyOf(storedNames));
   }
 
   private Set<String> configuredSecrets(Map<String, Setting> overrides) {
@@ -338,7 +326,8 @@ public class SettingService {
     return value == null || value.isEmpty() ? null : value;
   }
 
-  private record Snapshot(Map<String, String> values, Set<String> configured) implements SettingPolicy.Values {
+  private record Snapshot(Map<String, String> values, Set<String> configured, Map<String, String> storedNames)
+          implements SettingPolicy.Values {
 
     @Override
     public @Nullable String value(String name) {
@@ -379,51 +368,6 @@ public class SettingService {
     eventPublisher.publishEvent(new SettingsUpdatedEvent(this));
   }
 
-  /**
-   * 分页查询设置项。
-   *
-   * @param name 设置项名称（支持模糊匹配），可为 null
-   * @param pageable 分页参数
-   * @return 包含设置项列表的分页对象
-   */
-  public Pagination<SettingView> querySettings(@Nullable String name, Pageable pageable) {
-    return querySettings(name, null, pageable);
-  }
-
-  /**
-   * 按命名空间及设置键或显示名称分页查询配置。空分组表示全部配置，点号表示无命名空间的配置。
-   */
-  public Pagination<SettingView> querySettings(@Nullable String name, @Nullable String group, Pageable pageable) {
-    return querySettings(name, group, pageable, Locale.SIMPLIFIED_CHINESE);
-  }
-
-  public Pagination<SettingView> querySettings(@Nullable String name, @Nullable String group, Pageable pageable, Locale locale) {
-    List<SettingView> matches = listSettings(name, group, locale);
-    int total = matches.size();
-    int size = pageable.pageSize();
-    int current = pageable.pageNumber();
-    int from = (int) Math.min(total, (long) (current - 1) * size);
-    int to = (int) Math.min(total, (long) from + size);
-    int pages = total == 0 ? 0 : (total - 1) / size + 1;
-    return new Pagination<>(pages, total, size, current, matches.subList(from, to));
-  }
-
-  /**
-   * 按命名空间及设置键或显示名称查询配置。省略分组时跨组查询，点号表示无命名空间的配置。
-   */
-  public List<SettingView> listSettings(@Nullable String name, @Nullable String group) {
-    return listSettings(name, group, Locale.SIMPLIFIED_CHINESE);
-  }
-
-  public List<SettingView> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
-    String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
-    Snapshot current = snapshot;
-    return current.values().entrySet().stream()
-            .filter(entry -> group == null || group.isEmpty() || group.equals(settingGroup(entry.getKey())))
-            .filter(entry -> matchesSetting(entry.getKey(), search))
-            .map(entry -> settingView(entry.getKey(), entry.getValue(), locale, current.configured())).toList();
-  }
-
   private boolean matchesSetting(String key, String search) {
     if (key.toLowerCase(Locale.ROOT).contains(search)) {
       return true;
@@ -431,11 +375,6 @@ public class SettingService {
     SettingDefinition definition = definitions.find(key);
     String label = definition == null ? null : definition.label();
     return label != null && label.toLowerCase(Locale.ROOT).contains(search);
-  }
-
-  @Unmodifiable
-  public List<SettingGroup> settingGroups() {
-    return settingGroups;
   }
 
   private List<SettingGroup> createSettingGroups(Set<String> names) {
@@ -453,6 +392,41 @@ public class SettingService {
     int separator = name.indexOf('.');
     // 点号表示没有命名空间的历史配置。
     return separator > 0 ? name.substring(0, separator) : ".";
+  }
+
+  ReadSnapshot readSnapshot(String secretName) {
+    SettingDefinition definition = requireSecret(secretName);
+    var overrides = readOverrides();
+    return new ReadSnapshot(mergeValues(overrides), definition.name(), storedValue(overrides, definition.name()));
+  }
+
+  final class ReadSnapshot {
+
+    private final Map<String, String> values;
+
+    private final String secretName;
+
+    private final @Nullable String stored;
+
+    private ReadSnapshot(Map<String, String> values, String secretName, @Nullable String stored) {
+      this.values = values;
+      this.secretName = secretName;
+      this.stored = stored;
+    }
+
+    @Nullable String value(String name) {
+      return values.get(name);
+    }
+
+    String secret() {
+      if (stored == null) {
+        throw new IllegalStateException("敏感设置尚未设置");
+      }
+      if (!SecretSettingsCipher.hasEnvelope(stored)) {
+        throw new IllegalStateException("敏感设置需要迁移");
+      }
+      return cipher().decrypt(secretName, stored);
+    }
   }
 
   // ------------------------------------------------------------------------
