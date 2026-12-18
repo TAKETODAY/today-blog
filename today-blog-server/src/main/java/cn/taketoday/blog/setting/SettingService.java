@@ -163,6 +163,13 @@ public class SettingService {
     return listSettings(null, null);
   }
 
+  public synchronized void update(String name, String value) {
+    if (name == null || value == null) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
+    update(Map.of(name, value));
+  }
+
   /**
    * 校验并原子保存一批配置值。未声明的键只有在数据库已存在时才允许修改。
    */
@@ -281,6 +288,9 @@ public class SettingService {
 
   private Map<String, Setting> readOverrides() {
     var overrides = new TreeMap<String, Setting>();
+    for (Setting setting : entityManager.find(Setting.class)) {
+      overrides.put(setting.getName(), setting);
+    }
     for (Setting setting : List.copyOf(overrides.values())) {
       String name = setting.getName();
       SettingDefinition definition = definitions.findDeclared(name);

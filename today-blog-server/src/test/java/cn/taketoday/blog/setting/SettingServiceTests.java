@@ -127,6 +127,23 @@ class SettingServiceTests {
   }
 
   @Test
+  void updatesExistingSettingsWithoutInsertingDuplicateRows() {
+    jdbc.update("insert into t_setting (name, value) values ('comment.check', 'false'), ('site.name', '原名称')");
+    var service = startService();
+
+    service.update(Map.of("site.name", "批量更新"));
+    service.update("site.name", "单项更新");
+    service.update("site.name", "再次更新");
+
+    assertThat(service.getSettingsMap()).containsEntry("site.name", "再次更新")
+            .containsEntry("comment.check", "false");
+    assertThat(service.publicSettings()).containsEntry("site.name", "再次更新");
+    assertThat(entities.find(Setting.class)).hasSize(2);
+    assertThat(entities.findById(Setting.class, "site.name").getValue()).isEqualTo("再次更新");
+    assertThat(startService().getSettingsMap()).isEqualTo(service.getSettingsMap());
+  }
+
+  @Test
   void initializesFrontendCachePresetsAsAPrivateSetting() {
     var service = startService();
     assertThat(service.getSettingValue("frontend.cache.presets")).isEqualTo("{}");

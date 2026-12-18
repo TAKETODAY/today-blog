@@ -23,7 +23,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
 import cn.taketoday.blog.log.Logging;
@@ -80,7 +79,7 @@ class SettingConsoleHttpHandler {
             || UpgradeSettingService.isManagedSetting(name) || FrontendCacheSettings.isManagedSetting(name)) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
-    settingService.update(Map.of(name, value));
+    settingService.update(name, value);
   }
 
   @JsonIgnoreProperties(ignoreUnknown = true)
