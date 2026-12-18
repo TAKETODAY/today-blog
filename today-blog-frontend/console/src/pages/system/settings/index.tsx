@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-layout';
-import { Alert, Button, Grid, Input, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Grid, Input, message, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
-import { queryGroups, querySettings } from './service';
-import SettingEditModal from "./SettingEditModal";
+import { queryGroups, querySettings, updateSecretSetting, updateSetting } from './service';
+import SettingEditForm, { SETTING_EDIT_FORM_ID, SettingChange } from './SettingEditForm';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
 import { SettingGroup, SettingItem } from './types';
 import { applySiteSettings } from '@/utils/site-display';
 import { useSiteTranslation } from '@/utils/use-site-translation';
+import { showHttpErrorMessage } from '@/utils/error-handler';
 import { SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
 import ColumnResizeHandle from './ColumnResizeHandle';
+import { SMTP_PREFIX } from './mailSettings';
 
 type SettingsColumn = ProColumns<SettingItem> & { key: string; width: number; title: string };
 
@@ -29,19 +31,11 @@ const groupRank = (group: string) => {
   return index < 0 ? groupOrder.length : index;
 };
 
-const renderConfigValue = (record: SettingItem): React.ReactNode => {
-  if (record.valueType === 'bool') {
-    return (
-      <Switch disabled checked={record.value === 'true'} checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}/>
-    );
-  }
-  return <span>{record.value || <Tag>N/A</Tag>}</span>;
-}
-
 const ConfigManagement: React.FC = () => {
   const actionRef = useRef<ActionType>()
-  const [editModalVisible, setEditModalVisible] = useState(false);
-  const [currentSetting, setCurrentSetting] = useState<SettingItem | null>(null);
+  const [editingName, setEditingName] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState<string | null>(null);
+  const savingRef = useRef(false);
   const [groups, setGroups] = useState<SettingGroup[]>([]);
   const { pathname, search, hash } = useLocation();
   const requestedGroup = new URLSearchParams(search).get('group');
@@ -56,6 +50,10 @@ const ConfigManagement: React.FC = () => {
   const invalidGroup = !groupsLoading && !groupsFailed && !!requestedGroup
     && !groups.some(item => item.group === requestedGroup);
   const group = (!invalidGroup && requestedGroup) || defaultGroup;
+
+  useEffect(() => {
+    setEditingName(null);
+  }, [group, name]);
 
   const selectGroup = useCallback((nextGroup: string, replace = false) => {
     const params = new URLSearchParams(search);
@@ -135,10 +133,41 @@ const ConfigManagement: React.FC = () => {
     await actionRef.current?.reload()
   }, [])
 
-  const handleEdit = (record: SettingItem) => {
-    setCurrentSetting(record);
-    setEditModalVisible(true);
-  }
+  const handleSave = async (record: SettingItem, change: SettingChange) => {
+    if (savingRef.current) {
+      return;
+    }
+    savingRef.current = true;
+    setSavingName(record.name);
+    try {
+      if ('secretAction' in change) {
+        const saved = await updateSecretSetting({
+          name: record.name, action: change.secretAction, value: change.value,
+        }, change.password);
+        if (!saved) {
+          message.error(t('settings.secret.passkeyUnavailable'));
+          return;
+        }
+      } else {
+        await updateSetting({ name: record.name, value: change.value });
+        if (record.name === SITE_LOCALE || record.name === SITE_TIME_ZONE) {
+          applySiteSettings({ [record.name]: change.value });
+        }
+      }
+      message.success(t('settings.saved'));
+      setEditingName(null);
+      await reload();
+    }
+    catch (error) {
+      const fallback = record.secret ? 'settings.secret.saveFailed'
+        : record.name.startsWith(SMTP_PREFIX) ? 'settings.smtp.saveFailed' : 'settings.saveFailed';
+      showHttpErrorMessage(error, t(fallback));
+    }
+    finally {
+      savingRef.current = false;
+      setSavingName(null);
+    }
+  };
 
   const columns: SettingsColumn[] = [
     {
@@ -193,11 +222,24 @@ const ConfigManagement: React.FC = () => {
       ellipsis: true,
       hideInSearch: true,
       render: (_, record) => {
+        if (editingName === record.name) {
+          return <SettingEditForm key={record.name} setting={record} saving={savingName === record.name}
+                                  onSave={change => handleSave(record, change)} onCancel={() => setEditingName(null)}/>;
+        }
         if (record.secret) {
           return <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>;
         }
-        return record.name === PASSKEY ?
-          <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text> : renderConfigValue(record)
+        if (record.name === PASSKEY) {
+          return <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text>;
+        }
+        if (record.valueType === 'bool') {
+          return <Switch checked={record.value === 'true'} loading={savingName === record.name}
+                         disabled={!!editingName || !!savingName || record.name.startsWith(UPGRADE_PREFIX) || record.name === FRONTEND_CACHE_PRESETS}
+                         aria-label={record.label || record.name}
+                         checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}
+                         onChange={checked => handleSave(record, { value: String(checked) })}/>;
+        }
+        return <span>{record.value || <Tag>N/A</Tag>}</span>;
       },
     },
     {
@@ -206,15 +248,30 @@ const ConfigManagement: React.FC = () => {
       width: 130,
       align: 'center',
       hideInSearch: true,
-      render: (_, record) => (
-        <Space size="small">
-          {record.name === PASSKEY ? <Link to="/system/account">{t('settings.accountSettings')}</Link>
-            : record.name.startsWith(UPGRADE_PREFIX) ? <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>
-              : record.name === FRONTEND_CACHE_PRESETS ? <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>
-                : <a onClick={() => handleEdit(record)}><EditOutlined/>{t('settings.edit')}</a>
-          }
-        </Space>
-      ),
+      render: (_, record) => {
+        if (record.name === PASSKEY) {
+          return <Link to="/system/account">{t('settings.accountSettings')}</Link>;
+        }
+        if (record.name.startsWith(UPGRADE_PREFIX)) {
+          return <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>;
+        }
+        if (record.name === FRONTEND_CACHE_PRESETS) {
+          return <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>;
+        }
+        if (editingName === record.name) {
+          return <Space size={4} wrap>
+            <Button type="link" size="small" htmlType="submit" form={SETTING_EDIT_FORM_ID}
+                    loading={savingName === record.name}>{t('settings.save')}</Button>
+            <Button type="link" size="small" disabled={!!savingName}
+                    onClick={() => setEditingName(null)}>{t('settings.cancel')}</Button>
+          </Space>;
+        }
+        if (!record.secret && record.valueType === 'bool') {
+          return null;
+        }
+        return <Button type="link" size="small" icon={<EditOutlined/>} disabled={!!editingName || !!savingName}
+                       onClick={() => setEditingName(record.name)}>{t('settings.edit')}</Button>;
+      },
     },
   ];
 
@@ -281,14 +338,6 @@ const ConfigManagement: React.FC = () => {
         tableLayout="fixed"
         scroll={{ x: resizableColumns.reduce((total, column) => total + column.width, 0) }}
       />
-
-      <SettingEditModal setting={currentSetting} visible={editModalVisible} onSuccess={({ name, value }) => {
-        if (name === SITE_LOCALE || name === SITE_TIME_ZONE) {
-          applySiteSettings({ [name]: value });
-        }
-        setEditModalVisible(false);
-        void reload();
-      }} onCancel={() => setEditModalVisible(false)}/>
 
     </PageContainer>
   );
