@@ -73,6 +73,8 @@ TODAY_BLOG_RUNTIME_DIR="$HOME/today-blog" ./gradlew :today-blog-server:run
 
 服务默认监听 `http://localhost:8080`，默认激活 `dev` profile。
 
+需要在本地保存 SMTP 密码等敏感设置时，先运行 `bash scripts/init-dev-settings-key.sh`。脚本用 OpenSSL 生成随机密钥，保存在 `~/.config/today-blog/settings.keys`，重复运行会保留原密钥。Gradle 和 IDE 以 `dev` profile 启动时会自动读取该路径。也可以用 `TODAY_BLOG_SETTINGS_KEY_FILE` 指定其他绝对路径；生成密钥和启动后端时需使用同一路径。本地使用 CLI 迁移或验证敏感设置时，也要把该环境变量指向同一个文件。自动化测试会自行准备临时密钥。
+
 ### 3. 启动前端
 
 在仓库根目录执行以下命令，按各自的锁文件安装前端依赖：

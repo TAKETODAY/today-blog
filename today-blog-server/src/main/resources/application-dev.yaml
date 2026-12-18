@@ -44,6 +44,10 @@ site:
   #aliyun.oss.enable=false
   host: http://localhost:8080
 
+settings:
+  secret:
+    key-file: "${TODAY_BLOG_SETTINGS_KEY_FILE:${user.home}/.config/today-blog/settings.keys}"
+
 aliyun:
   oss:
     enabled: false

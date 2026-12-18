@@ -4,11 +4,17 @@ set -Eeuo pipefail
 [[ $EUID == 0 ]] || { echo '请以 root 执行'; exit 1; }
 MODE_FILE=/etc/today-blog/service-manager
 MODE=''
-case ${1:-} in
-  --direct|--systemd) MODE=${1#--}; shift ;;
-esac
+LOAD_SETTINGS_CREDENTIAL=0
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --direct|--systemd) MODE=${1#--} ;;
+    --load-settings-credential) LOAD_SETTINGS_CREDENTIAL=1 ;;
+    *) break ;;
+  esac
+  shift
+done
 if [[ $# != 2 ]]; then
-  echo '用法: install-server.sh [--direct|--systemd] {package.zip|--runtime-only} cli.jar' >&2
+  echo '用法: install-server.sh [--direct|--systemd] [--load-settings-credential] {package.zip|--runtime-only} cli.jar' >&2
   exit 2
 fi
 if [[ -z "$MODE" && $1 == --runtime-only && -f "$MODE_FILE" ]]; then
@@ -17,6 +23,10 @@ fi
 MODE=${MODE:-direct}
 if [[ "$MODE" != direct && "$MODE" != systemd ]]; then
   echo '服务管理方式必须为 direct 或 systemd' >&2
+  exit 2
+fi
+if [[ "$LOAD_SETTINGS_CREDENTIAL" == 1 && "$MODE" != systemd ]]; then
+  echo '--load-settings-credential 仅适用于 systemd 模式' >&2
   exit 2
 fi
 ROOT=/opt/today-blog
@@ -36,9 +46,20 @@ if [[ $1 != --runtime-only ]]; then
   [[ ! -e "$ROOT/current" ]] || { echo '已有安装，请使用后台升级'; exit 1; }
 fi
 if [[ "$MODE" == systemd ]]; then
-  if ! /usr/bin/systemctl --system show --property=Version --value >/dev/null; then
+  if ! SYSTEMD_VERSION=$(/usr/bin/systemctl --system show --property=Version --value); then
     echo '当前系统没有可用的 systemd 服务管理器' >&2
     exit 1
+  fi
+  if [[ "$LOAD_SETTINGS_CREDENTIAL" == 1 ]]; then
+    if [[ ! "$SYSTEMD_VERSION" =~ ^([0-9]+) ]] || (( BASH_REMATCH[1] < 247 )); then
+      echo '--load-settings-credential 需要 systemd 247 或更高版本' >&2
+      exit 1
+    fi
+    if [[ ! -f /etc/today-blog/settings.keys || -L /etc/today-blog/settings.keys ]] ||
+        [[ $(stat -c '%u:%a' -- /etc/today-blog/settings.keys) != 0:600 ]]; then
+      echo '请先将站点密钥放在 /etc/today-blog/settings.keys（root 所有，权限 0600）' >&2
+      exit 1
+    fi
   fi
   if [[ -e "$ROOT/run/blog-api.pid" || -L "$ROOT/run/blog-api.pid" ]]; then
     echo '请先用原来的直接进程模式执行 today-blog stop，再切换到 systemd' >&2
@@ -207,6 +228,13 @@ PrivateTmp=true
 [Install]
 WantedBy=multi-user.target
 EOF
+  if [[ "$LOAD_SETTINGS_CREDENTIAL" == 1 ]]; then
+    install -d -m 755 /etc/systemd/system/today-blog.service.d
+    install -m 644 /dev/stdin /etc/systemd/system/today-blog.service.d/50-settings-credential.conf <<'EOF'
+[Service]
+LoadCredential=settings.keys:/etc/today-blog/settings.keys
+EOF
+  fi
   cat > /etc/systemd/system/today-blog-updater@.service <<'EOF'
 [Unit]
 Description=TODAY Blog upgrade task %i

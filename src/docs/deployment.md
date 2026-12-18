@@ -223,6 +223,16 @@ systemd 模式由 `today-blog.service` 以 `today` 身份运行 API，异常退�
 
 每个站点使用独立的 32 字节随机密钥（无填充 Base64URL）。默认文件为 `/etc/today-blog/settings.keys`，包含 `active=<密钥 ID>` 和一行或多行 `key.<密钥 ID>=<密钥>`。密钥 ID 不得重复使用。systemd 推荐通过 `LoadCredential=settings.keys:/etc/today-blog/settings.keys` 交给服务（源文件 root 所有、`0600`）；直接读取时仅授权 API 运行组读取（`0640`）。API 和 CLI 可用 `TODAY_BLOG_SETTINGS_KEY_FILE` 指定规范的绝对路径。共享数据库的实例使用同一组密钥。
 
+在 systemd 247 或更高版本上，准备好密钥文件后，在服务器运行以下命令为现有安装启用凭据加载。
+
+```bash
+sudo bash scripts/install-server.sh --systemd --load-settings-credential --runtime-only build/dist/today-blog-cli.jar
+```
+
+首次直接运行安装脚本时也可传入 `--systemd --load-settings-credential`。安装脚本会写入
+`/etc/systemd/system/today-blog.service.d/50-settings-credential.conf` 并重新加载 unit，API 在下次启动时接收密钥。
+若 `today-blog.env` 中设置了 `TODAY_BLOG_SETTINGS_KEY_FILE`，取消该配置以使用 systemd 提供的副本。
+
 后台 SMTP 的主机和端口在后台设置中填写。启用认证时须使用 SSL/TLS 或强制 STARTTLS。未配置后台 SMTP 主机时，继续沿用部署侧邮件配置。
 
 使用与 API 同一发行版的 CLI，确认升级数据库配置指向应用正在使用的数据库，并保留受保护的备份。停止所有 API 实例和其他数据库写入方后执行：
