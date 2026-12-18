@@ -15,24 +15,24 @@
  * along with this program.  If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.setting;
+package cn.taketoday.blog.mail;
 
 import org.jspecify.annotations.Nullable;
 
 import java.util.Properties;
 
+import cn.taketoday.blog.setting.SmtpSettingsSource;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.stereotype.Component;
 
-import static cn.taketoday.blog.setting.MailSettingPolicy.AUTH;
-import static cn.taketoday.blog.setting.MailSettingPolicy.FROM;
-import static cn.taketoday.blog.setting.MailSettingPolicy.HOST;
-import static cn.taketoday.blog.setting.MailSettingPolicy.PASSWORD;
-import static cn.taketoday.blog.setting.MailSettingPolicy.PORT;
-import static cn.taketoday.blog.setting.MailSettingPolicy.SECURITY;
-import static cn.taketoday.blog.setting.MailSettingPolicy.USERNAME;
-import static cn.taketoday.blog.setting.MailSettingPolicy.text;
+import static cn.taketoday.blog.mail.MailSettingPolicy.AUTH;
+import static cn.taketoday.blog.mail.MailSettingPolicy.FROM;
+import static cn.taketoday.blog.mail.MailSettingPolicy.HOST;
+import static cn.taketoday.blog.mail.MailSettingPolicy.PORT;
+import static cn.taketoday.blog.mail.MailSettingPolicy.SECURITY;
+import static cn.taketoday.blog.mail.MailSettingPolicy.USERNAME;
+import static cn.taketoday.blog.mail.MailSettingPolicy.text;
 
 /**
  * 从一次已提交的设置快照读取 SMTP 配置。
@@ -43,9 +43,9 @@ import static cn.taketoday.blog.setting.MailSettingPolicy.text;
 @Component
 public final class MailSettings {
 
-  private final SettingService settings;
+  private final SmtpSettingsSource settings;
 
-  public MailSettings(SettingService settings) {
+  public MailSettings(SmtpSettingsSource settings) {
     this.settings = settings;
   }
 
@@ -53,7 +53,7 @@ public final class MailSettings {
    * 未设置 SMTP 主机时，继续使用部署提供的邮件配置。
    */
   public @Nullable Delivery delivery() {
-    var snapshot = settings.readSnapshot(PASSWORD);
+    var snapshot = settings.read();
     String host = text(snapshot::value, HOST).strip();
     if (host.isEmpty()) {
       return null;
@@ -88,7 +88,7 @@ public final class MailSettings {
     sender.setPort(port);
     if (auth) {
       sender.setUsername(username);
-      sender.setPassword(snapshot.secret());
+      sender.setPassword(snapshot.password());
     }
     sender.setJavaMailProperties(properties);
     return new Delivery(sender, from.isEmpty() ? username : from);

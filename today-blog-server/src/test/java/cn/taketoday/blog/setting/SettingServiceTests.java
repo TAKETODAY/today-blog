@@ -31,6 +31,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import cn.taketoday.blog.mail.MailSettingPolicy;
+import cn.taketoday.blog.mail.MailSettings;
 import cn.taketoday.blog.problem.ProblemException;
 import infra.beans.factory.BeanFactory;
 import infra.context.ApplicationEventPublisher;
@@ -158,7 +160,7 @@ class SettingServiceTests {
     Files.writeString(keys, "active=test\nkey.test=" + Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[32]) + "\n");
     keyFile = keys.toString();
     var service = startService();
-    var mail = new MailSettings(service);
+    var mail = new MailSettings(new SmtpSettingsSource(service));
     assertThat(mail.delivery()).isNull();
 
     service.changeSecret("mail.smtp.password", "smtp-test-one");
@@ -193,7 +195,8 @@ class SettingServiceTests {
               assertThat(setting.value()).isNull();
               assertThat(setting.configured()).isTrue();
             });
-    assertThat(((JavaMailSenderImpl) new MailSettings(restored).delivery().sender()).getPassword())
+    var restoredMail = new MailSettings(new SmtpSettingsSource(restored));
+    assertThat(((JavaMailSenderImpl) restoredMail.delivery().sender()).getPassword())
             .isEqualTo("smtp-test-two");
 
     service.update(Map.of("mail.smtp.host", "another.example.test"));

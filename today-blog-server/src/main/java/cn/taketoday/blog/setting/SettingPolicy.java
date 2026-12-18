@@ -27,7 +27,7 @@ import java.util.Set;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/17
  */
-interface SettingPolicy {
+public interface SettingPolicy {
 
   default void validateValue(String name, @Nullable String value) {
   }

@@ -24,7 +24,6 @@ import java.time.Instant;
 import cn.taketoday.blog.model.form.MailConditionForm;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ContentProblems;
-import cn.taketoday.blog.setting.MailSettings;
 import cn.taketoday.blog.util.StringUtils;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;

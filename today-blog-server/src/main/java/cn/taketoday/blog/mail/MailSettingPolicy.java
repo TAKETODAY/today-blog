@@ -15,7 +15,7 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.setting;
+package cn.taketoday.blog.mail;
 
 import org.jspecify.annotations.Nullable;
 
@@ -25,6 +25,7 @@ import java.util.function.Function;
 
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.setting.SettingPolicy;
 import infra.stereotype.Component;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
@@ -36,7 +37,7 @@ import jakarta.mail.internet.InternetAddress;
  * @since 4.0 2026/12/17
  */
 @Component
-final class MailSettingPolicy implements SettingPolicy {
+public final class MailSettingPolicy implements SettingPolicy {
 
   private static final String PREFIX = "mail.smtp.";
 

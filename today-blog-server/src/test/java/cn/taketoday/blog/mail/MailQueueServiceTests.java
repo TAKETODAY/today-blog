@@ -10,7 +10,6 @@ import java.util.List;
 
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ContentProblems;
-import cn.taketoday.blog.setting.MailSettings;
 import infra.beans.factory.BeanFactory;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;

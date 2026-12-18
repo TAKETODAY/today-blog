@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import cn.taketoday.blog.mail.SmtpSecurity;
+
 /**
  * 设置项定义可引用的业务枚举类型。
  *
@@ -45,7 +47,7 @@ public final class SettingEnumType {
     return choices;
   }
 
-  interface Choice {
+  public interface Choice {
 
     String value();
 

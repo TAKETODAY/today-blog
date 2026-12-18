@@ -15,11 +15,13 @@
  * along with this program.  If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.setting;
+package cn.taketoday.blog.mail;
 
 import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
+
+import cn.taketoday.blog.setting.SettingEnumType;
 
 /**
  * 站点发信使用的 SMTP 加密方式。
@@ -28,7 +30,7 @@ import java.util.Locale;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/15
  */
-enum SmtpSecurity implements SettingEnumType.Choice {
+public enum SmtpSecurity implements SettingEnumType.Choice {
 
   SSL("ssl", "SSL/TLS", "SSL/TLS", "从连接开始即使用 TLS 加密。", "Use TLS from the start of the connection."),
 
