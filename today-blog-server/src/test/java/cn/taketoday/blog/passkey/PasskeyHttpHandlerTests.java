@@ -40,9 +40,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import cn.taketoday.blog.config.LoginSessions;
+import cn.taketoday.blog.mail.Mail;
+import cn.taketoday.blog.mail.MailStatus;
 import cn.taketoday.blog.model.Blogger;
-import cn.taketoday.blog.model.Mail;
-import cn.taketoday.blog.model.enums.MailStatus;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.setting.SettingService;

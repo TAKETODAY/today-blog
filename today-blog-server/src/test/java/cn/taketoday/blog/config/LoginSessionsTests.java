@@ -26,10 +26,10 @@ import java.time.Instant;
 import java.util.Map;
 
 import cn.taketoday.blog.event.BloggerLoginEvent;
-import cn.taketoday.blog.model.Mail;
-import cn.taketoday.blog.model.enums.MailStatus;
+import cn.taketoday.blog.mail.Mail;
+import cn.taketoday.blog.mail.MailService;
+import cn.taketoday.blog.mail.MailStatus;
 import cn.taketoday.blog.service.LoginMailListener;
-import cn.taketoday.blog.service.MailService;
 import freemarker.template.Configuration;
 import infra.context.ApplicationEventPublisher;
 import infra.context.annotation.AnnotationConfigApplicationContext;

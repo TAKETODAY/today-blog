@@ -1,6 +1,6 @@
 package cn.taketoday.blog.model.form;
 
-import cn.taketoday.blog.model.enums.MailStatus;
+import cn.taketoday.blog.mail.MailStatus;
 import infra.persistence.annotation.Column;
 import infra.persistence.annotation.Like;
 import infra.persistence.annotation.OrderByClause;

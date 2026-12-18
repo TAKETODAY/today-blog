@@ -15,31 +15,45 @@
  * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.model.enums;
+package cn.taketoday.blog.mail;
 
-import infra.lang.Enumerable;
+import java.time.Instant;
+
+import cn.taketoday.blog.model.BasicModel;
+import infra.persistence.annotation.Column;
+import infra.persistence.annotation.Table;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 /**
- * 邮件发送状态，枚举名即数据库存储值。
- *
- * <p>与 {@link AttachmentType} 一样只实现 {@link Enumerable}，不声明取值字段，
- * {@code getValue()} 默认返回枚举名，因此无需 {@code @EnumerationValue}。
+ * 邮件发送记录
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
- * @since 4.0 2026/11/12
+ * @since 3.2 2025/3/5 22:19
  */
-public enum MailStatus implements Enumerable<String> {
+@EqualsAndHashCode(callSuper = true)
+@Data
+@Table("t_mail")
+public class Mail extends BasicModel {
 
-  /** 待发送 */
-  PENDING,
+  @Column("recipient")
+  private String to;
 
-  /** 发送中 */
-  SENDING,
+  private String subject;
 
-  /** 已发送 */
-  SENT,
+  private String content;
 
-  /** 发送失败 */
-  FAILED
+  private Instant sentAt;
+
+  /** 发送状态，见 {@link MailStatus} */
+  private MailStatus status;
+
+  private Integer attempts;
+
+  private Instant lastAttemptAt;
+
+  private String lastError;
+
+  private String attachment;
 
 }

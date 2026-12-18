@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import cn.taketoday.blog.event.BloggerLoginEvent;
+import cn.taketoday.blog.mail.MailService;
 import infra.context.event.EventListener;
 import infra.stereotype.Component;
 import infra.util.StringUtils;

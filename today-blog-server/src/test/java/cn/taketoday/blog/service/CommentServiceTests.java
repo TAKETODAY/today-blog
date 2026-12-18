@@ -25,6 +25,7 @@ import java.util.Map;
 
 import cn.taketoday.blog.config.BlogConfig;
 import cn.taketoday.blog.config.CommentConfig;
+import cn.taketoday.blog.mail.MailService;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.model.Comment;
 import cn.taketoday.blog.model.enums.CommentStatus;

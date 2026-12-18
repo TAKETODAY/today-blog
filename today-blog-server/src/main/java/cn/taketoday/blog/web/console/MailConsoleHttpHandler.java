@@ -1,8 +1,8 @@
 package cn.taketoday.blog.web.console;
 
-import cn.taketoday.blog.model.Mail;
+import cn.taketoday.blog.mail.Mail;
+import cn.taketoday.blog.mail.MailQueueService;
 import cn.taketoday.blog.model.form.MailConditionForm;
-import cn.taketoday.blog.service.MailQueueService;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
