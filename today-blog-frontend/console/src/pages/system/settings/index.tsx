@@ -174,7 +174,7 @@ const ConfigManagement: React.FC = () => {
       fixed: md ? 'left' : undefined,
       title: t('settings.name'),
       key: 'name',
-      width: 180,
+      width: 130,
       ellipsis: true,
       render: (_, record) => {
         const separator = record.name.indexOf('.');
