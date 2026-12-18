@@ -32,7 +32,7 @@ const groupRank = (group: string) => {
 const renderConfigValue = (record: SettingItem): React.ReactNode => {
   if (record.valueType === 'bool') {
     return (
-        <Switch disabled checked={record.value === 'true'} checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}/>
+      <Switch disabled checked={record.value === 'true'} checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}/>
     );
   }
   return <span>{record.value || <Tag>N/A</Tag>}</span>;
@@ -54,15 +54,14 @@ const ConfigManagement: React.FC = () => {
   const { md } = Grid.useBreakpoint();
   const t = useSiteTranslation();
   const invalidGroup = !groupsLoading && !groupsFailed && !!requestedGroup
-      && !groups.some(item => item.group === requestedGroup);
+    && !groups.some(item => item.group === requestedGroup);
   const group = (!invalidGroup && requestedGroup) || defaultGroup;
 
   const selectGroup = useCallback((nextGroup: string, replace = false) => {
     const params = new URLSearchParams(search);
     if (nextGroup === defaultGroup) {
       params.delete('group');
-    }
-    else {
+    } else {
       params.set('group', nextGroup);
     }
     const queryString = params.toString();
@@ -73,8 +72,7 @@ const ConfigManagement: React.FC = () => {
     const location = { pathname, search: nextSearch, hash };
     if (replace) {
       history.replace(location);
-    }
-    else {
+    } else {
       history.push(location);
     }
   }, [defaultGroup, pathname, search, hash]);
@@ -121,9 +119,9 @@ const ConfigManagement: React.FC = () => {
   };
 
   const groupDescription = groups.find(item => item.group === group)?.description?.trim() ||
-      (group === UNGROUPED || groupOrder.includes(group)
-          ? t(`settings.groupDescription.${group === UNGROUPED ? 'other' : group}`)
-          : `${group}.*`);
+    (group === UNGROUPED || groupOrder.includes(group)
+      ? t(`settings.groupDescription.${group === UNGROUPED ? 'other' : group}`)
+      : `${group}.*`);
 
   const tabList = groups.map(item => ({
     key: item.group,
@@ -147,24 +145,35 @@ const ConfigManagement: React.FC = () => {
       fixed: md ? 'left' : undefined,
       title: t('settings.name'),
       key: 'name',
-      width: 150,
+      width: 180,
       ellipsis: true,
       render: (_, record) => {
         const separator = record.name.indexOf('.');
         const recordGroup = separator > 0 ? record.name.slice(0, separator) : UNGROUPED;
+        const displayName = record.label || record.name;
         return <>
-          {record.label && <Tooltip title={record.label}>
-            <Typography.Text strong ellipsis style={{ display: 'block' }}>{record.label}</Typography.Text>
-          </Tooltip>}
-          <Tooltip title={record.name}>
-            <Typography.Text type={record.label ? 'secondary' : undefined} ellipsis
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <Tooltip title={displayName}>
+              <Typography.Text strong={!!record.label} ellipsis
+                               style={record.label ? { minWidth: 0 } : { minWidth: 0, fontFamily: 'monospace', fontSize: 13 }}>
+                {displayName}
+              </Typography.Text>
+            </Tooltip>
+            <Typography.Text style={{ flexShrink: 0, fontSize: 12, color: record.open ? '#237804' : '#531dab' }}>
+              {t(record.open ? 'settings.public' : 'settings.internal')}
+            </Typography.Text>
+          </div>
+          {record.label &&
+            <Typography.Text type="secondary" ellipsis
                              style={{ display: 'block', fontFamily: 'monospace', fontSize: 13 }}>
               {record.name}
             </Typography.Text>
-          </Tooltip>
-          {name && <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {groupTitle(recordGroup)}
-          </Typography.Text>}
+          }
+          {name &&
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {groupTitle(recordGroup)}
+            </Typography.Text>
+          }
         </>;
       },
     },
@@ -188,16 +197,8 @@ const ConfigManagement: React.FC = () => {
           return <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>;
         }
         return record.name === PASSKEY ?
-            <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text> : renderConfigValue(record)
+          <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text> : renderConfigValue(record)
       },
-    },
-    {
-      title: t('settings.visibility'),
-      key: 'visibility',
-      width: 100,
-      align: 'center',
-      hideInSearch: true,
-      render: (_, record) => (record.open ? <Tag color="success">{t('settings.public')}</Tag> : <Tag>{t('settings.internal')}</Tag>)
     },
     {
       title: t('settings.actions'),
@@ -206,13 +207,13 @@ const ConfigManagement: React.FC = () => {
       align: 'center',
       hideInSearch: true,
       render: (_, record) => (
-          <Space size="small">
-            {record.name === PASSKEY ? <Link to="/system/account">{t('settings.accountSettings')}</Link>
-                : record.name.startsWith(UPGRADE_PREFIX) ? <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>
-                    : record.name === FRONTEND_CACHE_PRESETS ? <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>
-                        : <a onClick={() => handleEdit(record)}><EditOutlined/>{t('settings.edit')}</a>
-            }
-          </Space>
+        <Space size="small">
+          {record.name === PASSKEY ? <Link to="/system/account">{t('settings.accountSettings')}</Link>
+            : record.name.startsWith(UPGRADE_PREFIX) ? <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>
+              : record.name === FRONTEND_CACHE_PRESETS ? <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>
+                : <a onClick={() => handleEdit(record)}><EditOutlined/>{t('settings.edit')}</a>
+          }
+        </Space>
       ),
     },
   ];
@@ -238,58 +239,58 @@ const ConfigManagement: React.FC = () => {
   });
 
   return (
-      <PageContainer header={{
-        title: t('settings.systemSettings'),
-        extra: <Input.Search allowClear value={searchInput} aria-label={t('settings.search')}
-                             placeholder={t('settings.search')} onSearch={submitSearch}
-                             onChange={event => {
-                               const value = event.target.value;
-                               setSearchInput(value);
-                               if (!value) {
-                                 setName('');
-                               }
-                             }} style={{ width: 240, maxWidth: '100%' }}/>,
-      }}
-                     tabList={tabList}
-                     tabActiveKey={name ? '' : group}
-                     onTabChange={key => {
-                       submitSearch('');
-                       selectGroup(key);
-                     }}
-                     tabBarExtraContent={groupsLoading ? <Spin size="small"/> : undefined}>
-        {groupsFailed && <Alert type="error" showIcon message={t('settings.groupsLoadFailed')}
-                                style={{ marginBottom: 16 }}
-                                action={<Button size="small" onClick={loadGroups}>{t('settings.retry')}</Button>}/>}
-        <ProTable<SettingItem>
-            key={JSON.stringify(name ? ['search', name] : ['group', group])}
-            rowKey="name"
-            headerTitle={<div>
-              <Typography.Title level={5} style={{ marginBottom: 4 }}>
-                {name ? t('settings.searchResults') : groupTitle(group)}
-              </Typography.Title>
-              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                {name || groupDescription}
-              </Typography.Text>
-            </div>}
-            actionRef={actionRef}
-            request={querySettings}
-            params={name ? { name } : { group }}
-            pagination={false}
-            search={false}
-            columns={resizableColumns}
-            tableLayout="fixed"
-            scroll={{ x: resizableColumns.reduce((total, column) => total + column.width, 0) }}
-        />
+    <PageContainer header={{
+      title: t('settings.systemSettings'),
+      extra: <Input.Search allowClear value={searchInput} aria-label={t('settings.search')}
+                           placeholder={t('settings.search')} onSearch={submitSearch}
+                           onChange={event => {
+                             const value = event.target.value;
+                             setSearchInput(value);
+                             if (!value) {
+                               setName('');
+                             }
+                           }} style={{ width: 240, maxWidth: '100%' }}/>,
+    }}
+                   tabList={tabList}
+                   tabActiveKey={name ? '' : group}
+                   onTabChange={key => {
+                     submitSearch('');
+                     selectGroup(key);
+                   }}
+                   tabBarExtraContent={groupsLoading ? <Spin size="small"/> : undefined}>
+      {groupsFailed && <Alert type="error" showIcon message={t('settings.groupsLoadFailed')}
+                              style={{ marginBottom: 16 }}
+                              action={<Button size="small" onClick={loadGroups}>{t('settings.retry')}</Button>}/>}
+      <ProTable<SettingItem>
+        key={JSON.stringify(name ? ['search', name] : ['group', group])}
+        rowKey="name"
+        headerTitle={<div>
+          <Typography.Title level={5} style={{ marginBottom: 4 }}>
+            {name ? t('settings.searchResults') : groupTitle(group)}
+          </Typography.Title>
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+            {name || groupDescription}
+          </Typography.Text>
+        </div>}
+        actionRef={actionRef}
+        request={querySettings}
+        params={name ? { name } : { group }}
+        pagination={false}
+        search={false}
+        columns={resizableColumns}
+        tableLayout="fixed"
+        scroll={{ x: resizableColumns.reduce((total, column) => total + column.width, 0) }}
+      />
 
-        <SettingEditModal setting={currentSetting} visible={editModalVisible} onSuccess={({ name, value }) => {
-          if (name === SITE_LOCALE || name === SITE_TIME_ZONE) {
-            applySiteSettings({ [name]: value });
-          }
-          setEditModalVisible(false);
-          void reload();
-        }} onCancel={() => setEditModalVisible(false)}/>
+      <SettingEditModal setting={currentSetting} visible={editModalVisible} onSuccess={({ name, value }) => {
+        if (name === SITE_LOCALE || name === SITE_TIME_ZONE) {
+          applySiteSettings({ [name]: value });
+        }
+        setEditModalVisible(false);
+        void reload();
+      }} onCancel={() => setEditModalVisible(false)}/>
 
-      </PageContainer>
+    </PageContainer>
   );
 };
 
