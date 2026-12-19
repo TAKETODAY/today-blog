@@ -20,6 +20,8 @@ export interface SettingItem {
   name: string;
   readonly label?: string;
   value: string | null;
+  readonly hasDefault?: boolean;
+  readonly defaultValue?: string | null;
   valueType: SettingValueType;
   readonly allowedValues?: readonly string[];
   readonly enumType?: string;

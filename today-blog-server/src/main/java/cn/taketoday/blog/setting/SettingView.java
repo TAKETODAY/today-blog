@@ -36,5 +36,6 @@ public record SettingView(String name, @JsonInclude(Include.NON_NULL) @Nullable 
         @Nullable String description, SettingValueType valueType,
         @JsonInclude(Include.NON_EMPTY) List<String> allowedValues,
         @JsonInclude(Include.NON_NULL) @Nullable String enumType,
-        @JsonInclude(Include.NON_EMPTY) List<SettingEnumType.Option> enumOptions) {
+        @JsonInclude(Include.NON_EMPTY) List<SettingEnumType.Option> enumOptions,
+        boolean hasDefault, @JsonInclude(Include.NON_NULL) @Nullable String defaultValue) {
 }

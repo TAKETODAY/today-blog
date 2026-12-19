@@ -32,6 +32,10 @@ export async function updateSetting(setting) {
   return http.put('/api/console/settings', setting)
 }
 
+export async function restoreDefaultSetting(setting) {
+  await http.put('/api/console/settings/default', setting, { errorPresentation: 'local' });
+}
+
 export async function updateSecretSetting(change, password) {
   const url = '/api/console/settings/secret';
   const config = {

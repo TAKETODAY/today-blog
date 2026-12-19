@@ -18,6 +18,7 @@
 package cn.taketoday.blog.web.console;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import org.jspecify.annotations.Nullable;
 
@@ -43,7 +44,7 @@ import infra.web.annotation.RestController;
 /**
  * 博客系统设置控制台处理器。
  * <p>
- * 提供系统设置查询和更新，仅限博主访问。
+ * 提供系统设置查询、更新和恢复默认值，仅限博主访问。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 3.2 2025/1/11 22:09
@@ -74,16 +75,39 @@ class SettingConsoleHttpHandler {
   public void update(@RequestBody SettingUpdate setting) {
     String name = setting.name();
     String value = setting.value();
-    // 专用配置只能通过对应的设置接口修改。
-    if (name == null || value == null || PasskeySettings.isManagedSetting(name)
-            || UpgradeSettingService.isManagedSetting(name) || FrontendCacheSettings.isManagedSetting(name)) {
+    if (name == null || value == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
+    requireGeneralSetting(name);
     settingService.update(name, value);
+  }
+
+  @PUT("/default")
+  @Logging(title = "恢复系统设置默认值", content = "恢复: #{#setting.name}")
+  public void restoreDefault(@RequestBody SettingRestore setting) {
+    String name = setting.name();
+    if (name == null) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
+    requireGeneralSetting(name);
+    settingService.restoreDefault(name, setting.currentValue(), setting.defaultValue());
+  }
+
+  private static void requireGeneralSetting(String name) {
+    // 专用配置只能通过对应的设置接口修改。
+    if (PasskeySettings.isManagedSetting(name) || UpgradeSettingService.isManagedSetting(name)
+            || FrontendCacheSettings.isManagedSetting(name)) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
   }
 
   @JsonIgnoreProperties(ignoreUnknown = true)
   record SettingUpdate(@Nullable String name, @Nullable String value) {
+  }
+
+  record SettingRestore(@Nullable String name,
+          @JsonProperty(required = true) @Nullable String currentValue,
+          @JsonProperty(required = true) @Nullable String defaultValue) {
   }
 
 }

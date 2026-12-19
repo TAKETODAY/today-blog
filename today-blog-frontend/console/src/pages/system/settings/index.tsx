@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-layout';
-import { Alert, Button, Grid, Input, message, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Descriptions, Grid, Input, message, Modal, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
-import { queryGroups, querySettings, updateSecretSetting, updateSetting } from './service';
+import { queryGroups, querySettings, restoreDefaultSetting, updateSecretSetting, updateSetting } from './service';
 import SettingEditForm, { SETTING_EDIT_FORM_ID, SettingChange } from './SettingEditForm';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
 import { SettingGroup, SettingItem } from './types';
@@ -23,6 +23,34 @@ const PASSKEY = 'auth.passkey';
 const UPGRADE_PREFIX = 'maintenance.upgrade.';
 const FRONTEND_CACHE_PRESETS = 'frontend.cache.presets';
 
+const isPasskeySetting = (name: string) => name === PASSKEY || name.startsWith(`${PASSKEY}.`);
+
+const compareValues = (current: string, next: string, showSharedText: boolean) => {
+  if (!showSharedText) {
+    return { prefix: '', removed: current, added: next, suffix: '' };
+  }
+
+  const before = Array.from(current);
+  const after = Array.from(next);
+  const sharedLength = Math.min(before.length, after.length);
+  let start = 0;
+  while (start < sharedLength && before[start] === after[start]) {
+    start++;
+  }
+
+  let end = 0;
+  while (end < sharedLength - start && before[before.length - 1 - end] === after[after.length - 1 - end]) {
+    end++;
+  }
+
+  return {
+    prefix: before.slice(0, start).join(''),
+    removed: before.slice(start, before.length - end).join(''),
+    added: after.slice(start, after.length - end).join(''),
+    suffix: before.slice(before.length - end).join(''),
+  };
+};
+
 const groupRank = (group: string) => {
   if (group === UNGROUPED) {
     return groupOrder.length + 1;
@@ -34,6 +62,7 @@ const groupRank = (group: string) => {
 const ConfigManagement: React.FC = () => {
   const actionRef = useRef<ActionType>()
   const [editingName, setEditingName] = useState<string | null>(null);
+  const [restorePreview, setRestorePreview] = useState<SettingItem | null>(null);
   const [savingName, setSavingName] = useState<string | null>(null);
   const savingRef = useRef(false);
   const [groups, setGroups] = useState<SettingGroup[]>([]);
@@ -169,6 +198,57 @@ const ConfigManagement: React.FC = () => {
     }
   };
 
+  const handleRestore = async () => {
+    if (!restorePreview || savingRef.current) {
+      return;
+    }
+    const { name, value, defaultValue } = restorePreview;
+    savingRef.current = true;
+    setSavingName(name);
+    try {
+      await restoreDefaultSetting({ name, currentValue: value ?? null, defaultValue: defaultValue ?? null });
+      if (defaultValue != null && (name === SITE_LOCALE || name === SITE_TIME_ZONE)) {
+        applySiteSettings({ [name]: defaultValue });
+      }
+      setRestorePreview(null);
+      message.success(t('settings.defaultRestored'));
+      await reload();
+    }
+    catch (error) {
+      showHttpErrorMessage(error, t('settings.restoreDefaultFailed'));
+      if (error?.response?.status === 409) {
+        setRestorePreview(null);
+        await reload();
+      }
+    }
+    finally {
+      savingRef.current = false;
+      setSavingName(null);
+    }
+  };
+
+  const formatPreviewValue = (record: SettingItem, value?: string | null) => {
+    if (value == null) {
+      return t('settings.unsetValue');
+    }
+    if (value === '') {
+      return t('settings.emptyValue');
+    }
+    if (record.valueType === 'bool' && (value === 'true' || value === 'false')) {
+      return t(value === 'true' ? 'settings.on' : 'settings.off');
+    }
+    const label = record.enumOptions?.find(option => option.value === value)?.label;
+    return label && label !== value ? `${label} (${value})` : value;
+  };
+
+  const preview = restorePreview && compareValues(
+    formatPreviewValue(restorePreview, restorePreview.value),
+    formatPreviewValue(restorePreview, restorePreview.defaultValue),
+    Boolean(restorePreview.value && restorePreview.defaultValue)
+      && (restorePreview.valueType === 'string' || restorePreview.valueType === 'number'),
+  );
+  const previewStyle: React.CSSProperties = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
+
   const columns: SettingsColumn[] = [
     {
       fixed: md ? 'left' : undefined,
@@ -229,12 +309,13 @@ const ConfigManagement: React.FC = () => {
         if (record.secret) {
           return <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>;
         }
-        if (record.name === PASSKEY) {
+        if (isPasskeySetting(record.name)) {
           return <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text>;
         }
         if (record.valueType === 'bool') {
           return <Switch checked={record.value === 'true'} loading={savingName === record.name}
-                         disabled={!!editingName || !!savingName || record.name.startsWith(UPGRADE_PREFIX) || record.name === FRONTEND_CACHE_PRESETS}
+                         disabled={!!editingName || !!savingName || !!restorePreview
+                           || record.name.startsWith(UPGRADE_PREFIX) || record.name === FRONTEND_CACHE_PRESETS}
                          aria-label={record.label || record.name}
                          checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}
                          onChange={checked => handleSave(record, { value: String(checked) })}/>;
@@ -245,32 +326,56 @@ const ConfigManagement: React.FC = () => {
     {
       title: t('settings.actions'),
       key: 'action',
-      width: 130,
+      width: 190,
       align: 'center',
       hideInSearch: true,
       render: (_, record) => {
-        if (record.name === PASSKEY) {
-          return <Link to="/system/account">{t('settings.accountSettings')}</Link>;
+        let managedLink: React.ReactNode;
+        if (isPasskeySetting(record.name)) {
+          managedLink = <Link to="/system/account">{t('settings.accountSettings')}</Link>;
         }
-        if (record.name.startsWith(UPGRADE_PREFIX)) {
-          return <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>;
+        else if (record.name.startsWith(UPGRADE_PREFIX)) {
+          managedLink = <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>;
         }
-        if (record.name === FRONTEND_CACHE_PRESETS) {
-          return <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>;
+        else if (record.name === FRONTEND_CACHE_PRESETS) {
+          managedLink = <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>;
         }
-        if (editingName === record.name) {
-          return <Space size={4} wrap>
+
+        let disabledReason: string | undefined;
+        if (managedLink) {
+          disabledReason = t('settings.restoreDefaultManaged');
+        }
+        else if (record.secret || !record.hasDefault) {
+          disabledReason = t('settings.noDefaultValue');
+        }
+        else if ((record.value ?? null) === (record.defaultValue ?? null)) {
+          disabledReason = t('settings.alreadyDefault');
+        }
+
+        const disabled = !!editingName || !!savingName || !!restorePreview;
+        let editAction = managedLink;
+        if (!managedLink && editingName === record.name) {
+          editAction = <>
             <Button type="link" size="small" htmlType="submit" form={SETTING_EDIT_FORM_ID}
                     loading={savingName === record.name}>{t('settings.save')}</Button>
             <Button type="link" size="small" disabled={!!savingName}
                     onClick={() => setEditingName(null)}>{t('settings.cancel')}</Button>
-          </Space>;
+          </>;
         }
-        if (!record.secret && record.valueType === 'bool') {
-          return null;
+        else if (!managedLink && (record.secret || record.valueType !== 'bool')) {
+          editAction = <Button type="link" size="small" icon={<EditOutlined/>} disabled={disabled}
+                               onClick={() => setEditingName(record.name)}>{t('settings.edit')}</Button>;
         }
-        return <Button type="link" size="small" icon={<EditOutlined/>} disabled={!!editingName || !!savingName}
-                       onClick={() => setEditingName(record.name)}>{t('settings.edit')}</Button>;
+
+        return <Space size={4} wrap>
+          {editAction}
+          <Tooltip title={disabledReason}>
+            <span>
+              <Button type="link" size="small" disabled={disabled || !!disabledReason}
+                      onClick={() => setRestorePreview(record)}>{t('settings.restoreDefault')}</Button>
+            </span>
+          </Tooltip>
+        </Space>;
       },
     },
   ];
@@ -338,6 +443,32 @@ const ConfigManagement: React.FC = () => {
         tableLayout="fixed"
         scroll={{ x: resizableColumns.reduce((total, column) => total + column.width, 0) }}
       />
+      <Modal open={!!restorePreview} title={t('settings.restoreDefault')}
+             okText={t('settings.confirmRestoreDefault')} cancelText={t('settings.cancel')}
+             onOk={handleRestore} onCancel={() => {
+               if (!savingRef.current) {
+                 setRestorePreview(null);
+               }
+             }}
+             confirmLoading={!!savingName} cancelButtonProps={{ disabled: !!savingName }}
+             closable={!savingName} keyboard={!savingName} maskClosable={false}>
+        {restorePreview && preview && <Descriptions title={restorePreview.label || restorePreview.name} column={1} size="small" bordered>
+          <Descriptions.Item label={t('settings.currentValue')}>
+            <span style={previewStyle}>
+              {preview.prefix}
+              {preview.removed && <del style={{ backgroundColor: '#fff1f0', color: '#a8071a' }}>{preview.removed}</del>}
+              {preview.suffix}
+            </span>
+          </Descriptions.Item>
+          <Descriptions.Item label={t('settings.defaultValue')}>
+            <span style={previewStyle}>
+              {preview.prefix}
+              {preview.added && <ins style={{ backgroundColor: '#f6ffed', color: '#237804' }}>{preview.added}</ins>}
+              {preview.suffix}
+            </span>
+          </Descriptions.Item>
+        </Descriptions>}
+      </Modal>
 
     </PageContainer>
   );

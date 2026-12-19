@@ -168,11 +168,47 @@ class SiteDisplaySettingsTests {
     update("mail.smtp.password", "blocked").assertThat().hasStatus(400);
     var password = mvc.get().uri("/api/console/settings?group=mail&name=smtp.password").assertThat().hasStatusOk().bodyJson();
     password.doesNotHavePath("$[0].value");
+    password.doesNotHavePath("$[0].defaultValue");
+    password.extractingPath("$[0].hasDefault").isEqualTo(false);
     password.extractingPath("$[0].open").isEqualTo(false);
     password.extractingPath("$[0].secret").isEqualTo(true);
     password.extractingPath("$[0].configured").isEqualTo(false);
     mvc.get().uri("/api/settings").assertThat().hasStatusOk()
             .bodyJson().doesNotHavePath("$['mail.smtp.password']");
+  }
+
+  @Test
+  void previewsAndRestoresASettingOnlyWhenThePreviewStillMatches() {
+    String original = settings.getSettingValue(SITE_TIME_ZONE);
+    try {
+      update(SITE_TIME_ZONE, "UTC").assertThat().hasStatusOk();
+      var preview = mvc.get().uri("/api/console/settings?group=site&name=timezone")
+              .assertThat().hasStatusOk().bodyJson();
+      preview.extractingPath("$[0].value").isEqualTo("UTC");
+      preview.extractingPath("$[0].defaultValue").isEqualTo("Asia/Shanghai");
+      preview.extractingPath("$[0].hasDefault").isEqualTo(true);
+      assertThat(settings.getSettingValue(SITE_TIME_ZONE)).isEqualTo("UTC");
+
+      update(SITE_TIME_ZONE, "Europe/Paris").assertThat().hasStatusOk();
+      restoreDefault(SITE_TIME_ZONE, "UTC", "Asia/Shanghai").assertThat().hasStatus(409);
+      restoreDefault(SITE_TIME_ZONE, "Europe/Paris", "UTC").assertThat().hasStatus(409);
+      assertThat(settings.getSettingValue(SITE_TIME_ZONE)).isEqualTo("Europe/Paris");
+
+      restoreDefault(SITE_TIME_ZONE, "Europe/Paris", "Asia/Shanghai").assertThat().hasStatusOk();
+      mvc.get().uri("/api/settings").assertThat().hasStatusOk().bodyJson()
+              .extractingPath("$['site.timezone']").isEqualTo("Asia/Shanghai");
+    }
+    finally {
+      update(SITE_TIME_ZONE, original).assertThat().hasStatusOk();
+    }
+  }
+
+  @Test
+  void rejectsRestoringSecretsDedicatedSettingsAndUnknownKeysThroughGeneralSettings() {
+    for (String name : List.of("mail.smtp.password", "auth.passkey.enabled", "frontend.cache.presets",
+            "maintenance.upgrade.healthTimeoutSeconds", "unknown.setting")) {
+      restoreDefault(name, "ignored", "ignored").assertThat().hasStatus(400);
+    }
   }
 
   @Test
@@ -204,6 +240,13 @@ class SiteDisplaySettingsTests {
 
   private MockMvcTester.MockMvcRequestBuilder update(String name, String value) {
     return update(name, value, "site");
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder restoreDefault(String name, String currentValue, String defaultValue) {
+    return mvc.put().uri("/api/console/settings/default").contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                    {"name":"%s", "currentValue":"%s", "defaultValue":"%s"}
+                    """.formatted(name, currentValue, defaultValue));
   }
 
   private MockMvcTester.MockMvcRequestBuilder update(String name, String value, String locale) {

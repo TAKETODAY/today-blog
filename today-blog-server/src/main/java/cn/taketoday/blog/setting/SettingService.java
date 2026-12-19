@@ -27,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -209,7 +210,7 @@ public class SettingService {
    * @see #update(Map)
    */
   public synchronized void update(String name, @Nullable String value) {
-    if (name == null) {
+    if (name == null || value == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
     update(Map.of(name, value));
@@ -226,28 +227,58 @@ public class SettingService {
     if (settings.isEmpty()) {
       return;
     }
+    snapshot = transaction.execute(status -> saveSettings(settings, snapshot, false));
+    onUpdate();
+  }
+
+  /**
+   * 将非敏感设置恢复为声明的默认值。仅在预览中的当前值和默认值仍匹配时保存。
+   */
+  public synchronized void restoreDefault(String name, @Nullable String currentValue, @Nullable String defaultValue) {
+    if (name == null) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
+    SettingDefinition definition = definitions.find(name);
+    if (definition == null || definition.secret()) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
+    String declaredDefault = definition.defaultValue();
     snapshot = transaction.execute(status -> {
-      var current = snapshot;
-      var values = new TreeMap<>(current.values());
-      for (var entry : settings.entrySet()) {
-        String name = entry.getKey();
-        String value = entry.getValue();
-        if (value == null || !values.containsKey(name) || definitions.findSecret(name) != null) {
-          throw new ProblemException(CommonProblems.INVALID_REQUEST);
-        }
-        SettingDefinition definition = definitions.findDeclared(name);
-        if (definition != null) {
-          definition.rules().validate(definition.name(), definition.valueType(), value);
-        }
-        validateValue(name, value);
-        updateStoredSetting(new SettingEntity(name, value));
-        values.put(name, value);
+      var stored = readSettingsForUpdate();
+      var current = snapshot(stored, configuredSecrets(stored));
+      SettingEntity existing = stored.get(name);
+      if (existing == null
+              || !Objects.equals(currentValue, existing.getValue())
+              || !Objects.equals(defaultValue, declaredDefault)) {
+        throw ProblemException.of(CommonProblems.CONFLICT, "setting.restore_default.changed");
       }
-      var proposed = new Snapshot(Collections.unmodifiableMap(values), current.configured());
-      validateChanges(settings.keySet(), proposed);
-      return proposed;
+      if (Objects.equals(currentValue, declaredDefault)) {
+        return current;
+      }
+      return saveSettings(Collections.singletonMap(name, declaredDefault), current, true);
     });
     onUpdate();
+  }
+
+  private Snapshot saveSettings(Map<String, @Nullable String> settings, Snapshot current, boolean allowNull) {
+    var values = new TreeMap<>(current.values());
+    for (var entry : settings.entrySet()) {
+      String name = entry.getKey();
+      String value = entry.getValue();
+      if (name == null || (!allowNull && value == null) || !values.containsKey(name) || definitions.findSecret(name) != null) {
+        throw new ProblemException(CommonProblems.INVALID_REQUEST);
+      }
+      SettingDefinition definition = definitions.findDeclared(name);
+      if (definition != null) {
+        definition.rules().validate(definition.name(), definition.valueType(), value);
+      }
+      validateValue(name, value);
+      values.put(name, value);
+    }
+    var proposed = new Snapshot(Collections.unmodifiableMap(values), current.configured());
+    validateChanges(settings.keySet(), proposed);
+    settings.forEach((name, value) -> updateStoredSetting(new SettingEntity(name, value)));
+    return proposed;
   }
 
   SettingDefinition requireSecret(String name) {
@@ -321,7 +352,7 @@ public class SettingService {
   }
 
   private Snapshot initializeSettings() {
-    var stored = indexSettings(entityManager.find(SettingEntity.class, Queries.create(select -> select.setForUpdate(true))));
+    var stored = readSettingsForUpdate();
     for (SettingEntity setting : List.copyOf(stored.values())) {
       String name = setting.getName();
       SettingDefinition definition = definitions.findDeclared(name);
@@ -354,6 +385,10 @@ public class SettingService {
 
   private Map<String, SettingEntity> readSettings() {
     return indexSettings(entityManager.find(SettingEntity.class));
+  }
+
+  private Map<String, SettingEntity> readSettingsForUpdate() {
+    return indexSettings(entityManager.find(SettingEntity.class, Queries.create(select -> select.setForUpdate(true))));
   }
 
   private static Map<String, SettingEntity> indexSettings(List<SettingEntity> settings) {
@@ -424,14 +459,16 @@ public class SettingService {
   private SettingView settingView(String name, @Nullable String value, Locale locale, Set<String> configured) {
     SettingDefinition definition = definitions.find(name);
     if (definition == null) {
-      return new SettingView(name, value, false, false, null, null, null, SettingValueType.string, List.of(), null, List.of());
+      return new SettingView(name, value, false, false, null, null, null, SettingValueType.string,
+              List.of(), null, List.of(), false, null);
     }
     String enumType = definition.enumType();
     List<SettingEnumType.Option> options = enumType == null ? List.of()
             : SettingEnumType.choices(enumType).stream().map(choice -> choice.option(locale)).toList();
     return new SettingView(name, value, isPublic(definition), definition.secret(),
             definition.secret() ? configured.contains(name) : null, definition.label(), definition.description(), definition.valueType(),
-            definition.rules().allowedValues(), enumType, options);
+            definition.rules().allowedValues(), enumType, options,
+            !definition.secret(), definition.secret() ? null : definition.defaultValue());
   }
 
   private void onUpdate() {
