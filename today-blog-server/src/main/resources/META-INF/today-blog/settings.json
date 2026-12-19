@@ -149,7 +149,7 @@
       {
         "id": "cdn",
         "name": "CDN 地址",
-        "defaultValue": "https://cdn.taketoday.cn",
+        "defaultValue": "https://static.taketoday.cn",
         "public": true,
         "description": "图片和附件的 CDN 地址前缀。留空时使用原始资源地址。",
         "valueType": "string"

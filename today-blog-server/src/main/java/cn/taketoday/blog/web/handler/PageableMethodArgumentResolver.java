@@ -38,17 +38,17 @@ public class PageableMethodArgumentResolver implements ParameterResolvingStrateg
 
   private final BlogConfig blogConfig;
 
-  private final AuthenticationResolver identityResolver;
+  private final AuthenticationResolver authenticationResolver;
 
   private String pageRequestParameterName = BlogConstant.PARAMETER_CURRENT;
 
   private String pageSizeRequestParameterName = BlogConstant.PARAMETER_SIZE;
 
-  public PageableMethodArgumentResolver(BlogConfig blogConfig, AuthenticationResolver identityResolver) {
+  public PageableMethodArgumentResolver(BlogConfig blogConfig, AuthenticationResolver authenticationResolver) {
     Assert.notNull(blogConfig, "BlogConfig is required");
-    Assert.notNull(identityResolver, "AuthenticationResolver is required");
+    Assert.notNull(authenticationResolver, "AuthenticationResolver is required");
     this.blogConfig = blogConfig;
-    this.identityResolver = identityResolver;
+    this.authenticationResolver = authenticationResolver;
   }
 
   public void setPageRequestParameterName(@Nullable String pageRequestParameterName) {
@@ -65,8 +65,8 @@ public class PageableMethodArgumentResolver implements ParameterResolvingStrateg
   }
 
   @Override
-  public Object resolveArgument(ServerHttpExchange context, HandlerParameter parameter) {
-    return new LazyPageable(blogConfig, identityResolver, context, pageRequestParameterName, pageSizeRequestParameterName);
+  public Object resolveArgument(ServerHttpExchange exchange, HandlerParameter parameter) {
+    return new LazyPageable(blogConfig, authenticationResolver, exchange, pageRequestParameterName, pageSizeRequestParameterName);
   }
 
 }
