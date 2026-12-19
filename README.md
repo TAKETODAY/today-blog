@@ -104,7 +104,7 @@ TODAY_BLOG_RUNTIME_DIR="$HOME/today-blog" ./gradlew :today-blog-server:run
 
 每个模块可在 `src/main/resources/META-INF/today-blog/settings.json` 中声明设置项，启动时统一收集类路径上的同名资源。设置键重复或分组元数据冲突会导致启动失败。
 
-每个分组包含显示名称 `name`、说明 `description` 和设置项数组 `keys`。设置项的 `name` 是组内名称（例如 `check`），加载后与分组标识拼成 `comment.check`。`defaultValue` 和 `public` 分别指定新增时的初始值和公开状态。
+每个分组包含显示名称 `name`、说明 `description` 和设置项数组 `entries`。设置项的 `id` 是组内标识，可包含点号；例如 `mail` 组内的 `smtp.port` 加载后成为完整设置键 `mail.smtp.port`。设置项的 `name` 是可选的显示名称，省略时显示完整设置键。`defaultValue` 和 `public` 分别指定新增时的初始值和公开状态。
 
 Flyway 将旧表 `t_option` 重命名为 `t_setting` 并保留数据。迁移完成后，应用按设置键同步定义：缺少的设置使用 JAR 中的默认值和公开状态新增；已有设置仅刷新描述和类型，保留当前值、公开状态及更新时间。后台修改提交到数据库后立即刷新内存设置。
 

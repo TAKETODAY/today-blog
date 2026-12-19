@@ -39,7 +39,7 @@ const ConfigManagement: React.FC = () => {
   const [groups, setGroups] = useState<SettingGroup[]>([]);
   const { pathname, search, hash } = useLocation();
   const requestedGroup = new URLSearchParams(search).get('group');
-  const defaultGroup = groups[0]?.group ?? DEFAULT_GROUP;
+  const defaultGroup = groups[0]?.id ?? DEFAULT_GROUP;
   const [searchInput, setSearchInput] = useState('');
   const [name, setName] = useState('');
   const [groupsLoading, setGroupsLoading] = useState(true);
@@ -48,7 +48,7 @@ const ConfigManagement: React.FC = () => {
   const { md } = Grid.useBreakpoint();
   const t = useSiteTranslation();
   const invalidGroup = !groupsLoading && !groupsFailed && !!requestedGroup
-    && !groups.some(item => item.group === requestedGroup);
+    && !groups.some(item => item.id === requestedGroup);
   const group = (!invalidGroup && requestedGroup) || defaultGroup;
 
   useEffect(() => {
@@ -80,7 +80,7 @@ const ConfigManagement: React.FC = () => {
     setGroupsFailed(false);
     try {
       const result: SettingGroup[] = await queryGroups();
-      setGroups([...result].sort((a, b) => groupRank(a.group) - groupRank(b.group) || a.group.localeCompare(b.group)));
+      setGroups([...result].sort((a, b) => groupRank(a.id) - groupRank(b.id) || a.id.localeCompare(b.id)));
     }
     catch {
       setGroupsFailed(true);
@@ -113,18 +113,18 @@ const ConfigManagement: React.FC = () => {
     if (groupOrder.includes(key)) {
       return t(`settings.group.${key}`);
     }
-    return groups.find(item => item.group === key)?.name || key;
+    return groups.find(item => item.id === key)?.name || key;
   };
 
-  const groupDescription = groups.find(item => item.group === group)?.description?.trim() ||
+  const groupDescription = groups.find(item => item.id === group)?.description?.trim() ||
     (group === UNGROUPED || groupOrder.includes(group)
       ? t(`settings.groupDescription.${group === UNGROUPED ? 'other' : group}`)
       : `${group}.*`);
 
   const tabList = groups.map(item => ({
-    key: item.group,
+    key: item.id,
     tab: <Space size={6}>
-      {groupTitle(item.group)}
+      {groupTitle(item.id)}
       <Typography.Text type="secondary">{item.count}</Typography.Text>
     </Space>,
   }));

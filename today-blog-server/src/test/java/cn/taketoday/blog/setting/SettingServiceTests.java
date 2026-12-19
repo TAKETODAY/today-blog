@@ -119,7 +119,7 @@ class SettingServiceTests {
     assertThat(service.getSettingValue("site.timezone")).isEqualTo("Asia/Shanghai");
     assertThat(entities.find(Setting.class)).hasSize(5);
     assertThat(service.publicSettings()).containsEntry("comment.check", "false").doesNotContainKey("legacy");
-    assertThat(service.settingGroups()).contains(new SettingGroup(".", 1, ".", ""));
+    assertThat(service.listSettings(null, ".")).extracting(SettingView::name).containsExactly("legacy");
     service.update(Map.of("site.locale", "zh-CN"));
     assertThat(entities.find(Setting.class)).hasSize(5);
     assertThat(entities.findById(Setting.class, "SITE.LOCALE").getValue()).isEqualTo("zh-CN");
@@ -251,10 +251,10 @@ class SettingServiceTests {
     var restored = startService();
     assertThat(restored.getSettingsMap()).isEqualTo(service.getSettingsMap());
     assertThat(restored.settingGroups()).hasSize(7).allSatisfy(group -> {
-      assertThat(group.name()).isNotBlank().isNotEqualTo(group.group());
+      assertThat(group.name()).isNotBlank().isNotEqualTo(group.id());
       assertThat(group.description()).isNotBlank();
       assertThat(group.count()).isEqualTo((int) restored.settings().stream()
-              .filter(setting -> SettingService.settingGroup(setting.name()).equals(group.group())).count());
+              .filter(setting -> SettingDefinitions.settingGroup(setting.name()).equals(group.id())).count());
     });
 
     assertThat(restored.listSettings("TIMEZONE", "site")).extracting(SettingView::name).containsExactly("site.timezone");

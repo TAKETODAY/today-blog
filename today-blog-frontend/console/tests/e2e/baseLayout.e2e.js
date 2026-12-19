@@ -50,7 +50,7 @@ beforeEach(async () => {
         data = { data: [], current: 1, size: 10, total: 0 };
       }
       else if (url.pathname === '/api/console/settings/groups') {
-        data = [{ group: 'site', count: 1, name: 'Site', description: '' }];
+        data = [{ id: 'site', count: 1, name: 'Site', description: '' }];
       }
       else if (url.pathname === '/api/console/settings') {
         data = [{ name: 'site.copyright', value: 'E2E Copyright', valueType: 'string', open: true }];

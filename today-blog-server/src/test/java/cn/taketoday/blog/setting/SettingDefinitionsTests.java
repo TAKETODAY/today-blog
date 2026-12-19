@@ -1,0 +1,158 @@
+/*
+ * Copyright 2017 - 2026 the original author or authors.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
+ */
+
+package cn.taketoday.blog.setting;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+/**
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 4.0 2026/12/19
+ */
+class SettingDefinitionsTests {
+
+  @TempDir
+  Path directory;
+
+  @Test
+  void readsEntriesBeforeGroupMetadataAndMergesResources() throws IOException {
+    URL first = resource("first", """
+            {
+              "site": {
+                "entries": [
+                  {"id": "cache.rate", "name": "缓存比率", "valueType": "number", "defaultValue": 0.1234567890123456789010},
+                  {"id": "enabled", "valueType": "bool", "public": true, "defaultValue": true}
+                ],
+                "name": "站点",
+                "description": "站点设置"
+              },
+              "$schema": "settings.schema.json"
+            }
+            """);
+    URL second = resource("second", """
+            {"site": {"entries": [
+              {"id": "token", "name": "令牌", "valueType": "string", "secret": true, "defaultValue": null}
+            ]}}
+            """);
+
+    SettingDefinitions definitions = load(first, second);
+
+    assertThat(definitions.entries()).extracting(SettingDefinition::name)
+            .containsExactly("site.cache.rate", "site.enabled", "site.token");
+    assertThat(definitions.find("site.cache.rate"))
+            .extracting(SettingDefinition::defaultValue, SettingDefinition::label)
+            .containsExactly("0.1234567890123456789010", "缓存比率");
+    assertThat(definitions.find("site.enabled")).extracting(SettingDefinition::open).isEqualTo(true);
+    assertThat(definitions.findSecret("SITE.TOKEN")).extracting(SettingDefinition::label).isEqualTo("令牌");
+    assertThat(definitions.groups()).containsExactly(new SettingGroup("site", 3, "站点", "站点设置"));
+  }
+
+  @Test
+  void rejectsLegacyGroupFormat() throws IOException {
+    URL location = resource("legacy", """
+            {"site": {"keys": []}}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Cannot parse setting definitions")
+            .withStackTraceContaining("Unrecognized property \"keys\"");
+  }
+
+  @Test
+  void requiresAnIdEvenWhenTheEntryHasADisplayName() throws IOException {
+    URL location = resource("missing-id", """
+            {"site": {"entries": [{"name": "站点名称", "valueType": "string", "defaultValue": "Blog"}]}}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Missing or blank setting id in group site");
+  }
+
+  @Test
+  void rejectsTrailingContentAfterSettingsObject() throws IOException {
+    URL location = resource("trailing", """
+            {"site": {"entries": [{"id": "enabled", "valueType": "bool", "defaultValue": true}]}}
+            {}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Cannot parse setting definitions")
+            .withStackTraceContaining("Trailing token");
+  }
+
+  @Test
+  void rejectsDuplicateFieldsInsideAnEntry() throws IOException {
+    URL location = resource("duplicate", """
+            {"site": {"entries": [
+              {"id": "enabled", "valueType": "bool", "defaultValue": true, "defaultValue": false}
+            ]}}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Cannot parse setting definitions")
+            .withStackTraceContaining("Duplicate Object property \"defaultValue\"");
+  }
+
+  @Test
+  void rejectsMissingDefaultValueForSecretSettings() throws IOException {
+    URL location = resource("missing-default", """
+            {"site": {"entries": [{"id": "token", "valueType": "string", "secret": true}]}}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Missing defaultValue: site.token");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "\"public\": \"true\"", "\"secret\": null", "\"rules\": null",
+          "\"rules\": {\"maxLength\": \"4\"}", "\"rules\": {\"allowedValues\": [1]}" })
+  void rejectsCoercionAndExplicitNulls(String field) throws IOException {
+    URL location = resource("invalid-entry", """
+            {"site": {"entries": [{"id": "title", "valueType": "string", "defaultValue": "Blog", %s}]}}
+            """.formatted(field));
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Cannot parse setting definitions");
+  }
+
+  private URL resource(String module, String content) throws IOException {
+    Path root = directory.resolve(module);
+    Path file = root.resolve("META-INF/today-blog/settings.json");
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, content);
+    return root.toUri().toURL();
+  }
+
+  private static SettingDefinitions load(URL... roots) throws IOException {
+    try (var classLoader = new URLClassLoader(roots, null)) {
+      return new SettingDefinitions(classLoader);
+    }
+  }
+
+}

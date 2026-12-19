@@ -68,12 +68,21 @@ final class SecretSettingsCommand {
       try (var input = resources.nextElement().openStream()) {
         var root = mapper.readTree(input);
         for (var group : root.properties()) {
-          if (group.getKey().equals("$schema")) {
+          String groupId = group.getKey();
+          if (groupId.equals("$schema")) {
             continue;
           }
-          for (var item : group.getValue().path("keys")) {
-            String key = item.path("name").asString();
-            String name = group.getKey().equals(".") ? key : group.getKey() + '.' + key;
+          var entries = group.getValue().path("entries");
+          if (!entries.isArray()) {
+            throw new IOException("设置分组的 entries 必须为数组: " + groupId);
+          }
+          for (var item : entries) {
+            var id = item.path("id");
+            if (!id.isString() || id.asString().isBlank()) {
+              throw new IOException("设置项标识无效: " + groupId);
+            }
+            String key = id.asString();
+            String name = groupId.equals(".") ? key : groupId + '.' + key;
             if (declared.putIfAbsent(name, name) != null) {
               throw new IOException("设置定义存在重复键");
             }

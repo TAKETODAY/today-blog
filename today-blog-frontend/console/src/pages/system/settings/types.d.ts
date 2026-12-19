@@ -1,7 +1,7 @@
 export type SettingValueType = 'bool' | 'string' | 'number' | 'enum';
 
 export interface SettingGroup {
-  group: string;
+  id: string;
   count: number;
   name?: string;
   description?: string;

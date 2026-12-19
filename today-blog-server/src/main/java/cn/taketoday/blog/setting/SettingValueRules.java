@@ -17,12 +17,14 @@
 
 package cn.taketoday.blog.setting;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
+
 import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
@@ -36,40 +38,44 @@ import cn.taketoday.blog.problem.ProblemException;
 record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullable BigDecimal maximum,
         @Nullable Integer maxLength, List<String> allowedValues) {
 
-  private static final Set<String> NUMERIC_RULES = Set.of("integer", "minimum", "maximum");
-
-  private static final Set<String> TEXT_RULES = Set.of("maxLength", "allowedValues");
-
   private static final SettingValueRules NONE = new SettingValueRules(false, null, null, null, List.of());
 
-  static SettingValueRules read(@Nullable Object source, SettingValueType type) {
-    if (!(source instanceof Map<?, ?> rules)) {
-      throw new IllegalArgumentException("rules must be an object");
+  static SettingValueRules forDefinition(@Nullable Document rules, @Nullable String enumType, SettingValueType type) {
+    if (enumType != null) {
+      if (type != SettingValueType.enumeration || rules != null) {
+        throw new IllegalArgumentException("enumType requires an enum setting without inline rules");
+      }
+      return new SettingValueRules(false, null, null, null,
+              SettingEnumType.choices(enumType).stream().map(SettingEnumType.Choice::value).toList());
     }
-    if (rules.isEmpty() && type != SettingValueType.enumeration) {
+    if (rules == null) {
+      if (type == SettingValueType.enumeration) {
+        throw new IllegalArgumentException("Enum settings require rules.allowedValues");
+      }
+      return NONE;
+    }
+    boolean numeric = rules.integer != null || rules.minimum != null || rules.maximum != null;
+    boolean text = rules.maxLength != null || rules.allowedValues != null;
+    if (!numeric && !text && type != SettingValueType.enumeration) {
       return NONE;
     }
     return switch (type) {
       case number -> {
-        if (!NUMERIC_RULES.containsAll(rules.keySet())) {
+        if (text) {
           throw new IllegalArgumentException("Number rules are integer, minimum and maximum");
         }
-        Object integer = rules.get("integer");
-        if (rules.containsKey("integer") && !(integer instanceof Boolean)) {
-          throw new IllegalArgumentException("integer must be a boolean");
-        }
-        BigDecimal minimum = bound(rules, "minimum");
-        BigDecimal maximum = bound(rules, "maximum");
+        BigDecimal minimum = rules.minimum;
+        BigDecimal maximum = rules.maximum;
         if (minimum != null && maximum != null && minimum.compareTo(maximum) > 0) {
           throw new IllegalArgumentException("minimum must not exceed maximum");
         }
-        yield new SettingValueRules(Boolean.TRUE.equals(integer), minimum, maximum, null, List.of());
+        yield new SettingValueRules(Boolean.TRUE.equals(rules.integer), minimum, maximum, null, List.of());
       }
       case string -> {
-        if (!TEXT_RULES.containsAll(rules.keySet())) {
+        if (numeric) {
           throw new IllegalArgumentException("String rules are maxLength and allowedValues");
         }
-        BigDecimal length = bound(rules, "maxLength");
+        BigDecimal length = rules.maxLength;
         Integer maxLength;
         try {
           maxLength = length == null ? null : length.intValueExact();
@@ -80,54 +86,43 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
         if (maxLength != null && maxLength < 0) {
           throw new IllegalArgumentException("maxLength must not be negative");
         }
-        List<String> allowedValues = List.of();
-        if (rules.containsKey("allowedValues")) {
-          allowedValues = readAllowedValues(rules.get("allowedValues"));
-        }
+        List<String> allowedValues = rules.allowedValues == null ? List.of() : readAllowedValues(rules.allowedValues);
         yield new SettingValueRules(false, null, null, maxLength, allowedValues);
       }
       case enumeration -> {
-        if (!rules.keySet().equals(Set.of("allowedValues"))) {
+        if (numeric || rules.maxLength != null || rules.allowedValues == null) {
           throw new IllegalArgumentException("Enum settings require rules.allowedValues");
         }
-        yield new SettingValueRules(false, null, null, null, readAllowedValues(rules.get("allowedValues")));
+        yield new SettingValueRules(false, null, null, null, readAllowedValues(rules.allowedValues));
       }
       case bool -> throw new IllegalArgumentException("Boolean settings do not accept additional rules");
     };
   }
 
-  static SettingValueRules forDefinition(Map<?, ?> fields, SettingValueType type) {
-    if (fields.containsKey("enumType")) {
-      if (type != SettingValueType.enumeration || !(fields.get("enumType") instanceof String enumType)
-              || fields.containsKey("rules")) {
-        throw new IllegalArgumentException("enumType requires an enum setting without inline rules");
-      }
-      return new SettingValueRules(false, null, null, null,
-              SettingEnumType.choices(enumType).stream().map(SettingEnumType.Choice::value).toList());
-    }
-    if (type == SettingValueType.enumeration || fields.containsKey("rules")) {
-      return read(fields.get("rules"), type);
-    }
-    return NONE;
-  }
-
-  private static List<String> readAllowedValues(@Nullable Object source) {
-    if (!(source instanceof List<?> values) || values.isEmpty()
-            || !values.stream().allMatch(String.class::isInstance)
-            || values.stream().distinct().count() != values.size()) {
+  private static List<String> readAllowedValues(List<String> values) {
+    if (values.isEmpty() || values.stream().distinct().count() != values.size()) {
       throw new IllegalArgumentException("allowedValues must contain distinct strings");
     }
-    return values.stream().map(String.class::cast).toList();
+    return List.copyOf(values);
   }
 
-  private static @Nullable BigDecimal bound(Map<?, ?> rules, String key) {
-    if (!rules.containsKey(key)) {
-      return null;
-    }
-    if (!(rules.get(key) instanceof Number value)) {
-      throw new IllegalArgumentException(key + " must be a number");
-    }
-    return new BigDecimal(value.toString());
+  @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
+  static final class Document {
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private @Nullable Boolean integer;
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private @Nullable BigDecimal minimum;
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private @Nullable BigDecimal maximum;
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private @Nullable BigDecimal maxLength;
+
+    @JsonSetter(nulls = Nulls.FAIL, contentNulls = Nulls.FAIL)
+    private @Nullable List<String> allowedValues;
   }
 
   void validate(String name, SettingValueType type, @Nullable String value) {

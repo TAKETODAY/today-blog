@@ -21,12 +21,17 @@ package cn.taketoday.blog.setting;
  * 设置项按命名空间分组后的摘要。分组及其设置项数量在启动时确定，
  * 不随运行时的设置更新而变化。
  *
- * @param group 分组标识，即设置键中第一个点号前的命名空间；{@code "."} 表示无命名空间
+ * @param id 分组标识，即设置键中第一个点号前的命名空间；{@code "."} 表示无命名空间
  * @param count 分组内的设置项数量
  * @param name 分组显示名称；未定义时使用分组标识
  * @param description 分组描述；未定义时为空字符串
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/15
  */
-public record SettingGroup(String group, int count, String name, String description) {
+public record SettingGroup(String id, int count, String name, String description) {
+
+  public SettingGroup withCount(int count) {
+    return new SettingGroup(id, count, name, description);
+  }
+
 }

@@ -3,10 +3,10 @@
   "article": {
     "name": "文章设置",
     "description": "文章配置：RSS、Atom 等文章订阅源的输出设置。",
-    "keys": [
+    "entries": [
       {
-        "name": "feed.list.size",
-        "label": "订阅源文章条数",
+        "id": "feed.list.size",
+        "name": "订阅源文章条数",
         "defaultValue": "10",
         "public": true,
         "description": "RSS 和 Atom 订阅源最多包含的文章条数。",
@@ -21,18 +21,18 @@
   "comment": {
     "name": "评论设置",
     "description": "评论配置：评论审核、内容长度、分页、输入提示和邮件通知。",
-    "keys": [
+    "entries": [
       {
-        "name": "check",
-        "label": "评论审核",
+        "id": "check",
+        "name": "评论审核",
         "defaultValue": "true",
         "public": true,
         "description": "开启后，访客提交的评论需审核通过才会公开。",
         "valueType": "bool"
       },
       {
-        "name": "content.length",
-        "label": "评论长度上限",
+        "id": "content.length",
+        "name": "评论长度上限",
         "defaultValue": "10240",
         "public": true,
         "description": "访客评论的长度上限，达到或超过此值时无法提交。",
@@ -43,8 +43,8 @@
         }
       },
       {
-        "name": "list.size",
-        "label": "评论分页条数",
+        "id": "list.size",
+        "name": "评论分页条数",
         "defaultValue": "10",
         "public": true,
         "description": "预留的评论分页条数，当前文章评论列表不使用此设置。",
@@ -55,16 +55,16 @@
         }
       },
       {
-        "name": "placeholder",
-        "label": "评论输入提示",
+        "id": "placeholder",
+        "name": "评论输入提示",
         "defaultValue": "赶快评论一个吧！",
         "public": true,
         "description": "评论输入框为空时显示的提示文字。",
         "valueType": "string"
       },
       {
-        "name": "send.mail",
-        "label": "评论邮件通知",
+        "id": "send.mail",
+        "name": "评论邮件通知",
         "defaultValue": "false",
         "public": true,
         "description": "是否发送评论邮件通知，包括待审核提醒、审核通过和新回复通知。",
@@ -75,25 +75,25 @@
   "mail": {
     "name": "邮件设置",
     "description": "配置站点发信使用的 SMTP 服务。",
-    "keys": [
+    "entries": [
       {
-        "name": "enable",
-        "label": "站点发信开关",
+        "id": "enable",
+        "name": "站点发信开关",
         "defaultValue": "true",
         "public": true,
         "description": "预留的站点发信开关，当前邮件队列不读取此设置。",
         "valueType": "bool"
       },
       {
-        "name": "smtp.host",
-        "label": "SMTP 服务器地址",
+        "id": "smtp.host",
+        "name": "SMTP 服务器地址",
         "defaultValue": "",
         "valueType": "string",
         "description": "SMTP 主机名或 IP 地址。留空时沿用部署配置。"
       },
       {
-        "name": "smtp.port",
-        "label": "SMTP 端口",
+        "id": "smtp.port",
+        "name": "SMTP 端口",
         "defaultValue": 465,
         "valueType": "number",
         "rules": {
@@ -104,38 +104,38 @@
         "description": "SMTP 端口，通常 SSL/TLS 使用 465，STARTTLS 使用 587。"
       },
       {
-        "name": "smtp.security",
-        "label": "SMTP 加密方式",
+        "id": "smtp.security",
+        "name": "SMTP 加密方式",
         "defaultValue": "ssl",
         "valueType": "enum",
         "enumType": "smtp-security",
         "description": "SMTP 连接加密方式。"
       },
       {
-        "name": "smtp.auth",
-        "label": "SMTP 身份认证",
+        "id": "smtp.auth",
+        "name": "SMTP 身份认证",
         "defaultValue": true,
         "valueType": "bool",
         "description": "是否需要 SMTP 认证。"
       },
       {
-        "name": "smtp.username",
-        "label": "SMTP 用户名",
+        "id": "smtp.username",
+        "name": "SMTP 用户名",
         "defaultValue": "",
         "valueType": "string",
         "description": "SMTP 登录用户名，通常为邮箱地址。"
       },
       {
-        "name": "smtp.password",
-        "label": "SMTP 密码",
+        "id": "smtp.password",
+        "name": "SMTP 密码",
         "secret": true,
         "defaultValue": null,
         "valueType": "string",
         "description": "SMTP 密码或邮箱授权码。已保存的值不会回显。"
       },
       {
-        "name": "smtp.from",
-        "label": "发件人邮箱",
+        "id": "smtp.from",
+        "name": "发件人邮箱",
         "defaultValue": "",
         "valueType": "string",
         "description": "发件人邮箱。留空时使用 SMTP 用户名。"
@@ -145,58 +145,58 @@
   "site": {
     "name": "网站设置",
     "description": "站点配置：基本信息、SEO、访问地址、CDN、备案、语言、时区及分页设置。",
-    "keys": [
+    "entries": [
       {
-        "name": "cdn",
-        "label": "CDN 地址",
+        "id": "cdn",
+        "name": "CDN 地址",
         "defaultValue": "https://cdn.taketoday.cn",
         "public": true,
         "description": "图片和附件的 CDN 地址前缀。留空时使用原始资源地址。",
         "valueType": "string"
       },
       {
-        "name": "copyright",
-        "label": "版权声明",
+        "id": "copyright",
+        "name": "版权声明",
         "defaultValue": "Copyright © TODAY & 2017 - 2026 All Rights Reserved.",
         "public": true,
         "description": "网站页脚显示的版权声明。",
         "valueType": "string"
       },
       {
-        "name": "description",
-        "label": "站点简介",
+        "id": "description",
+        "name": "站点简介",
         "defaultValue": "",
         "public": true,
         "description": "用于页面 SEO 元数据的默认站点简介。",
         "valueType": "string"
       },
       {
-        "name": "host",
-        "label": "网站访问地址",
+        "id": "host",
+        "name": "网站访问地址",
         "defaultValue": "https://taketoday.cn",
         "public": true,
         "description": "站点的公开访问地址，包含协议和域名，用于生成订阅源等对外链接。",
         "valueType": "string"
       },
       {
-        "name": "icp",
-        "label": "ICP备案号",
+        "id": "icp",
+        "name": "ICP备案号",
         "defaultValue": "",
         "public": true,
         "description": "网站页脚显示的 ICP 备案号。留空则不显示。",
         "valueType": "string"
       },
       {
-        "name": "keywords",
-        "label": "站点关键词",
+        "id": "keywords",
+        "name": "站点关键词",
         "defaultValue": "电子，编程，Java，分享，STM32，51单片机，ARM，海子杨，开源项目.",
         "public": true,
         "description": "用于页面 SEO 元数据的默认关键词。",
         "valueType": "string"
       },
       {
-        "name": "list.size",
-        "label": "默认分页条数",
+        "id": "list.size",
+        "name": "默认分页条数",
         "defaultValue": "8",
         "public": true,
         "description": "列表请求未指定分页大小时，每页默认返回的条数。",
@@ -207,8 +207,8 @@
         }
       },
       {
-        "name": "max.list.size",
-        "label": "分页条数上限",
+        "id": "max.list.size",
+        "name": "分页条数上限",
         "defaultValue": "100",
         "public": true,
         "description": "未认证请求允许指定的每页最大条数。",
@@ -219,48 +219,48 @@
         }
       },
       {
-        "name": "name",
-        "label": "站点名称",
+        "id": "name",
+        "name": "站点名称",
         "defaultValue": "TODAY BLOG",
         "public": true,
         "description": "用于页面标题和订阅源的站点名称。",
         "valueType": "string"
       },
       {
-        "name": "otherFooter",
-        "label": "页脚补充文字",
+        "id": "otherFooter",
+        "name": "页脚补充文字",
         "defaultValue": "",
         "public": true,
         "description": "在网站页脚补充显示的文字。",
         "valueType": "string"
       },
       {
-        "name": "subTitle",
-        "label": "站点副标题",
+        "id": "subTitle",
+        "name": "站点副标题",
         "defaultValue": "代码是我心中的一首诗",
         "public": true,
         "description": "站点副标题，用于默认页面标题和订阅源。",
         "valueType": "string"
       },
       {
-        "name": "version",
-        "label": "站点版本标识",
+        "id": "version",
+        "name": "站点版本标识",
         "defaultValue": "v3.1",
         "public": true,
         "description": "写入 RSS 和 Atom 订阅源生成器字段的版本标识。",
         "valueType": "string"
       },
       {
-        "name": "policeFiling",
-        "label": "公安备案号",
+        "id": "policeFiling",
+        "name": "公安备案号",
         "defaultValue": "",
         "public": true,
         "valueType": "string",
         "description": "公安备案号（填写完整备案文案，留空则不显示）"
       },
       {
-        "name": "locale",
-        "label": "站点默认语言",
+        "id": "locale",
+        "name": "站点默认语言",
         "defaultValue": "zh-CN",
         "public": true,
         "valueType": "enum",
@@ -268,8 +268,8 @@
         "description": "站点默认语言（zh-CN 或 en-US）"
       },
       {
-        "name": "timezone",
-        "label": "站点默认时区",
+        "id": "timezone",
+        "name": "站点默认时区",
         "defaultValue": "Asia/Shanghai",
         "public": true,
         "valueType": "string",
@@ -280,10 +280,10 @@
   "frontend": {
     "name": "前端设置",
     "description": "管理内嵌源站的页面、静态资源和本地附件缓存。",
-    "keys": [
+    "entries": [
       {
-        "name": "cache.presets",
-        "label": "前端缓存预设",
+        "id": "cache.presets",
+        "name": "前端缓存预设",
         "defaultValue": "{}",
         "valueType": "string",
         "description": "内嵌源站缓存预设，由前端缓存页面管理。"
@@ -293,31 +293,31 @@
   "auth": {
     "name": "认证与安全",
     "description": "认证配置：Passkey 登录及其相关安全设置，由账号设置页面管理。",
-    "keys": [
+    "entries": [
       {
-        "name": "passkey.enabled",
-        "label": "Passkey 登录",
+        "id": "passkey.enabled",
+        "name": "Passkey 登录",
         "defaultValue": "false",
         "valueType": "bool",
         "description": "启用 Passkey 登录（在账号设置中编辑）"
       },
       {
-        "name": "passkey.relyingPartyId",
-        "label": "Passkey RP ID",
+        "id": "passkey.relyingPartyId",
+        "name": "Passkey RP ID",
         "defaultValue": "",
         "valueType": "string",
         "description": "Passkey RP ID（在账号设置中编辑）"
       },
       {
-        "name": "passkey.origins",
-        "label": "Passkey 允许的来源",
+        "id": "passkey.origins",
+        "name": "Passkey 允许的来源",
         "defaultValue": "",
         "valueType": "string",
         "description": "Passkey 允许的来源（在账号设置中编辑）"
       },
       {
-        "name": "passkey.revision",
-        "label": "Passkey 配置修订号",
+        "id": "passkey.revision",
+        "name": "Passkey 配置修订号",
         "defaultValue": "",
         "valueType": "string",
         "description": "Passkey 配置修订号（系统维护）"

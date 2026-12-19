@@ -87,8 +87,6 @@ public class SettingService {
 
   private final SettingsCache settingsCache = new SettingsCache();
 
-  private final List<SettingGroup> settingGroups;
-
   private volatile Snapshot snapshot;
 
   /**
@@ -117,7 +115,6 @@ public class SettingService {
       validateValue(definition.name(), definition.defaultValue());
     }
     this.snapshot = snapshot(readOverrides());
-    this.settingGroups = createSettingGroups(snapshot.values().keySet());
     onUpdate();
   }
 
@@ -166,7 +163,7 @@ public class SettingService {
     String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
     Snapshot current = snapshot;
     return current.values().entrySet().stream()
-            .filter(entry -> group == null || group.isEmpty() || group.equals(settingGroup(entry.getKey())))
+            .filter(entry -> group == null || group.isEmpty() || group.equals(SettingDefinitions.settingGroup(entry.getKey())))
             .filter(entry -> matchesSetting(entry.getKey(), search))
             .map(entry -> settingView(entry.getKey(), entry.getValue(), locale, current.configured())).toList();
   }
@@ -198,7 +195,7 @@ public class SettingService {
    */
   @Unmodifiable
   public List<SettingGroup> settingGroups() {
-    return settingGroups;
+    return definitions.groups();
   }
 
   /**
@@ -441,23 +438,6 @@ public class SettingService {
     SettingDefinition definition = definitions.find(key);
     String label = definition == null ? null : definition.label();
     return label != null && label.toLowerCase(Locale.ROOT).contains(search);
-  }
-
-  private List<SettingGroup> createSettingGroups(Set<String> names) {
-    var counts = new TreeMap<String, Integer>();
-    for (String name : names) {
-      counts.merge(settingGroup(name), 1, Integer::sum);
-    }
-    return counts.entrySet().stream().map(entry -> {
-      String group = entry.getKey();
-      return new SettingGroup(group, entry.getValue(), definitions.groupName(group), definitions.groupDescription(group));
-    }).toList();
-  }
-
-  static String settingGroup(String name) {
-    int separator = name.indexOf('.');
-    // 点号表示没有命名空间的历史配置。
-    return separator > 0 ? name.substring(0, separator) : ".";
   }
 
   ReadSnapshot readSnapshot(String secretName) {

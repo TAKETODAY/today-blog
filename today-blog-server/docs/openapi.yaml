@@ -2691,8 +2691,9 @@ components:
     SettingGroup:
       type: object
       properties:
-        group:
+        id:
           type: string
+          description: 设置分组标识，可用作设置列表的 `group` 查询参数；点号表示无命名空间
         name:
           type: string
         description:

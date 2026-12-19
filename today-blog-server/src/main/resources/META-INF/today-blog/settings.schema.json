@@ -15,7 +15,7 @@
     "group": {
       "type": "object",
       "required": [
-        "keys",
+        "entries",
         "name",
         "description"
       ],
@@ -35,9 +35,9 @@
           ],
           "description": "分组的用途说明。"
         },
-        "keys": {
+        "entries": {
           "type": "array",
-          "description": "分组下面的具体 Key",
+          "description": "此分组中的设置项定义。",
           "items": {
             "$ref": "#/definitions/setting"
           }
@@ -47,7 +47,7 @@
     "setting": {
       "type": "object",
       "required": [
-        "name",
+        "id",
         "valueType",
         "defaultValue"
       ],
@@ -104,12 +104,12 @@
         }
       ],
       "properties": {
-        "name": {
+        "id": {
           "type": "string",
           "pattern": "\\S",
-          "description": "分组内的设置键名，无需重复添加分组前缀。"
+          "description": "组内标识，可包含点号，不重复填写分组前缀。例如 mail 组内的 smtp.port 对应完整设置键 mail.smtp.port。"
         },
-        "label": {
+        "name": {
           "type": "string",
           "pattern": "\\S",
           "description": "后台使用的显示名称。未声明时展示完整设置键。"

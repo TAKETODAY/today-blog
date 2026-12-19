@@ -86,9 +86,10 @@ class SiteDisplaySettingsTests {
             .filter(setting -> setting.name().startsWith("site.")).count();
     assertThat(siteCount).isGreaterThan(1);
     var groups = mvc.get().uri("/api/console/settings/groups").assertThat().hasStatusOk().bodyJson();
-    groups.extractingPath("$[?(@.group == 'site')].count").isEqualTo(List.of(siteCount));
-    groups.extractingPath("$[?(@.group == 'mail')].description")
+    groups.extractingPath("$[?(@.id == 'site')].count").isEqualTo(List.of(siteCount));
+    groups.extractingPath("$[?(@.id == 'mail')].description")
             .isEqualTo(List.of("配置站点发信使用的 SMTP 服务。"));
+    groups.extractingPath("$[*].group").isEqualTo(List.of());
     mvc.get().uri("/api/console/settings?group=comment&name=timezone").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
   }

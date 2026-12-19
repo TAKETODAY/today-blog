@@ -17,6 +17,12 @@
 
 package cn.taketoday.blog.setting;
 
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
+
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;
@@ -24,15 +30,24 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URL;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
 import cn.taketoday.blog.problem.ProblemException;
+import infra.aot.hint.MemberCategory;
 import infra.aot.hint.RuntimeHints;
 import infra.aot.hint.RuntimeHintsRegistrar;
+import infra.util.StringUtils;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.MapperFeature;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
+import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -45,32 +60,56 @@ final class SettingDefinitions {
 
   private static final String DEFINITIONS = "META-INF/today-blog/settings.json";
 
-  private final Map<String, String> groupNames = new TreeMap<>();
-
-  private final Map<String, String> groupDescriptions = new TreeMap<>();
-
   private final Map<String, SettingDefinition> definitions = new TreeMap<>();
 
   private final Map<String, SettingDefinition> declaredDefinitions = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
+  private final List<SettingGroup> settingGroups;
+
+  private final Map<String, SettingGroup> settingGroupsMap;
+
   SettingDefinitions() {
+    this(SettingDefinitions.class.getClassLoader());
+  }
+
+  SettingDefinitions(ClassLoader classLoader) {
     try {
-      var resources = SettingDefinitions.class.getClassLoader().getResources(DEFINITIONS);
-      var mapper = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-              .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
+      var resources = classLoader.getResources(DEFINITIONS);
+      var reader = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+              .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+              .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+              .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+              .disable(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES)
+              .withCoercionConfig(String.class, config -> config
+                      .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+                      .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+                      .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
+              .build().readerFor(SettingsDocument.class);
+
+      Map<String, SettingGroup> settingGroups = new LinkedHashMap<>();
+
       while (resources.hasMoreElements()) {
         URL resource = resources.nextElement();
         try (InputStream input = resource.openStream()) {
-          readDefinitions(mapper.readValue(input, Map.class), resource);
+          mergeDefinitions(reader.readValue(input), resource, settingGroups);
+        }
+        catch (JacksonException ex) {
+          throw new IllegalArgumentException("Cannot parse setting definitions in " + resource, ex);
         }
       }
       if (definitions.isEmpty()) {
         throw new IllegalStateException("No setting definitions found: " + DEFINITIONS);
       }
+      this.settingGroupsMap = settingGroups;
+      this.settingGroups = List.copyOf(settingGroups.values());
     }
     catch (IOException ex) {
       throw new UncheckedIOException("Cannot load " + DEFINITIONS, ex);
     }
+  }
+
+  public List<SettingGroup> groups() {
+    return settingGroups;
   }
 
   Collection<SettingDefinition> entries() {
@@ -90,100 +129,149 @@ final class SettingDefinitions {
     return declaredDefinitions.get(name);
   }
 
-  private void readDefinitions(Map<?, ?> groups, URL resource) {
-    for (var groupEntry : groups.entrySet()) {
-      if ("$schema".equals(groupEntry.getKey())) {
-        continue;
+  static String settingGroup(String name) {
+    int separator = name.indexOf('.');
+    // 点号表示没有命名空间的历史配置。
+    return separator > 0 ? name.substring(0, separator) : ".";
+  }
+
+  private void mergeDefinitions(@Nullable SettingsDocument document, URL resource, Map<String, SettingGroup> settingGroups) {
+    if (document == null) {
+      throw new IllegalArgumentException("Expected a settings object in " + resource);
+    }
+    for (var entry : document.groups.entrySet()) {
+      String group = entry.getKey();
+      GroupDocument definition = entry.getValue();
+      if (definition == null || definition.entries == null) {
+        throw new IllegalArgumentException("Invalid setting group: " + group + " in " + resource);
       }
-      if (!(groupEntry.getKey() instanceof String group) || !(groupEntry.getValue() instanceof Map<?, ?> fields)
-              || !(fields.get("keys") instanceof List<?> entries)) {
-        throw new IllegalArgumentException("Invalid setting group: " + groupEntry.getKey() + " in " + resource);
+      List<EntryDocument> entries = definition.entries;
+      for (EntryDocument setting : entries) {
+        mergeDefinition(group, setting, resource);
       }
-      mergeGroupField(groupNames, group, "name", fields.get("name"), resource);
-      mergeGroupField(groupDescriptions, group, "description", fields.get("description"), resource);
-      for (Object entry : entries) {
-        if (!(entry instanceof Map<?, ?> settingFields) || !(settingFields.get("name") instanceof String key)) {
-          throw new IllegalArgumentException("Invalid setting in group " + group + " in " + resource);
-        }
-        String name = ".".equals(group) ? key : group + "." + key;
-        if (key.isBlank() || !group.equals(SettingService.settingGroup(name))) {
-          throw new IllegalArgumentException("Invalid setting name: " + name + " in " + resource);
-        }
-        if (declaredDefinitions.containsKey(name)) {
-          throw new IllegalArgumentException("Duplicate setting definition: " + name + " in " + resource);
-        }
-        if (!settingFields.containsKey("defaultValue")) {
-          throw new IllegalArgumentException("Missing defaultValue: " + name + " in " + resource);
-        }
-        Object publicFlag = settingFields.get("public");
-        if (settingFields.containsKey("public") && !(publicFlag instanceof Boolean)) {
-          throw new IllegalArgumentException("Invalid public flag: " + name + " in " + resource);
-        }
-        Object secretFlag = settingFields.get("secret");
-        if (settingFields.containsKey("secret") && !(secretFlag instanceof Boolean)) {
-          throw new IllegalArgumentException("Invalid secret flag: " + name + " in " + resource);
-        }
-        boolean open = Boolean.TRUE.equals(publicFlag);
-        boolean secret = Boolean.TRUE.equals(secretFlag);
-        if (secret && (open || settingFields.get("defaultValue") != null)) {
-          throw new IllegalArgumentException("Secret setting cannot be public or have a non-null default: " + name + " in " + resource);
-        }
-        if (!(settingFields.get("valueType") instanceof String valueType)) {
-          throw new IllegalArgumentException("Invalid valueType: " + name + " in " + resource);
-        }
-        Object label = settingFields.get("label");
-        if (settingFields.containsKey("label") && (!(label instanceof String text) || text.isBlank())) {
-          throw new IllegalArgumentException("Invalid label: " + name + " in " + resource);
-        }
-        try {
-          SettingValueType type = SettingValueType.fromDefinition(valueType);
-          SettingValueRules rules = SettingValueRules.forDefinition(settingFields, type);
-          if (!secret && type == SettingValueType.enumeration && !(settingFields.get("defaultValue") instanceof String)) {
-            throw new IllegalArgumentException("Enum settings require a string defaultValue");
-          }
-          String defaultValue = scalar(settingFields.get("defaultValue"));
-          if (!secret) {
-            rules.validate(name, type, defaultValue);
-          }
-          var definition = new SettingDefinition(name, defaultValue, open, secret, (String) label,
-                  scalar(settingFields.get("description")), type, rules, (String) settingFields.get("enumType"));
-          declaredDefinitions.put(name, definition);
-          definitions.put(name, definition);
-        }
-        catch (IllegalArgumentException | ProblemException ex) {
-          throw new IllegalArgumentException("Invalid definition for " + name + " in " + resource, ex);
-        }
+
+      SettingGroup settingGroup = settingGroups.get(group);
+      if (settingGroup == null) {
+        settingGroup = new SettingGroup(group, entries.size(), definition.name, definition.description);
       }
+      else {
+        settingGroup = settingGroup.withCount(settingGroup.count() + entries.size());
+      }
+      settingGroups.put(group, settingGroup);
     }
   }
 
-  private static void mergeGroupField(Map<String, String> metadata, String group, String field,
-          @Nullable Object value, URL resource) {
-    if (value == null) {
-      return;
+  private void mergeDefinition(String group, @Nullable EntryDocument entry, URL resource) {
+    if (entry == null) {
+      throw new IllegalArgumentException("Invalid setting in group " + group + " in " + resource);
     }
-    if (!(value instanceof String text)) {
-      throw new IllegalArgumentException("Invalid group " + field + ": " + group + " in " + resource);
+    String id = entry.id;
+    if (StringUtils.isBlank(id)) {
+      throw new IllegalArgumentException("Missing or blank setting id in group " + group + " in " + resource);
     }
-    String previous = metadata.putIfAbsent(group, text);
-    if (previous != null && !previous.equals(text)) {
-      throw new IllegalArgumentException("Conflicting group " + field + ": " + group + " in " + resource);
+    String name = ".".equals(group) ? id : group + "." + id;
+    if (!group.equals(settingGroup(name))) {
+      throw new IllegalArgumentException("Invalid setting id: " + name + " in " + resource);
+    }
+    if (declaredDefinitions.containsKey(name)) {
+      throw new IllegalArgumentException("Duplicate setting definition: " + name + " in " + resource);
+    }
+    JsonNode rawDefault = entry.defaultValue;
+    if (rawDefault == null) {
+      throw new IllegalArgumentException("Missing defaultValue: " + name + " in " + resource);
+    }
+    if (entry.secret && (entry.open || !rawDefault.isNull())) {
+      throw new IllegalArgumentException("Secret setting cannot be public or have a non-null default: " + name + " in " + resource);
+    }
+    if (entry.valueType == null) {
+      throw new IllegalArgumentException("Invalid valueType: " + name + " in " + resource);
+    }
+    String displayName = entry.name;
+    if (displayName != null && displayName.isBlank()) {
+      throw new IllegalArgumentException("Invalid display name: " + name + " in " + resource);
+    }
+    try {
+      SettingValueType type = SettingValueType.fromDefinition(entry.valueType);
+      SettingValueRules rules = SettingValueRules.forDefinition(entry.rules, entry.enumType, type);
+      if (!entry.secret && type == SettingValueType.enumeration && !rawDefault.isString()) {
+        throw new IllegalArgumentException("Enum settings require a string defaultValue");
+      }
+      String defaultValue = scalar(rawDefault);
+      if (!entry.secret) {
+        rules.validate(name, type, defaultValue);
+      }
+      var definition = new SettingDefinition(name, defaultValue, entry.open, entry.secret, displayName,
+              scalar(entry.description), type, rules, entry.enumType);
+      declaredDefinitions.put(name, definition);
+      definitions.put(name, definition);
+    }
+    catch (IllegalArgumentException | ProblemException ex) {
+      throw new IllegalArgumentException("Invalid definition for " + name + " in " + resource, ex);
     }
   }
 
-  String groupName(String group) {
-    return groupNames.getOrDefault(group, group);
-  }
-
-  String groupDescription(String group) {
-    return groupDescriptions.getOrDefault(group, "");
-  }
-
-  private static @Nullable String scalar(@Nullable Object value) {
-    if (value == null || value instanceof String || value instanceof Number || value instanceof Boolean) {
-      return value == null ? null : value.toString();
+  private static @Nullable String scalar(@Nullable JsonNode value) {
+    if (value == null || value.isNull()) {
+      return null;
+    }
+    if (value.isNumber()) {
+      return value.numberValue().toString();
+    }
+    if (value.isString() || value.isBoolean()) {
+      return value.asString();
     }
     throw new IllegalArgumentException("Option values must be scalars");
+  }
+
+  @JsonIgnoreProperties("$schema")
+  private static final class SettingsDocument {
+
+    private final Map<String, GroupDocument> groups = new LinkedHashMap<>();
+
+    @JsonAnySetter
+    private void addGroup(String name, @Nullable GroupDocument group) {
+      groups.put(name, group);
+    }
+  }
+
+  @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
+  private static final class GroupDocument {
+
+    private @Nullable String name;
+
+    private @Nullable String description;
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private @Nullable List<EntryDocument> entries;
+  }
+
+  @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
+  private static final class EntryDocument {
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private @Nullable String id;
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private @Nullable String name;
+
+    private @Nullable String valueType;
+
+    // 字段缺失时为 Java null，显式的 JSON null 则绑定为 NullNode。
+    private @Nullable JsonNode defaultValue;
+
+    private @Nullable JsonNode description;
+
+    @JsonSetter(value = "public", nulls = Nulls.FAIL)
+    private boolean open;
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private boolean secret;
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private @Nullable String enumType;
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    private SettingValueRules.@Nullable Document rules;
   }
 
   static class Hints implements RuntimeHintsRegistrar {
@@ -191,6 +279,12 @@ final class SettingDefinitions {
     @Override
     public void registerHints(RuntimeHints hints, @Nullable ClassLoader classLoader) {
       hints.resources().registerPattern(DEFINITIONS);
+      hints.reflection().registerType(SettingsDocument.class,
+              MemberCategory.INVOKE_DECLARED_CONSTRUCTORS, MemberCategory.INVOKE_DECLARED_METHODS);
+      for (Class<?> type : List.of(GroupDocument.class, EntryDocument.class, SettingValueRules.Document.class)) {
+        hints.reflection().registerType(type, MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
+                MemberCategory.ACCESS_DECLARED_FIELDS, MemberCategory.INVOKE_DECLARED_METHODS);
+      }
     }
   }
 }
