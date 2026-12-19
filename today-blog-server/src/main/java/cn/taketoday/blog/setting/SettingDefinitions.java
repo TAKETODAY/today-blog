@@ -61,7 +61,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 final class SettingDefinitions {
 
-  private static final String DEFINITIONS = "META-INF/today-blog/settings.json";
+  private static final String DEFINITIONS = "classpath*:META-INF/today-blog/settings.json";
 
   private final TreeMap<String, SettingDefinition> declaredDefinitions = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
@@ -77,7 +77,7 @@ final class SettingDefinitions {
 
   SettingDefinitions(PatternResourceLoader resourceLoader) {
     try {
-      var resources = resourceLoader.getResources(PatternResourceLoader.CLASSPATH_ALL_URL_PREFIX + DEFINITIONS);
+      var resources = resourceLoader.getResources(DEFINITIONS);
       var reader = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
               .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
               .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -283,8 +283,7 @@ final class SettingDefinitions {
     @Override
     public void registerHints(RuntimeHints hints, @Nullable ClassLoader classLoader) {
       hints.resources().registerPattern(DEFINITIONS);
-      hints.reflection().registerType(SettingsDocument.class,
-              MemberCategory.INVOKE_DECLARED_CONSTRUCTORS, MemberCategory.INVOKE_DECLARED_METHODS);
+      hints.reflection().registerType(SettingsDocument.class, MemberCategory.INVOKE_DECLARED_CONSTRUCTORS, MemberCategory.INVOKE_DECLARED_METHODS);
       for (Class<?> type : List.of(GroupDocument.class, EntryDocument.class, SettingValueRules.Document.class)) {
         hints.reflection().registerType(type, MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,
                 MemberCategory.ACCESS_DECLARED_FIELDS, MemberCategory.INVOKE_DECLARED_METHODS);

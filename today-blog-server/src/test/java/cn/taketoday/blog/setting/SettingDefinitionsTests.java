@@ -60,7 +60,7 @@ class SettingDefinitionsTests {
     var hints = new RuntimeHints();
     new SettingDefinitions.Hints().registerHints(hints, null);
 
-    assertThat(RuntimeHintsPredicates.resource().forResource("META-INF/today-blog/settings.json")).accepts(hints);
+    assertThat(RuntimeHintsPredicates.resource().forResource("classpath*:META-INF/today-blog/settings.json")).accepts(hints);
   }
 
   @Test
