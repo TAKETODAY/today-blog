@@ -17,21 +17,25 @@
 
 package cn.taketoday.blog.mail;
 
+import org.jspecify.annotations.Nullable;
+
 import java.io.File;
 import java.time.Duration;
 import java.time.Instant;
 
+import cn.taketoday.blog.mail.MailSettings.Delivery;
 import cn.taketoday.blog.model.form.MailConditionForm;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ContentProblems;
 import cn.taketoday.blog.util.StringUtils;
-import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
-import infra.beans.factory.BeanFactory;
+import infra.beans.factory.ObjectProvider;
 import infra.beans.factory.annotation.Value;
 import infra.mail.javamail.JavaMailSender;
+import infra.mail.javamail.JavaMailSenderImpl;
 import infra.mail.javamail.MimeMessageHelper;
 import infra.persistence.EntityManager;
+import infra.persistence.Pageable;
 import infra.persistence.PropertyUpdateStrategy;
 import infra.persistence.annotation.EntityRef;
 import infra.persistence.annotation.OrderByClause;
@@ -58,18 +62,17 @@ public class MailQueueService {
 
   private final EntityManager entityManager;
 
-  private final BeanFactory beanFactory;
+  private final ObjectProvider<JavaMailSender> deploymentSender;
 
   private final MailSettings mailSettings;
 
   @Value("${mail.from:${mail.username:}}")
-  private String from;
+  private String from = "";
 
   @Scheduled(initialDelay = 10000, fixedDelay = 5000)
   public void processPending() {
     failInterrupted();
-    for (Mail mail : entityManager.slice(Mail.class, new PendingMails(),
-            infra.persistence.Pageable.of(1, BATCH_SIZE)).rows()) {
+    for (Mail mail : entityManager.slice(Mail.class, new PendingMails(), Pageable.of(1, BATCH_SIZE)).rows()) {
       sendPending(mail.getId());
     }
   }
@@ -80,22 +83,24 @@ public class MailQueueService {
     if (mail == null || mail.getStatus() != MailStatus.PENDING) {
       return;
     }
-    claim(mail);
-    MailSettings.Delivery delivery;
+    Delivery delivery;
     try {
-      delivery = mailSettings.delivery();
+      delivery = resolveDelivery();
     }
     catch (RuntimeException ex) {
+      claim(mail);
       fail(mail, "SMTP 配置或凭据不可用");
       return;
     }
+    if (delivery == null) {
+      return;
+    }
+    claim(mail);
     try {
-      JavaMailSender sender = delivery == null ? beanFactory.getBean(JavaMailSender.class) : delivery.sender();
-      String from = delivery == null ? this.from : delivery.from();
-      sender.send(message -> {
+      delivery.sender().send(message -> {
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-        if (StringUtils.hasText(from)) {
-          helper.setFrom(from);
+        if (StringUtils.hasText(delivery.from())) {
+          helper.setFrom(delivery.from());
         }
         helper.setTo(mail.getTo());
         helper.setSubject(mail.getSubject());
@@ -115,6 +120,35 @@ public class MailQueueService {
     mail.setSentAt(Instant.now());
     mail.setLastError(null);
     update(mail);
+  }
+
+  private @Nullable Delivery resolveDelivery() {
+    var delivery = mailSettings.delivery();
+    if (delivery != null) {
+      return delivery;
+    }
+    var sender = deploymentSender.getIfAvailable();
+    if (sender == null || (sender instanceof JavaMailSenderImpl smtp && !hasSmtpHost(smtp))) {
+      return null;
+    }
+    return new Delivery(sender, from);
+  }
+
+  private static boolean hasSmtpHost(JavaMailSenderImpl sender) {
+    if (StringUtils.hasText(sender.getHost())) {
+      return true;
+    }
+    // JNDI 等部署配置可以在 JavaMail Session 中指定主机。
+    var session = sender.getSession();
+    String protocol = sender.getProtocol();
+    if (protocol == null) {
+      protocol = session.getProperty("mail.transport.protocol");
+    }
+    if (protocol == null) {
+      protocol = JavaMailSenderImpl.DEFAULT_PROTOCOL;
+    }
+    return StringUtils.hasText(session.getProperty("mail." + protocol + ".host"))
+            || StringUtils.hasText(session.getProperty("mail.host"));
   }
 
   private void fail(Mail mail, String reason) {

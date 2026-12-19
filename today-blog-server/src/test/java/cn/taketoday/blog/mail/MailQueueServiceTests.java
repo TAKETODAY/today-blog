@@ -7,10 +7,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Properties;
 
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ContentProblems;
-import infra.beans.factory.BeanFactory;
+import infra.beans.factory.ObjectProvider;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.mail.javamail.MimeMessagePreparator;
@@ -22,9 +23,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -33,10 +36,10 @@ import static org.mockito.Mockito.when;
 class MailQueueServiceTests {
 
   final EntityManager entityManager = mock(EntityManager.class);
-  final BeanFactory beanFactory = mock(BeanFactory.class);
+  final ObjectProvider<JavaMailSender> deploymentSender = mock();
   final JavaMailSender sender = mock(JavaMailSender.class);
   final MailSettings settings = mock(MailSettings.class);
-  final MailQueueService queue = new MailQueueService(entityManager, beanFactory, settings);
+  final MailQueueService queue = new MailQueueService(entityManager, deploymentSender, settings);
 
   @Test
   void enqueueStoresRenderedContentWithoutContactingSmtp() {
@@ -49,7 +52,7 @@ class MailQueueServiceTests {
     assertThat(mail.getAttempts()).isZero();
     assertThat(mail.getContent()).isEqualTo("<p>评论已通过</p>");
     assertThat(mail.getSentAt()).isNull();
-    verifyNoInteractions(beanFactory);
+    verifyNoInteractions(deploymentSender);
   }
 
   @Test
@@ -61,7 +64,7 @@ class MailQueueServiceTests {
   @Test
   void failedSmtpAttemptIsRecordedAndCanBeRequeued() {
     Mail mail = pendingMail(1L);
-    when(beanFactory.getBean(JavaMailSender.class)).thenReturn(sender);
+    when(deploymentSender.getIfAvailable()).thenReturn(sender);
     when(entityManager.findById(Mail.class, 1L)).thenReturn(mail);
     doThrow(new IllegalStateException("SMTP unavailable")).when(sender).send(any(MimeMessagePreparator.class));
 
@@ -83,7 +86,7 @@ class MailQueueServiceTests {
   @Test
   void successfulSendIsMarkedSent() {
     Mail mail = pendingMail(1L);
-    when(beanFactory.getBean(JavaMailSender.class)).thenReturn(sender);
+    when(deploymentSender.getIfAvailable()).thenReturn(sender);
     when(entityManager.findById(Mail.class, 1L)).thenReturn(mail);
 
     queue.sendPending(1L);
@@ -109,13 +112,13 @@ class MailQueueServiceTests {
     var message = new JavaMailSenderImpl().createMimeMessage();
     preparator.getValue().prepare(message);
     assertThat(message.getFrom()).extracting(Object::toString).containsExactly("notify@example.test");
-    verifyNoInteractions(beanFactory);
+    verifyNoInteractions(deploymentSender);
   }
 
   @Test
   void unclaimedMailIsNotSentAndNonFailedMailCannotBeRetried() {
     queue.sendPending(1L);
-    verifyNoInteractions(sender, beanFactory);
+    verifyNoInteractions(sender, deploymentSender);
     verify(entityManager).findById(Mail.class, 1L);
 
     Mail sent = pendingMail(2L);
@@ -136,7 +139,7 @@ class MailQueueServiceTests {
             .thenReturn(new Slice<>(List.of(first, second), 1, 20, false));
     when(entityManager.findById(Mail.class, 1L)).thenReturn(first);
     when(entityManager.findById(Mail.class, 2L)).thenReturn(second);
-    when(beanFactory.getBean(JavaMailSender.class)).thenReturn(sender);
+    when(deploymentSender.getIfAvailable()).thenReturn(sender);
 
     queue.processPending();
 
@@ -145,6 +148,54 @@ class MailQueueServiceTests {
     assertThat(first.getStatus()).isEqualTo(MailStatus.SENT);
     assertThat(first.getLastAttemptAt()).isNotNull();
     assertThat(second.getStatus()).isEqualTo(MailStatus.SENT);
+  }
+
+  @Test
+  void pendingMailWaitsWithoutSmtpAndResumesWhenConfigured() {
+    Mail mail = pendingMail(1L);
+    when(entityManager.slice(eq(Mail.class), any(MailQueueService.PendingMails.class), any()))
+            .thenReturn(new Slice<>(List.of(mail), 1, 20, false));
+    when(entityManager.findById(Mail.class, 1L)).thenReturn(mail);
+
+    queue.processPending();
+
+    assertThat(mail.getStatus()).isEqualTo(MailStatus.PENDING);
+    assertThat(mail.getAttempts()).isZero();
+    assertThat(mail.getLastAttemptAt()).isNull();
+    verify(entityManager, never()).updateById(any(Mail.class), any(PropertyUpdateStrategy.class));
+    verifyNoInteractions(sender);
+
+    when(settings.delivery()).thenReturn(new MailSettings.Delivery(sender, "notify@example.test"));
+    queue.processPending();
+
+    verify(sender).send(any(MimeMessagePreparator.class));
+    assertThat(mail.getStatus()).isEqualTo(MailStatus.SENT);
+    assertThat(mail.getAttempts()).isEqualTo(1);
+  }
+
+  @Test
+  void deploymentSenderRequiresAHostInTheSenderOrSession() {
+    Mail mail = pendingMail(1L);
+    var smtp = spy(new JavaMailSenderImpl());
+    smtp.setHost(" ");
+    doNothing().when(smtp).send(any(MimeMessagePreparator.class));
+    when(deploymentSender.getIfAvailable()).thenReturn(smtp);
+    when(entityManager.findById(Mail.class, 1L)).thenReturn(mail);
+
+    queue.sendPending(1L);
+
+    verify(smtp, never()).send(any(MimeMessagePreparator.class));
+    verify(entityManager, never()).updateById(any(Mail.class), any(PropertyUpdateStrategy.class));
+    assertThat(mail.getStatus()).isEqualTo(MailStatus.PENDING);
+
+    smtp.setHost(null);
+    var properties = new Properties();
+    properties.setProperty("mail.smtp.host", "smtp.example.test");
+    smtp.setJavaMailProperties(properties);
+    queue.sendPending(1L);
+
+    verify(smtp).send(any(MimeMessagePreparator.class));
+    assertThat(mail.getStatus()).isEqualTo(MailStatus.SENT);
   }
 
   @Test

@@ -233,7 +233,7 @@ sudo bash scripts/install-server.sh --systemd --load-settings-credential --runti
 `/etc/systemd/system/today-blog.service.d/50-settings-credential.conf` 并重新加载 unit，API 在下次启动时接收密钥。
 若 `today-blog.env` 中设置了 `TODAY_BLOG_SETTINGS_KEY_FILE`，取消该配置以使用 systemd 提供的副本。
 
-后台 SMTP 的主机和端口在后台设置中填写。启用认证时须使用 SSL/TLS 或强制 STARTTLS。未配置后台 SMTP 主机时，继续沿用部署侧邮件配置。
+后台 SMTP 的主机和端口在后台设置中填写。启用认证时须使用 SSL/TLS 或强制 STARTTLS。未配置后台 SMTP 主机时，继续沿用部署侧邮件配置。两处都未配置时，邮件保留在待发送队列，配置后继续投递。
 
 使用与 API 同一发行版的 CLI，确认升级数据库配置指向应用正在使用的数据库，并保留受保护的备份。停止所有 API 实例和其他数据库写入方后执行：
 
