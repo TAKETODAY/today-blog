@@ -42,8 +42,11 @@ import infra.persistence.annotation.OrderByClause;
 import infra.persistence.annotation.Where;
 import infra.scheduling.annotation.Scheduled;
 import infra.stereotype.Service;
+import infra.transaction.annotation.Transactional;
 import lombok.CustomLog;
 import lombok.RequiredArgsConstructor;
+
+import static cn.taketoday.blog.mail.MailSettingProperties.FROM;
 
 /**
  * 只读取已提交的邮件记录，发送失败后保留记录供管理员重试。
@@ -131,7 +134,8 @@ public class MailQueueService {
     if (sender == null || (sender instanceof JavaMailSenderImpl smtp && !hasSmtpHost(smtp))) {
       return null;
     }
-    return new Delivery(sender, from);
+    String configuredFrom = mailSettings.getValue(FROM);
+    return new Delivery(sender, StringUtils.hasText(configuredFrom) ? configuredFrom.strip() : from);
   }
 
   private static boolean hasSmtpHost(JavaMailSenderImpl sender) {
@@ -169,6 +173,11 @@ public class MailQueueService {
     }
     mail.setStatus(MailStatus.PENDING);
     update(mail);
+  }
+
+  @Transactional
+  public void delete(long id) {
+    entityManager.delete(Mail.class, id);
   }
 
   /**

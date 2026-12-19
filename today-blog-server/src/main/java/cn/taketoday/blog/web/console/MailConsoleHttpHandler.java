@@ -6,10 +6,13 @@ import cn.taketoday.blog.model.form.MailConditionForm;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
+import infra.http.HttpStatus;
+import infra.web.annotation.DELETE;
 import infra.web.annotation.GET;
 import infra.web.annotation.POST;
 import infra.web.annotation.PathVariable;
 import infra.web.annotation.RequestMapping;
+import infra.web.annotation.ResponseStatus;
 import infra.web.annotation.RestController;
 import lombok.RequiredArgsConstructor;
 
@@ -29,5 +32,11 @@ class MailConsoleHttpHandler {
   @POST("/{id}/retry")
   public void retry(@PathVariable long id) {
     mailQueueService.retry(id);
+  }
+
+  @DELETE("/{id}")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void delete(@PathVariable long id) {
+    mailQueueService.delete(id);
   }
 }

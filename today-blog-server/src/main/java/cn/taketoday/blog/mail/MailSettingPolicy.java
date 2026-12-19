@@ -30,6 +30,13 @@ import infra.stereotype.Component;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 
+import static cn.taketoday.blog.mail.MailSettingProperties.AUTH_KEY;
+import static cn.taketoday.blog.mail.MailSettingProperties.HOST_KEY;
+import static cn.taketoday.blog.mail.MailSettingProperties.MAIL_FROM_KEY;
+import static cn.taketoday.blog.mail.MailSettingProperties.SECURITY_KEY;
+import static cn.taketoday.blog.mail.MailSettingProperties.USERNAME_KEY;
+import static cn.taketoday.blog.mail.MailSettingProperties.PASSWORD_KEY;
+
 /**
  * 校验 SMTP 设置及认证要求。
  *
@@ -41,31 +48,11 @@ public final class MailSettingPolicy implements SettingPolicy {
 
   private static final String PREFIX = "mail.smtp.";
 
-  static final String HOST = PREFIX + "host";
-
-  static final String PORT = PREFIX + "port";
-
-  static final String CONNECTION_TIMEOUT = PREFIX + "connectiontimeout";
-
-  static final String WRITE_TIMEOUT = PREFIX + "writetimeout";
-
-  static final String TIMEOUT = PREFIX + "timeout";
-
-  static final String SECURITY = PREFIX + "security";
-
-  static final String AUTH = PREFIX + "auth";
-
-  static final String USERNAME = PREFIX + "username";
-
-  static final String PASSWORD = PREFIX + "password";
-
-  static final String FROM = PREFIX + "from";
-
   @Override
   public void validateValue(String name, @Nullable String value) {
     if (value != null && !switch (name.toLowerCase(Locale.ROOT)) {
-      case HOST -> value.strip().matches("[a-zA-Z0-9._:%\\[\\]-]{0,253}");
-      case FROM -> validFrom(value.strip());
+      case HOST_KEY -> value.strip().matches("[a-zA-Z0-9._:%\\[\\]-]{0,253}");
+      case MAIL_FROM_KEY -> validFrom(value.strip());
       default -> true;
     }) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
@@ -77,13 +64,13 @@ public final class MailSettingPolicy implements SettingPolicy {
     if (names.stream().noneMatch(name -> name.toLowerCase(Locale.ROOT).startsWith(PREFIX))) {
       return;
     }
-    if (text(proposed::value, HOST).isBlank() || !Boolean.parseBoolean(proposed.value(AUTH))) {
+    if (text(proposed::value, HOST_KEY).isBlank() || !Boolean.parseBoolean(proposed.value(AUTH_KEY))) {
       return;
     }
-    if (text(proposed::value, USERNAME).isBlank() || !proposed.configured(PASSWORD)) {
+    if (text(proposed::value, USERNAME_KEY).isBlank() || !proposed.configured(PASSWORD_KEY)) {
       throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.smtp.credentials_required");
     }
-    if (SmtpSecurity.fromValue(proposed.value(SECURITY)) == SmtpSecurity.NONE) {
+    if (SmtpSecurity.fromValue(proposed.value(SECURITY_KEY)) == SmtpSecurity.NONE) {
       throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.smtp.tls_required");
     }
   }

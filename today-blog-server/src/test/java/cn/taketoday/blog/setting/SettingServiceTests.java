@@ -188,7 +188,7 @@ class SettingServiceTests {
     assertThatThrownBy(() -> service.update(Map.of("mail.smtp.security", "none")))
             .isInstanceOf(ProblemException.class);
 
-    service.update(Map.of("mail.smtp.from", "notify@example.test"));
+    service.update(Map.of("mail.from", "notify@example.test"));
     service.changeSecret("mail.smtp.password", "smtp-test-two");
     String stored = entities.findById(SettingEntity.class, "mail.smtp.password").getValue();
     assertThat(stored).startsWith("enc:v1:test:").doesNotContain("smtp-test-two");

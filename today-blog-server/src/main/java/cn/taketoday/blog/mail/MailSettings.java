@@ -12,7 +12,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see [https://www.gnu.org/licenses/]
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
  */
 
 package cn.taketoday.blog.mail;
@@ -22,20 +22,20 @@ import org.jspecify.annotations.Nullable;
 import java.util.Properties;
 
 import cn.taketoday.blog.setting.SmtpSettingsSource;
+import cn.taketoday.blog.setting.SettingProperty;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.stereotype.Component;
 
-import static cn.taketoday.blog.mail.MailSettingPolicy.AUTH;
-import static cn.taketoday.blog.mail.MailSettingPolicy.CONNECTION_TIMEOUT;
-import static cn.taketoday.blog.mail.MailSettingPolicy.FROM;
-import static cn.taketoday.blog.mail.MailSettingPolicy.HOST;
-import static cn.taketoday.blog.mail.MailSettingPolicy.PORT;
-import static cn.taketoday.blog.mail.MailSettingPolicy.SECURITY;
-import static cn.taketoday.blog.mail.MailSettingPolicy.TIMEOUT;
-import static cn.taketoday.blog.mail.MailSettingPolicy.USERNAME;
-import static cn.taketoday.blog.mail.MailSettingPolicy.WRITE_TIMEOUT;
-import static cn.taketoday.blog.mail.MailSettingPolicy.text;
+import static cn.taketoday.blog.mail.MailSettingProperties.AUTH;
+import static cn.taketoday.blog.mail.MailSettingProperties.CONNECTION_TIMEOUT;
+import static cn.taketoday.blog.mail.MailSettingProperties.FROM;
+import static cn.taketoday.blog.mail.MailSettingProperties.HOST;
+import static cn.taketoday.blog.mail.MailSettingProperties.PORT;
+import static cn.taketoday.blog.mail.MailSettingProperties.SECURITY;
+import static cn.taketoday.blog.mail.MailSettingProperties.TIMEOUT;
+import static cn.taketoday.blog.mail.MailSettingProperties.USERNAME;
+import static cn.taketoday.blog.mail.MailSettingProperties.WRITE_TIMEOUT;
 
 /**
  * 从一次已提交的设置快照读取 SMTP 配置。
@@ -53,23 +53,44 @@ public final class MailSettings {
   }
 
   /**
+   * 直接读取当前生效的非敏感邮件设置值。
+   *
+   * @param name 设置键
+   * @return 设置值；设置不存在或属于敏感设置时返回 {@code null}
+   */
+  public @Nullable String getValue(String name) {
+    return settings.read().value(name);
+  }
+
+  /**
+   * 直接读取指定的邮件设置属性。
+   *
+   * @param property 设置属性
+   * @param <T> 设置值类型
+   * @return 转换后的设置值；未设置时返回 {@code null}
+   */
+  public <T> @Nullable T getValue(SettingProperty<T> property) {
+    return property.get(settings.read()::value);
+  }
+
+  /**
    * 未设置 SMTP 主机时，继续使用部署提供的邮件配置。
    */
   public @Nullable Delivery delivery() {
     var snapshot = settings.read();
-    String host = text(snapshot::value, HOST).strip();
+    String host = text(snapshot, HOST).strip();
     if (host.isEmpty()) {
       return null;
     }
 
-    SmtpSecurity security = SmtpSecurity.fromValue(snapshot.value(SECURITY));
-    boolean auth = Boolean.parseBoolean(snapshot.value(AUTH));
-    String username = text(snapshot::value, USERNAME).strip();
-    String from = text(snapshot::value, FROM).strip();
-    int port = Integer.parseInt(snapshot.value(PORT));
-    int connectionTimeout = Integer.parseInt(snapshot.value(CONNECTION_TIMEOUT));
-    int writeTimeout = Integer.parseInt(snapshot.value(WRITE_TIMEOUT));
-    int timeout = Integer.parseInt(snapshot.value(TIMEOUT));
+    SmtpSecurity security = SmtpSecurity.fromValue(text(snapshot, SECURITY));
+    boolean auth = Boolean.parseBoolean(text(snapshot, AUTH));
+    String username = text(snapshot, USERNAME).strip();
+    String from = text(snapshot, FROM).strip();
+    int port = number(snapshot, PORT);
+    int connectionTimeout = number(snapshot, CONNECTION_TIMEOUT);
+    int writeTimeout = number(snapshot, WRITE_TIMEOUT);
+    int timeout = number(snapshot, TIMEOUT);
     if (auth) {
       if (security == SmtpSecurity.NONE) {
         throw new IllegalStateException("SMTP 认证要求使用 TLS");
@@ -98,6 +119,19 @@ public final class MailSettings {
     }
     sender.setJavaMailProperties(properties);
     return new Delivery(sender, from.isEmpty() ? username : from);
+  }
+
+  private static String text(SmtpSettingsSource.Snapshot snapshot, SettingProperty<String> property) {
+    String value = property.get(snapshot::value);
+    return value == null ? "" : value;
+  }
+
+  private static int number(SmtpSettingsSource.Snapshot snapshot, SettingProperty<Integer> property) {
+    Integer value = property.get(snapshot::value);
+    if (value == null) {
+      throw new IllegalStateException("缺少邮件设置: " + property.name());
+    }
+    return value;
   }
 
   public record Delivery(JavaMailSender sender, String from) {

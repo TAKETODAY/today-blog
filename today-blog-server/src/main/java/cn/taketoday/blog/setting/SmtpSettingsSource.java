@@ -21,6 +21,8 @@ import org.jspecify.annotations.Nullable;
 
 import infra.stereotype.Component;
 
+import static cn.taketoday.blog.mail.MailSettingProperties.PASSWORD_KEY;
+
 /**
  * 为邮件投递提供来自同一份数据库快照的 SMTP 配置和凭据。
  *
@@ -42,7 +44,7 @@ public final class SmtpSettingsSource {
    * @return 本次投递使用的设置快照
    */
   public Snapshot read() {
-    return new Snapshot(settings.readSnapshot("mail.smtp.password"));
+    return new Snapshot(settings.readSnapshot(PASSWORD_KEY));
   }
 
   /**

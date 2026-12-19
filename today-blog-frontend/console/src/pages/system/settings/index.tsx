@@ -362,8 +362,9 @@ const ConfigManagement: React.FC = () => {
                     onClick={() => setEditingName(null)}>{t('settings.cancel')}</Button>
           </>;
         }
-        else if (!managedLink && (record.secret || record.valueType !== 'bool')) {
-          editAction = <Button type="link" size="small" icon={<EditOutlined/>} disabled={disabled}
+        else if (!managedLink) {
+          editAction = <Button type="link" size="small" icon={<EditOutlined/>}
+                               disabled={disabled || record.valueType === 'bool'}
                                onClick={() => setEditingName(record.name)}>{t('settings.edit')}</Button>;
         }
 
