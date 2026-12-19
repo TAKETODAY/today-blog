@@ -1,0 +1,117 @@
+diff --git a/es/BasicLayout.js b/es/BasicLayout.js
+index 98f4a02e1ceff4add87f5ee129b82becbc7974b3..ac1fb3f3c520c3d6b92e3e6d36bfcbb2020b8ccf 100644
+--- a/es/BasicLayout.js
++++ b/es/BasicLayout.js
+@@ -160,11 +160,18 @@ var getPaddingLeft = function getPaddingLeft(hasLeftPadding, collapsed, siderWid
+ /**
+  * 🌃 Powerful and easy to use beautiful layout 🏄‍ Support multiple topics and layout types
+  *
+- * @param props
++ * @param inputProps
+  */
+ 
+ 
+-var BasicLayout = function BasicLayout(props) {
++var BasicLayout = function BasicLayout(inputProps) {
++  var props = _objectSpread({}, inputProps);
++  // Match React's defaultProps behavior for undefined without overriding null.
++  Object.keys(layoutDefaults).forEach(function (key) {
++    if (props[key] === undefined) {
++      props[key] = layoutDefaults[key];
++    }
++  });
+   var _props$prefixCls, _classNames, _classNames2, _location$pathname;
+ 
+   var _ref = props || {},
+@@ -560,7 +567,7 @@ var Logo = function Logo() {
+   });
+ };
+ 
+-BasicLayout.defaultProps = _objectSpread(_objectSpread({
++var layoutDefaults = _objectSpread(_objectSpread({
+   logo: _jsx(Logo, {})
+ }, defaultSettings), {}, {
+   location: isBrowser() ? window.location : undefined
+diff --git a/es/components/SiderMenu/BaseMenu.js b/es/components/SiderMenu/BaseMenu.js
+index dbfab8b1e8bf0a4a218e5a58803b4e673066b0d1..eb5a713ca69ed68a8298170b5815f109ad699918 100644
+--- a/es/components/SiderMenu/BaseMenu.js
++++ b/es/components/SiderMenu/BaseMenu.js
+@@ -353,6 +353,9 @@ var BaseMenu = function BaseMenu(props) {
+   }
+ 
+   var finallyData = props.postMenuData ? props.postMenuData(menuData) : menuData;
++  if (props.postMenuData === undefined) {
++    finallyData = menuData || [];
++  }
+ 
+   if (finallyData && (finallyData === null || finallyData === void 0 ? void 0 : finallyData.length) < 1) {
+     return null;
+@@ -372,9 +375,4 @@ var BaseMenu = function BaseMenu(props) {
+   }, props.menuProps));
+ };
+ 
+-BaseMenu.defaultProps = {
+-  postMenuData: function postMenuData(data) {
+-    return data || [];
+-  }
+-};
+ export default BaseMenu;
+diff --git a/lib/BasicLayout.js b/lib/BasicLayout.js
+index 7effe090c8d8b38deffdac7e8e0ae18252f5a2d7..0abe31a847223b33610d7c29b5af2be0baf72ff0 100644
+--- a/lib/BasicLayout.js
++++ b/lib/BasicLayout.js
+@@ -208,11 +208,18 @@ var getPaddingLeft = function getPaddingLeft(hasLeftPadding, collapsed, siderWid
+ /**
+  * 🌃 Powerful and easy to use beautiful layout 🏄‍ Support multiple topics and layout types
+  *
+- * @param props
++ * @param inputProps
+  */
+ 
+ 
+-var BasicLayout = function BasicLayout(props) {
++var BasicLayout = function BasicLayout(inputProps) {
++  var props = (0, _objectSpread2.default)({}, inputProps);
++  // Match React's defaultProps behavior for undefined without overriding null.
++  Object.keys(layoutDefaults).forEach(function (key) {
++    if (props[key] === undefined) {
++      props[key] = layoutDefaults[key];
++    }
++  });
+   var _props$prefixCls, _classNames, _classNames2, _location$pathname;
+ 
+   var _ref = props || {},
+@@ -608,7 +615,7 @@ var Logo = function Logo() {
+   });
+ };
+ 
+-BasicLayout.defaultProps = (0, _objectSpread2.default)((0, _objectSpread2.default)({
++var layoutDefaults = (0, _objectSpread2.default)((0, _objectSpread2.default)({
+   logo: (0, _jsxRuntime.jsx)(Logo, {})
+ }, _defaultSettings.default), {}, {
+   location: (0, _proUtils.isBrowser)() ? window.location : undefined
+diff --git a/lib/components/SiderMenu/BaseMenu.js b/lib/components/SiderMenu/BaseMenu.js
+index b6d0a804d59a3b5adf1a3e3a348a7d6c5163e16e..40149002c1d9e621389cddbc5fc6ad91cad32d40 100644
+--- a/lib/components/SiderMenu/BaseMenu.js
++++ b/lib/components/SiderMenu/BaseMenu.js
+@@ -378,6 +378,9 @@ var BaseMenu = function BaseMenu(props) {
+   }
+ 
+   var finallyData = props.postMenuData ? props.postMenuData(menuData) : menuData;
++  if (props.postMenuData === undefined) {
++    finallyData = menuData || [];
++  }
+ 
+   if (finallyData && (finallyData === null || finallyData === void 0 ? void 0 : finallyData.length) < 1) {
+     return null;
+@@ -397,10 +400,5 @@ var BaseMenu = function BaseMenu(props) {
+   }, props.menuProps));
+ };
+ 
+-BaseMenu.defaultProps = {
+-  postMenuData: function postMenuData(data) {
+-    return data || [];
+-  }
+-};
+ var _default = BaseMenu;
+ exports.default = _default;

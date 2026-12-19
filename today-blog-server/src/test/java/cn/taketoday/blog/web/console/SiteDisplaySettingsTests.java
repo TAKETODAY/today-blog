@@ -1,0 +1,267 @@
+/*
+ * Copyright 2017 - 2026 the original author or authors.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
+ */
+
+package cn.taketoday.blog.web.console;
+
+import java.util.List;
+
+import cn.taketoday.blog.config.BlogConfig;
+import cn.taketoday.blog.config.BlogLocaleResolver;
+import cn.taketoday.blog.config.CommentConfig;
+import cn.taketoday.blog.setting.SettingService;
+import cn.taketoday.blog.setting.SettingView;
+import cn.taketoday.blog.web.WebAPITest;
+import infra.beans.factory.annotation.Autowired;
+import infra.core.env.ConfigurableEnvironment;
+import infra.http.HttpHeaders;
+import infra.http.MediaType;
+import infra.test.web.mock.assertj.MockMvcTester;
+import org.junit.jupiter.api.Test;
+
+import static cn.taketoday.blog.setting.SettingService.SITE_LOCALE;
+import static cn.taketoday.blog.setting.SettingService.SITE_TIME_ZONE;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 4.0 2026/11/19
+ */
+@WebAPITest
+class SiteDisplaySettingsTests {
+
+  @Autowired
+  MockMvcTester mvc;
+
+  @Autowired
+  SettingService settings;
+
+  @Autowired
+  ConfigurableEnvironment environment;
+
+  @Autowired
+  BlogConfig blogConfig;
+
+  @Autowired
+  CommentConfig commentConfig;
+
+  @Test
+  void bindsSettingsWithoutRegisteringAnEnvironmentPropertySource() {
+    String originalName = settings.getSettingValue("site.name");
+    String originalCheck = settings.getSettingValue("comment.check");
+    String deploymentName = environment.getProperty("site.name");
+    assertThat(environment.getPropertySources().contains("settingsMap")).isFalse();
+    assertThat(blogConfig.name).isEqualTo(originalName);
+    assertThat(commentConfig.isCheck()).isEqualTo(Boolean.parseBoolean(originalCheck));
+    try {
+      update("site.name", "测试博客名称").assertThat().hasStatusOk();
+      boolean check = !Boolean.parseBoolean(originalCheck);
+      update("comment.check", Boolean.toString(check)).assertThat().hasStatusOk();
+      assertThat(blogConfig.name).isEqualTo("测试博客名称");
+      assertThat(commentConfig.isCheck()).isEqualTo(check);
+      assertThat(environment.getProperty("site.name")).isEqualTo(deploymentName);
+    }
+    finally {
+      update("site.name", originalName).assertThat().hasStatusOk();
+      update("comment.check", originalCheck).assertThat().hasStatusOk();
+    }
+  }
+
+  @Test
+  void returnsGroupMetadataFromDefinitions() {
+    int siteCount = (int) settings.settings().stream()
+            .filter(setting -> setting.name().startsWith("site.")).count();
+    assertThat(siteCount).isGreaterThan(1);
+    var groups = mvc.get().uri("/api/console/settings/groups").assertThat().hasStatusOk().bodyJson();
+    groups.extractingPath("$[?(@.id == 'site')].count").isEqualTo(List.of(siteCount));
+    groups.extractingPath("$[?(@.id == 'mail')].description")
+            .isEqualTo(List.of("配置站点发信使用的 SMTP 服务。"));
+    groups.extractingPath("$[*].group").isEqualTo(List.of());
+    mvc.get().uri("/api/console/settings?group=comment&name=timezone").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
+  }
+
+  @Test
+  void listsCompleteGroupAndSearchesAcrossGroups() {
+    List<String> siteNames = settings.settings().stream().map(SettingView::name)
+            .filter(name -> name.startsWith("site.")).toList();
+    mvc.get().uri("/api/console/settings?group=site&size=1&page=2").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$[*].name").isEqualTo(siteNames);
+
+    var matches = mvc.get().uri("/api/console/settings?name=TIME").assertThat().hasStatusOk().bodyJson();
+    matches.extractingPath("$[?(@.name == 'site.timezone')].name").isEqualTo(List.of(SITE_TIME_ZONE));
+    matches.extractingPath("$[?(@.name == 'maintenance.upgrade.healthTimeoutSeconds')].name")
+            .isEqualTo(List.of("maintenance.upgrade.healthTimeoutSeconds"));
+    var byLabel = mvc.get().uri("/api/console/settings").param("name", "评论审核")
+            .assertThat().hasStatusOk().bodyJson();
+    byLabel.extractingPath("$[*].name").isEqualTo(List.of("comment.check"));
+    byLabel.extractingPath("$[0].label").isEqualTo("评论审核");
+    mvc.get().uri("/api/console/settings?group=missing").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
+  }
+
+  @Test
+  void exposesDeclaredEnumOptionsAndRejectsClientOverrides() {
+    var locale = mvc.get().uri("/api/console/settings?group=site&name=locale")
+            .assertThat().hasStatusOk().bodyJson();
+    locale.extractingPath("$[0].valueType").isEqualTo("enum");
+    locale.extractingPath("$[0].allowedValues").isEqualTo(List.of("zh-CN", "en-US"));
+    locale.extractingPath("$[0].enumType").isEqualTo("site-language");
+    locale.extractingPath("$[0].enumOptions[*].value").isEqualTo(List.of("zh-CN", "en-US"));
+    locale.extractingPath("$[0].description").isEqualTo("站点默认语言（zh-CN 或 en-US）");
+    locale.doesNotHavePath("$[0].updateAt");
+
+    var security = mvc.get().uri("/api/console/settings?group=mail&name=smtp.security")
+            .header(BlogLocaleResolver.LOCALE_HEADER, "en-US")
+            .assertThat().hasStatusOk().bodyJson();
+    security.extractingPath("$[0].valueType").isEqualTo("enum");
+    security.extractingPath("$[0].allowedValues").isEqualTo(List.of("ssl", "starttls", "none"));
+    security.extractingPath("$[0].enumType").isEqualTo("smtp-security");
+    security.extractingPath("$[0].enumOptions[2].label").isEqualTo("No encryption");
+    security.extractingPath("$[0].enumOptions[2].description")
+            .isEqualTo("Connect to the SMTP server without encryption.");
+
+    mvc.get().uri("/api/console/settings?group=mail&name=smtp.security")
+            .header(BlogLocaleResolver.LOCALE_HEADER, "zh-CN").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$[0].enumOptions[2].label").isEqualTo("不加密");
+
+    String original = settings.getSettingValue(SITE_LOCALE);
+    mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                    {"name":"site.locale","value":"fr-FR","valueType":"enum","allowedValues":["fr-FR"]}
+                    """).assertThat().hasStatus(400);
+    assertThat(settings.getSettingValue(SITE_LOCALE)).isEqualTo(original);
+  }
+
+  @Test
+  void upgradeDefaultsAreManagedByTheUpgradeSettingsPage() {
+    mvc.get().uri("/api/console/settings?group=maintenance").assertThat().hasStatusOk()
+            .bodyJson().extractingPath("$.length()").isEqualTo(4);
+    update("maintenance.upgrade.healthTimeoutSeconds", "1").assertThat().hasStatus(400);
+  }
+
+  @Test
+  void rejectsSmtpHostWithoutCredentialsAndKeepsPreviousValue() {
+    var response = update("mail.smtp.host", "smtp.example.test", "en-US").assertThat().hasStatus(400)
+            .hasHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON.toString()).bodyJson();
+    response.extractingPath("$.code").isEqualTo("request.invalid");
+    response.extractingPath("$.detail")
+            .isEqualTo("Enter a username and a password or app password when SMTP authentication is enabled.");
+    assertThat(settings.getSettingValue("mail.smtp.host")).isEmpty();
+  }
+
+  @Test
+  void ordinarySettingsEndpointsCannotWriteOrExposeSecrets() {
+    update("mail.smtp.password", "blocked").assertThat().hasStatus(400);
+    var password = mvc.get().uri("/api/console/settings?group=mail&name=smtp.password").assertThat().hasStatusOk().bodyJson();
+    password.doesNotHavePath("$[0].value");
+    password.doesNotHavePath("$[0].defaultValue");
+    password.extractingPath("$[0].hasDefault").isEqualTo(false);
+    password.extractingPath("$[0].open").isEqualTo(false);
+    password.extractingPath("$[0].secret").isEqualTo(true);
+    password.extractingPath("$[0].configured").isEqualTo(false);
+    mvc.get().uri("/api/settings").assertThat().hasStatusOk()
+            .bodyJson().doesNotHavePath("$['mail.smtp.password']");
+  }
+
+  @Test
+  void previewsAndRestoresASettingOnlyWhenThePreviewStillMatches() {
+    String original = settings.getSettingValue(SITE_TIME_ZONE);
+    try {
+      update(SITE_TIME_ZONE, "UTC").assertThat().hasStatusOk();
+      var preview = mvc.get().uri("/api/console/settings?group=site&name=timezone")
+              .assertThat().hasStatusOk().bodyJson();
+      preview.extractingPath("$[0].value").isEqualTo("UTC");
+      preview.extractingPath("$[0].defaultValue").isEqualTo("Asia/Shanghai");
+      preview.extractingPath("$[0].hasDefault").isEqualTo(true);
+      assertThat(settings.getSettingValue(SITE_TIME_ZONE)).isEqualTo("UTC");
+
+      update(SITE_TIME_ZONE, "Europe/Paris").assertThat().hasStatusOk();
+      restoreDefault(SITE_TIME_ZONE, "UTC", "Asia/Shanghai").assertThat().hasStatus(409);
+      restoreDefault(SITE_TIME_ZONE, "Europe/Paris", "UTC").assertThat().hasStatus(409);
+      assertThat(settings.getSettingValue(SITE_TIME_ZONE)).isEqualTo("Europe/Paris");
+
+      restoreDefault(SITE_TIME_ZONE, "Europe/Paris", "Asia/Shanghai").assertThat().hasStatusOk();
+      mvc.get().uri("/api/settings").assertThat().hasStatusOk().bodyJson()
+              .extractingPath("$['site.timezone']").isEqualTo("Asia/Shanghai");
+    }
+    finally {
+      update(SITE_TIME_ZONE, original).assertThat().hasStatusOk();
+    }
+  }
+
+  @Test
+  void rejectsRestoringSecretsDedicatedSettingsAndUnknownKeysThroughGeneralSettings() {
+    for (String name : List.of("mail.smtp.password", "auth.passkey.enabled", "frontend.cache.presets",
+            "maintenance.upgrade.healthTimeoutSeconds", "unknown.setting")) {
+      restoreDefault(name, "ignored", "ignored").assertThat().hasStatus(400);
+    }
+  }
+
+  @Test
+  void savesAndPublishesSiteDefaultsWithoutOverwritingThemOnInvalidInput() {
+    String locale = settings.getSettingValue(SITE_LOCALE);
+    String zone = settings.getSettingValue(SITE_TIME_ZONE);
+    try {
+      update(SITE_LOCALE, "en-US").assertThat().hasStatusOk();
+      update(SITE_TIME_ZONE, "America/New_York").assertThat().hasStatusOk();
+      update(SITE_TIME_ZONE, "+08:00").assertThat().hasStatus(400)
+              .hasHeader(HttpHeaders.CONTENT_LANGUAGE, "en");
+      update(SITE_LOCALE, "fr-FR").assertThat().hasStatus(400);
+
+      assertThat(settings.getSettingValue(SITE_LOCALE)).isEqualTo("en-US");
+      assertThat(settings.getSettingValue(SITE_TIME_ZONE)).isEqualTo("America/New_York");
+      mvc.get().uri("/api/settings").assertThat().hasStatusOk().bodyJson()
+              .extractingPath("$['site.timezone']").isEqualTo("America/New_York");
+
+      assertLanguage("en", "site", "zh-CN");
+      assertLanguage("zh-CN", "zh-CN", "en-US");
+      assertLanguage("zh-CN", "invalid", "fr;q=1,en;q=0.1,zh-CN;q=0.9");
+      assertLanguage("en", "invalid", "fr,zh;q=0");
+    }
+    finally {
+      update(SITE_LOCALE, locale).assertThat().hasStatusOk();
+      update(SITE_TIME_ZONE, zone).assertThat().hasStatusOk();
+    }
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder update(String name, String value) {
+    return update(name, value, "site");
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder restoreDefault(String name, String currentValue, String defaultValue) {
+    return mvc.put().uri("/api/console/settings/default").contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                    {"name":"%s", "currentValue":"%s", "defaultValue":"%s"}
+                    """.formatted(name, currentValue, defaultValue));
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder update(String name, String value, String locale) {
+    return mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
+            .header(BlogLocaleResolver.LOCALE_HEADER, locale)
+            .content("""
+                    {"name":"%s", "value":"%s"}
+                    """.formatted(name, value));
+  }
+
+  private void assertLanguage(String expected, String selected, String browser) {
+    mvc.get().uri("/api/articles/nonexistent-site-display-options-test")
+            .header(BlogLocaleResolver.LOCALE_HEADER, selected)
+            .header(HttpHeaders.ACCEPT_LANGUAGE, browser)
+            .assertThat().hasStatus(404).hasHeader(HttpHeaders.CONTENT_LANGUAGE, expected);
+  }
+
+}

@@ -1,0 +1,22 @@
+plugins {
+  id 'java-library'
+  id 'infra.application'
+}
+
+description = 'Shared backup execution and job management'
+
+tasks.withType(JavaCompile).configureEach {
+  options.release = 17
+}
+
+dependencies {
+  api project(':today-blog-upgrade-protocol')
+  testImplementation platform('org.junit:junit-bom:5.14.2')
+  testImplementation 'org.junit.jupiter:junit-jupiter'
+  testImplementation 'org.assertj:assertj-core:3.27.7'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+  useJUnitPlatform()
+}

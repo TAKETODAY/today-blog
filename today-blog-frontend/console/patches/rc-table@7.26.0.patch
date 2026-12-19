@@ -1,0 +1,93 @@
+diff --git a/es/Table.js b/es/Table.js
+index af2d8106963f04a694bcba66c75f789e334832c0..758c94ee75e73b89cf307c91c0aea15ec4476da6 100644
+--- a/es/Table.js
++++ b/es/Table.js
+@@ -81,15 +81,18 @@ var MemoTableContent = /*#__PURE__*/React.memo(function (_ref) {
+   return prev.pingLeft !== next.pingLeft || prev.pingRight !== next.pingRight;
+ });
+ 
++function defaultEmptyText() {
++  return 'No Data';
++}
++
+ function Table(props) {
+   var _classNames;
++  var { prefixCls = 'rc-table', rowKey = 'key', emptyText = defaultEmptyText } = props;
+ 
+-  var prefixCls = props.prefixCls,
+-      className = props.className,
++  var className = props.className,
+       rowClassName = props.rowClassName,
+       style = props.style,
+       data = props.data,
+-      rowKey = props.rowKey,
+       scroll = props.scroll,
+       tableLayout = props.tableLayout,
+       direction = props.direction,
+@@ -99,7 +102,6 @@ function Table(props) {
+       id = props.id,
+       showHeader = props.showHeader,
+       components = props.components,
+-      emptyText = props.emptyText,
+       onRow = props.onRow,
+       onHeaderRow = props.onHeaderRow,
+       internalHooks = props.internalHooks,
+@@ -707,11 +709,4 @@ Table.EXPAND_COLUMN = EXPAND_COLUMN;
+ Table.Column = Column;
+ Table.ColumnGroup = ColumnGroup;
+ Table.Summary = FooterComponents;
+-Table.defaultProps = {
+-  rowKey: 'key',
+-  prefixCls: 'rc-table',
+-  emptyText: function emptyText() {
+-    return 'No Data';
+-  }
+-};
+ export default Table;
+diff --git a/lib/Table.js b/lib/Table.js
+index fee3074ba7ed96428a1042c3c19b617eef26aff3..e3ef15c99eaeaf0359c16830ad7226983c8b6f0d 100644
+--- a/lib/Table.js
++++ b/lib/Table.js
+@@ -135,15 +135,18 @@ var MemoTableContent = /*#__PURE__*/React.memo(function (_ref) {
+   return prev.pingLeft !== next.pingLeft || prev.pingRight !== next.pingRight;
+ });
+ 
++function defaultEmptyText() {
++  return 'No Data';
++}
++
+ function Table(props) {
+   var _classNames;
++  var { prefixCls = 'rc-table', rowKey = 'key', emptyText = defaultEmptyText } = props;
+ 
+-  var prefixCls = props.prefixCls,
+-      className = props.className,
++  var className = props.className,
+       rowClassName = props.rowClassName,
+       style = props.style,
+       data = props.data,
+-      rowKey = props.rowKey,
+       scroll = props.scroll,
+       tableLayout = props.tableLayout,
+       direction = props.direction,
+@@ -153,7 +156,6 @@ function Table(props) {
+       id = props.id,
+       showHeader = props.showHeader,
+       components = props.components,
+-      emptyText = props.emptyText,
+       onRow = props.onRow,
+       onHeaderRow = props.onHeaderRow,
+       internalHooks = props.internalHooks,
+@@ -760,12 +762,5 @@ Table.EXPAND_COLUMN = _constant.EXPAND_COLUMN;
+ Table.Column = _Column.default;
+ Table.ColumnGroup = _ColumnGroup.default;
+ Table.Summary = _Footer.FooterComponents;
+-Table.defaultProps = {
+-  rowKey: 'key',
+-  prefixCls: 'rc-table',
+-  emptyText: function emptyText() {
+-    return 'No Data';
+-  }
+-};
+ var _default = Table;
+ exports.default = _default;

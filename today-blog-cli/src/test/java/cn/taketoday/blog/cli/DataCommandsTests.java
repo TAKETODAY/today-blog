@@ -1,0 +1,73 @@
+/*
+ * Copyright 2017 - 2026 the original author or authors.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see [https://www.gnu.org/licenses/]
+ */
+
+package cn.taketoday.blog.cli;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.zip.ZipFile;
+
+import cn.taketoday.blog.backup.DatabaseBackupFactory;
+import cn.taketoday.blog.file.RuntimeDirectory;
+import cn.taketoday.blog.updater.UpgradeFiles;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 验证数据导出的目录边界。
+ *
+ * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
+ * @since 4.0 2026/11/23
+ */
+class DataCommandsTests {
+
+  @TempDir
+  Path temp;
+
+  @Test
+  void exportsManagedDataAndSkipsTemporaryAndExternalFiles() throws Exception {
+    writeFixture(RuntimeDirectory.attachments, "photo.png", "photo");
+    writeFixture(RuntimeDirectory.backups, "db/1/database.sql.gz", "backup");
+    writeFixture(RuntimeDirectory.upgrade, "packages/1/package.zip", "package");
+    writeFixture(RuntimeDirectory.tempFiles, "request.tmp", "temporary");
+    Files.writeString(Files.createDirectories(temp.resolve("external")).resolve("legacy.png"), "external");
+    writeFixture(RuntimeDirectory.logs, "export-test.log", "log");
+
+    var files = new UpgradeFiles();
+    var backups = new DatabaseBackupFactory(files, temp.resolve("upgrade.properties"));
+    var commands = new DataCommands(files, backups, temp.resolve("data.properties"));
+    Path output = temp.resolve("export.zip");
+    commands.run(new String[] { "export", "--output", output.toString() });
+
+    try (var archive = new ZipFile(output.toFile())) {
+      assertThat(archive.stream().filter(entry -> !entry.isDirectory()).map(entry -> entry.getName()))
+              .containsExactlyInAnyOrder("today-blog-data/data/upload/photo.png",
+                      "today-blog-data/backups/db/1/database.sql.gz", "today-blog-data/upgrade/packages/1/package.zip",
+                      "today-blog-data/META-INF/export.properties");
+    }
+  }
+
+  private static void writeFixture(RuntimeDirectory operations, String name, String contents) throws Exception {
+    Path file = operations.getPath(name);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, contents);
+  }
+
+}
