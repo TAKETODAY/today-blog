@@ -46,8 +46,8 @@ class SettingDefinitionsTests {
             {
               "site": {
                 "entries": [
-                  {"id": "cache.rate", "name": "缓存比率", "valueType": "number", "defaultValue": 0.1234567890123456789010},
-                  {"id": "enabled", "valueType": "bool", "public": true, "defaultValue": true}
+                  {"id": "site.cache.rate", "name": "缓存比率", "valueType": "number", "defaultValue": 0.1234567890123456789010},
+                  {"id": "site.enabled", "valueType": "bool", "public": true, "defaultValue": true}
                 ],
                 "name": "站点",
                 "description": "站点设置"
@@ -57,7 +57,7 @@ class SettingDefinitionsTests {
             """);
     URL second = resource("second", """
             {"site": {"entries": [
-              {"id": "token", "name": "令牌", "valueType": "string", "secret": true, "defaultValue": null}
+              {"id": "site.token", "name": "令牌", "valueType": "string", "secret": true, "defaultValue": null}
             ]}}
             """);
 
@@ -94,10 +94,21 @@ class SettingDefinitionsTests {
             .withMessageContaining("Missing or blank setting id in group site");
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = { "smtp.port", "site.list.size" })
+  void rejectsIdsOutsideTheDeclaredGroup(String id) throws IOException {
+    URL location = resource("wrong-group", """
+            {"mail": {"entries": [{"id": "%s", "valueType": "number", "defaultValue": 465}]}}
+            """.formatted(id));
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Setting id " + id + " does not match group mail");
+  }
+
   @Test
   void rejectsTrailingContentAfterSettingsObject() throws IOException {
     URL location = resource("trailing", """
-            {"site": {"entries": [{"id": "enabled", "valueType": "bool", "defaultValue": true}]}}
+            {"site": {"entries": [{"id": "site.enabled", "valueType": "bool", "defaultValue": true}]}}
             {}
             """);
 
@@ -110,7 +121,7 @@ class SettingDefinitionsTests {
   void rejectsDuplicateFieldsInsideAnEntry() throws IOException {
     URL location = resource("duplicate", """
             {"site": {"entries": [
-              {"id": "enabled", "valueType": "bool", "defaultValue": true, "defaultValue": false}
+              {"id": "site.enabled", "valueType": "bool", "defaultValue": true, "defaultValue": false}
             ]}}
             """);
 
@@ -122,7 +133,7 @@ class SettingDefinitionsTests {
   @Test
   void rejectsMissingDefaultValueForSecretSettings() throws IOException {
     URL location = resource("missing-default", """
-            {"site": {"entries": [{"id": "token", "valueType": "string", "secret": true}]}}
+            {"site": {"entries": [{"id": "site.token", "valueType": "string", "secret": true}]}}
             """);
 
     assertThatIllegalArgumentException().isThrownBy(() -> load(location))
@@ -134,7 +145,7 @@ class SettingDefinitionsTests {
           "\"rules\": {\"maxLength\": \"4\"}", "\"rules\": {\"allowedValues\": [1]}" })
   void rejectsCoercionAndExplicitNulls(String field) throws IOException {
     URL location = resource("invalid-entry", """
-            {"site": {"entries": [{"id": "title", "valueType": "string", "defaultValue": "Blog", %s}]}}
+            {"site": {"entries": [{"id": "site.title", "valueType": "string", "defaultValue": "Blog", %s}]}}
             """.formatted(field));
 
     assertThatIllegalArgumentException().isThrownBy(() -> load(location))

@@ -107,7 +107,7 @@
         "id": {
           "type": "string",
           "pattern": "\\S",
-          "description": "组内标识，可包含点号，不重复填写分组前缀。例如 mail 组内的 smtp.port 对应完整设置键 mail.smtp.port。"
+          "description": "完整设置键，例如 mail.smtp.port。第一个点号前的命名空间必须与所在分组匹配；无命名空间的键放在点号分组中。"
         },
         "name": {
           "type": "string",

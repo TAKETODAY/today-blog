@@ -165,13 +165,12 @@ final class SettingDefinitions {
     if (entry == null) {
       throw new IllegalArgumentException("Invalid setting in group " + group + " in " + resource);
     }
-    String id = entry.id;
-    if (StringUtils.isBlank(id)) {
+    String name = entry.id;
+    if (StringUtils.isBlank(name)) {
       throw new IllegalArgumentException("Missing or blank setting id in group " + group + " in " + resource);
     }
-    String name = ".".equals(group) ? id : group + "." + id;
     if (!group.equals(settingGroup(name))) {
-      throw new IllegalArgumentException("Invalid setting id: " + name + " in " + resource);
+      throw new IllegalArgumentException("Setting id " + name + " does not match group " + group + " in " + resource);
     }
     if (declaredDefinitions.containsKey(name)) {
       throw new IllegalArgumentException("Duplicate setting definition: " + name + " in " + resource);

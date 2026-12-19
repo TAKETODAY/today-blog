@@ -81,8 +81,12 @@ final class SecretSettingsCommand {
             if (!id.isString() || id.asString().isBlank()) {
               throw new IOException("设置项标识无效: " + groupId);
             }
-            String key = id.asString();
-            String name = groupId.equals(".") ? key : groupId + '.' + key;
+            String name = id.asString();
+            int separator = name.indexOf('.');
+            String namespace = separator > 0 ? name.substring(0, separator) : ".";
+            if (!groupId.equals(namespace)) {
+              throw new IOException("设置项标识与分组不匹配: " + name + " / " + groupId);
+            }
             if (declared.putIfAbsent(name, name) != null) {
               throw new IOException("设置定义存在重复键");
             }
