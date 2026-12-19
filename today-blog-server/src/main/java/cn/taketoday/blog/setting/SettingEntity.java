@@ -29,17 +29,17 @@ import lombok.Getter;
  */
 @Getter
 @Table(name = "t_setting")
-public class Setting {
+public class SettingEntity {
 
   @Id
   private String name;
 
   private @Nullable String value;
 
-  public Setting() {
+  public SettingEntity() {
   }
 
-  public Setting(String name, @Nullable String value) {
+  public SettingEntity(String name, @Nullable String value) {
     this.name = name;
     this.value = value;
   }

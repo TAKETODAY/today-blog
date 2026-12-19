@@ -23,7 +23,7 @@ import java.util.Map;
 
 import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.setting.Setting;
+import cn.taketoday.blog.setting.SettingEntity;
 import cn.taketoday.blog.util.ObjectUtils;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.ObjectProvider;
@@ -64,7 +64,7 @@ class FrontendCacheConsoleHttpHandlerTests {
               {"console.index":"no-store", "desktop.index":"5m", "desktop.hashed-assets":"1y", "upload":"1h"}
               """).assertThat().hasStatusOk().bodyJson()
               .extractingPath("$.effective['desktop.hashed-assets']").isEqualTo("public, max-age=31536000, immutable");
-      Setting setting = entities.findById(Setting.class, "frontend.cache.presets");
+      SettingEntity setting = entities.findById(SettingEntity.class, "frontend.cache.presets");
       var persisted = ObjectUtils.toMap(setting.getValue());
       assertThat(persisted).hasSize(4).containsEntry("console.index", "no-store").containsEntry("upload", "1h");
       mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)

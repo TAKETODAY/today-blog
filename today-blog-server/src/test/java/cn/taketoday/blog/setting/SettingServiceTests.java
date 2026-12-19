@@ -81,7 +81,7 @@ class SettingServiceTests {
     entities = new DefaultEntityManager(new RepositoryManager(dataSource, transactions));
     jdbc.execute("""
             create table t_setting (
-                name varchar(255) not null primary key,
+                name varchar(255) character set utf8mb4 collate utf8mb4_bin not null primary key,
                 value text
             )
             """);
@@ -100,7 +100,7 @@ class SettingServiceTests {
   }
 
   @Test
-  void mergesStoredValuesWithDefinitionsWithoutWritingDefaults() {
+  void initializesMissingSettingsWithoutOverwritingStoredValues() {
     jdbc.update("""
             insert into t_setting (name, value)
             values ('comment.check', 'false'), ('SITE.LOCALE', 'en-US'), ('legacy', '保留'),
@@ -117,19 +117,28 @@ class SettingServiceTests {
       assertThat(setting.valueType()).isEqualTo(SettingValueType.enumeration);
     });
     assertThat(service.getSettingValue("site.timezone")).isEqualTo("Asia/Shanghai");
-    assertThat(entities.find(Setting.class)).hasSize(5);
+    var definitions = SettingDefinitions.forDefaults();
+    assertThat(entities.find(SettingEntity.class)).extracting(SettingEntity::getName)
+            .contains("legacy")
+            .containsAll(definitions.entries().stream().map(SettingDefinition::name).toList())
+            .hasSize(definitions.entries().size() + 1);
+    assertThat(entities.findById(SettingEntity.class, "site.timezone").getValue()).isEqualTo("Asia/Shanghai");
+    assertThat(entities.findById(SettingEntity.class, "site.locale").getValue()).isEqualTo("en-US");
+    assertThat(entities.findById(SettingEntity.class, "SITE.LOCALE")).isNull();
+    assertThat(entities.findById(SettingEntity.class, "mail.smtp.password").getValue()).isNull();
     assertThat(service.publicSettings()).containsEntry("comment.check", "false").doesNotContainKey("legacy");
     assertThat(service.listSettings(null, ".")).extracting(SettingView::name).containsExactly("legacy");
     service.update(Map.of("site.locale", "zh-CN"));
-    assertThat(entities.find(Setting.class)).hasSize(5);
-    assertThat(entities.findById(Setting.class, "SITE.LOCALE").getValue()).isEqualTo("zh-CN");
+    assertThat(entities.findById(SettingEntity.class, "site.locale").getValue()).isEqualTo("zh-CN");
     assertThat(startService().getSettingsMap()).isEqualTo(service.getSettingsMap());
+    assertThat(entities.count(SettingEntity.class).intValue()).isEqualTo(definitions.entries().size() + 1);
   }
 
   @Test
   void updatesExistingSettingsWithoutInsertingDuplicateRows() {
     jdbc.update("insert into t_setting (name, value) values ('comment.check', 'false'), ('site.name', '原名称')");
     var service = startService();
+    int rowCount = entities.count(SettingEntity.class).intValue();
 
     service.update(Map.of("site.name", "批量更新"));
     service.update("site.name", "单项更新");
@@ -138,8 +147,8 @@ class SettingServiceTests {
     assertThat(service.getSettingsMap()).containsEntry("site.name", "再次更新")
             .containsEntry("comment.check", "false");
     assertThat(service.publicSettings()).containsEntry("site.name", "再次更新");
-    assertThat(entities.find(Setting.class)).hasSize(2);
-    assertThat(entities.findById(Setting.class, "site.name").getValue()).isEqualTo("再次更新");
+    assertThat(entities.count(SettingEntity.class).intValue()).isEqualTo(rowCount);
+    assertThat(entities.findById(SettingEntity.class, "site.name").getValue()).isEqualTo("再次更新");
     assertThat(startService().getSettingsMap()).isEqualTo(service.getSettingsMap());
   }
 
@@ -181,7 +190,7 @@ class SettingServiceTests {
 
     service.update(Map.of("mail.smtp.from", "notify@example.test"));
     service.changeSecret("mail.smtp.password", "smtp-test-two");
-    String stored = entities.findById(Setting.class, "mail.smtp.password").getValue();
+    String stored = entities.findById(SettingEntity.class, "mail.smtp.password").getValue();
     assertThat(stored).startsWith("enc:v1:test:").doesNotContain("smtp-test-two");
     assertThat(mail.delivery().from()).isEqualTo("notify@example.test");
     assertThat(((JavaMailSenderImpl) mail.delivery().sender()).getPassword()).isEqualTo("smtp-test-two");
@@ -210,7 +219,7 @@ class SettingServiceTests {
     service.update(Map.of("mail.smtp.host", ""));
     assertThat(mail.delivery()).isNull();
     service.changeSecret("mail.smtp.password", null);
-    assertThat(entities.findById(Setting.class, "mail.smtp.password")).isNull();
+    assertThat(entities.findById(SettingEntity.class, "mail.smtp.password").getValue()).isNull();
   }
 
   @Test
@@ -247,7 +256,7 @@ class SettingServiceTests {
     assertThatThrownBy(() -> service.update(Map.of("site.name", "invalid", "site.locale", "fr-FR")))
             .isInstanceOf(ProblemException.class);
     assertThat(service.getSettingsMap()).containsEntry("site.name", "我的博客");
-    assertThat(entities.findById(Setting.class, "site.name").getValue()).isEqualTo("我的博客");
+    assertThat(entities.findById(SettingEntity.class, "site.name").getValue()).isEqualTo("我的博客");
     var restored = startService();
     assertThat(restored.getSettingsMap()).isEqualTo(service.getSettingsMap());
     assertThat(restored.settingGroups()).hasSize(7).allSatisfy(group -> {

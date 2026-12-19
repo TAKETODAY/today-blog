@@ -26,7 +26,7 @@ import java.time.Instant;
 
 import javax.sql.DataSource;
 
-import cn.taketoday.blog.setting.Setting;
+import cn.taketoday.blog.setting.SettingEntity;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.updater.UpgradeOptions;
 import cn.taketoday.blog.web.WebAPITest;
@@ -124,7 +124,7 @@ class UpgradePersistenceTests {
     try {
       settings.save(updated);
       assertThat(settings.get()).isEqualTo(updated);
-      var note = entityManager.findById(Setting.class, "maintenance.upgrade.note");
+      var note = entityManager.findById(SettingEntity.class, "maintenance.upgrade.note");
       assertThat(note.getValue()).isEqualTo(updated.note());
       assertThat(settingService.publicSettings().keySet()).noneMatch(UpgradeSettingService::isManagedSetting);
     }

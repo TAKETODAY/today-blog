@@ -33,6 +33,7 @@ import java.util.TreeMap;
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.service.Queries;
 import infra.beans.BeanMetadata;
 import infra.beans.BeanProperty;
 import infra.beans.factory.BeanFactory;
@@ -41,6 +42,7 @@ import infra.context.annotation.ImportRuntimeHints;
 import infra.core.env.ConfigurableEnvironment;
 import infra.lang.Unmodifiable;
 import infra.persistence.EntityManager;
+import infra.persistence.PropertyUpdateStrategy;
 import infra.sql.init.dependency.DependsOnDatabaseInitialization;
 import infra.stereotype.Service;
 import infra.transaction.PlatformTransactionManager;
@@ -48,7 +50,7 @@ import infra.transaction.TransactionDefinition;
 import infra.transaction.support.TransactionTemplate;
 
 /**
- * 管理博客设置，合并设置定义中的默认值与数据库中已保存的值，并在更新提交后刷新缓存和配置绑定。
+ * 管理博客设置，启动时补齐设置记录，并在更新提交后刷新缓存和配置绑定。
  * 常规读取接口不返回已保存的敏感值。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
@@ -90,7 +92,7 @@ public class SettingService {
   private volatile Snapshot snapshot;
 
   /**
-   * 加载设置定义和数据库中的设置，初始化缓存与配置绑定。
+   * 加载设置定义，补齐数据库中的设置记录，初始化缓存与配置绑定。
    *
    * @param beanFactory 用于查找带有 {@link SettingBinding} 的 Bean
    * @param environment 用于读取密钥文件路径和获取配置绑定所需的类型转换服务
@@ -114,7 +116,7 @@ public class SettingService {
     for (SettingDefinition definition : definitions.entries()) {
       validateValue(definition.name(), definition.defaultValue());
     }
-    this.snapshot = snapshot(readOverrides());
+    this.snapshot = transaction.execute(status -> initializeSettings());
     onUpdate();
   }
 
@@ -206,8 +208,8 @@ public class SettingService {
    * @throws ProblemException 如果键或值为 {@code null}、键未知或属于敏感设置，或者新值未通过校验
    * @see #update(Map)
    */
-  public synchronized void update(String name, String value) {
-    if (name == null || value == null) {
+  public synchronized void update(String name, @Nullable String value) {
+    if (name == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
     update(Map.of(name, value));
@@ -220,18 +222,17 @@ public class SettingService {
    * @param settings 要保存的设置键值对；空映射不执行更新
    * @throws ProblemException 如果包含 {@code null} 键或值、未知键或敏感设置，或者更新后的配置未通过校验
    */
-  public synchronized void update(Map<String, String> settings) {
+  public synchronized void update(Map<String, @Nullable String> settings) {
     if (settings.isEmpty()) {
       return;
     }
     snapshot = transaction.execute(status -> {
       var current = snapshot;
       var values = new TreeMap<>(current.values());
-      var storedNames = new HashMap<>(current.storedNames());
       for (var entry : settings.entrySet()) {
         String name = entry.getKey();
         String value = entry.getValue();
-        if (name == null || value == null || !values.containsKey(name) || definitions.findSecret(name) != null) {
+        if (value == null || !values.containsKey(name) || definitions.findSecret(name) != null) {
           throw new ProblemException(CommonProblems.INVALID_REQUEST);
         }
         SettingDefinition definition = definitions.findDeclared(name);
@@ -239,17 +240,10 @@ public class SettingService {
           definition.rules().validate(definition.name(), definition.valueType(), value);
         }
         validateValue(name, value);
-        var saved = new Setting(storedNames.getOrDefault(name, name), value);
-        if (entityManager.updateById(saved) == 0 && entityManager.findById(Setting.class, saved.getName()) == null) {
-          if (definitions.find(name) == null) {
-            throw new ProblemException(CommonProblems.INVALID_REQUEST);
-          }
-          entityManager.persist(saved);
-        }
+        updateStoredSetting(new SettingEntity(name, value));
         values.put(name, value);
-        storedNames.put(name, saved.getName());
       }
-      var proposed = new Snapshot(Collections.unmodifiableMap(values), current.configured(), Map.copyOf(storedNames));
+      var proposed = new Snapshot(Collections.unmodifiableMap(values), current.configured());
       validateChanges(settings.keySet(), proposed);
       return proposed;
     });
@@ -278,42 +272,37 @@ public class SettingService {
       validateValue(name, value);
     }
     snapshot = transaction.execute(status -> {
-      var overrides = readOverrides();
-      Set<String> configured = configuredSecrets(overrides);
+      var stored = readSettings();
+      Set<String> configured = configuredSecrets(stored);
       if (value == null) {
         configured.remove(name);
       }
       else {
         configured.add(name);
       }
-      validateChanges(Set.of(name), snapshot(overrides, configured));
-      Setting existing = overrides.get(name);
-      if (value == null) {
-        if (existing != null) {
-          entityManager.delete(Setting.class, existing.getName());
-          overrides.remove(name);
-        }
-      }
-      else {
-        String encrypted;
+      validateChanges(Set.of(name), snapshot(stored, configured));
+      String encrypted = null;
+      if (value != null) {
         try {
           encrypted = cipher().encrypt(name, value);
         }
         catch (IllegalStateException ex) {
           throw ProblemException.of(CommonProblems.INTERNAL_ERROR, "setting.secret.unavailable");
         }
-        var saved = new Setting(existing == null ? name : existing.getName(), encrypted);
-        if (existing == null) {
-          entityManager.persist(saved);
-        }
-        else {
-          entityManager.updateById(saved);
-        }
-        overrides.put(name, saved);
       }
-      return snapshot(overrides);
+      var saved = new SettingEntity(name, encrypted);
+      updateStoredSetting(saved);
+      stored.put(name, saved);
+      return snapshot(stored, configured);
     });
     onUpdate();
+  }
+
+  private void updateStoredSetting(SettingEntity setting) {
+    if (entityManager.updateById(setting, PropertyUpdateStrategy.always()) == 0
+            && entityManager.findById(SettingEntity.class, setting.getName()) == null) {
+      throw new IllegalStateException("Missing setting row: " + setting.getName());
+    }
   }
 
   private void validateChanges(Set<String> names, Snapshot proposed) {
@@ -331,26 +320,51 @@ public class SettingService {
     }
   }
 
-  private Map<String, Setting> readOverrides() {
-    var overrides = new TreeMap<String, Setting>();
-    for (Setting setting : entityManager.find(Setting.class)) {
-      overrides.put(setting.getName(), setting);
-    }
-    for (Setting setting : List.copyOf(overrides.values())) {
+  private Snapshot initializeSettings() {
+    var stored = indexSettings(entityManager.find(SettingEntity.class, Queries.create(select -> select.setForUpdate(true))));
+    for (SettingEntity setting : List.copyOf(stored.values())) {
       String name = setting.getName();
       SettingDefinition definition = definitions.findDeclared(name);
-      String declaredName = definition == null ? null : definition.name();
-      if (definition != null && definition.secret() && !name.equals(declaredName) && overrides.containsKey(declaredName)) {
-        throw new IllegalStateException("敏感设置存在多个大小写变体: " + declaredName);
+      if (definition == null || name.equals(definition.name())) {
+        continue;
       }
-      if (declaredName != null && !declaredName.equals(name) && !overrides.containsKey(declaredName)) {
-        overrides.put(declaredName, overrides.remove(name));
+      String declaredName = definition.name();
+      if (stored.containsKey(declaredName)) {
+        if (definition.secret()) {
+          throw new IllegalStateException("敏感设置存在多个大小写变体: " + declaredName);
+        }
+        continue;
+      }
+      var renamed = new SettingEntity(declaredName, setting.getValue());
+      entityManager.delete(SettingEntity.class, name);
+      entityManager.persist(renamed);
+      stored.remove(name);
+      stored.put(declaredName, renamed);
+    }
+    for (SettingDefinition definition : definitions.entries()) {
+      String name = definition.name();
+      if (!stored.containsKey(name)) {
+        var setting = new SettingEntity(name, definition.defaultValue());
+        entityManager.persist(setting);
+        stored.put(name, setting);
       }
     }
-    return overrides;
+    return snapshot(stored, configuredSecrets(stored));
   }
 
-  private Map<String, String> mergeValues(Map<String, Setting> overrides) {
+  private Map<String, SettingEntity> readSettings() {
+    return indexSettings(entityManager.find(SettingEntity.class));
+  }
+
+  private static Map<String, SettingEntity> indexSettings(List<SettingEntity> settings) {
+    var stored = new TreeMap<String, SettingEntity>();
+    for (SettingEntity setting : settings) {
+      stored.put(setting.getName(), setting);
+    }
+    return stored;
+  }
+
+  private Map<String, String> mergeValues(Map<String, SettingEntity> overrides) {
     var values = new TreeMap<String, String>();
     for (SettingDefinition definition : definitions.entries()) {
       values.put(definition.name(), definition.defaultValue());
@@ -363,17 +377,11 @@ public class SettingService {
     return values;
   }
 
-  private Snapshot snapshot(Map<String, Setting> overrides) {
-    return snapshot(overrides, configuredSecrets(overrides));
+  private Snapshot snapshot(Map<String, SettingEntity> overrides, Set<String> configured) {
+    return new Snapshot(Collections.unmodifiableMap(mergeValues(overrides)), Set.copyOf(configured));
   }
 
-  private Snapshot snapshot(Map<String, Setting> overrides, Set<String> configured) {
-    var storedNames = new HashMap<String, String>();
-    overrides.forEach((name, setting) -> storedNames.put(name, setting.getName()));
-    return new Snapshot(Collections.unmodifiableMap(mergeValues(overrides)), Set.copyOf(configured), Map.copyOf(storedNames));
-  }
-
-  private Set<String> configuredSecrets(Map<String, Setting> overrides) {
+  private Set<String> configuredSecrets(Map<String, SettingEntity> overrides) {
     var configured = new HashSet<String>();
     overrides.forEach((name, setting) -> {
       if (definitions.findSecret(name) != null && storedValue(overrides, name) != null) {
@@ -383,13 +391,13 @@ public class SettingService {
     return configured;
   }
 
-  private static @Nullable String storedValue(Map<String, Setting> overrides, String name) {
-    Setting setting = overrides.get(name);
+  private static @Nullable String storedValue(Map<String, SettingEntity> overrides, String name) {
+    SettingEntity setting = overrides.get(name);
     String value = setting == null ? null : setting.getValue();
     return value == null || value.isEmpty() ? null : value;
   }
 
-  private record Snapshot(Map<String, String> values, Set<String> configured, Map<String, String> storedNames)
+  private record Snapshot(Map<String, String> values, Set<String> configured)
           implements SettingPolicy.Values {
 
     @Override
@@ -442,8 +450,8 @@ public class SettingService {
 
   ReadSnapshot readSnapshot(String secretName) {
     SettingDefinition definition = requireSecret(secretName);
-    var overrides = readOverrides();
-    return new ReadSnapshot(mergeValues(overrides), definition.name(), storedValue(overrides, definition.name()));
+    var stored = readSettings();
+    return new ReadSnapshot(mergeValues(stored), definition.name(), storedValue(stored, definition.name()));
   }
 
   final class ReadSnapshot {
