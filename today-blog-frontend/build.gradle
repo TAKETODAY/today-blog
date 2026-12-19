@@ -11,24 +11,27 @@ description = 'TODAY BLOG frontend applications'
 def frontend = layout.projectDirectory
 def nodeOptions = providers.environmentVariable('NODE_OPTIONS').orElse('')
 def systemPath = providers.environmentVariable('PATH').orElse('').get()
+def findExecutable = { String path, String name ->
+  def candidates = path.split(Pattern.quote(File.pathSeparator)).collect { directory ->
+    new File(directory, name)
+  }
+  candidates.find { candidate ->
+    candidate.isFile() && candidate.canExecute()
+  }?.absolutePath
+}
 def pnpmCommand = providers.gradleProperty('pnpmExecutable')
     .orElse(providers.environmentVariable('PNPM_EXECUTABLE')).getOrNull()
 if (pnpmCommand == null) {
-  def candidates = systemPath.split(Pattern.quote(File.pathSeparator))
-      .collect { directory ->
-        new File(directory, 'pnpm')
-      }
-  pnpmCommand = candidates.find { candidate ->
-    candidate.isFile() && candidate.canExecute()
-  }?.absolutePath ?: 'pnpm'
+  pnpmCommand = findExecutable(systemPath, 'pnpm') ?: 'pnpm'
 }
 
 def pnpmDirectory = new File(pnpmCommand).absoluteFile.parent
 def frontendPath = pnpmDirectory + File.pathSeparator + systemPath
+def nodeCommand = findExecutable(frontendPath, 'node') ?: 'node'
 def buildNodeOptions = (nodeOptions.get() + ' --openssl-legacy-provider').trim()
 def nodeVersion = providers.exec {
   environment 'PATH', frontendPath
-  commandLine 'node', '--version'
+  commandLine nodeCommand, '--version'
 }.standardOutput.asText
 
 def commonInputs = fileTree(frontend.dir('common')) {

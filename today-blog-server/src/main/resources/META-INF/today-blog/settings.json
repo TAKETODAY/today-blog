@@ -104,6 +104,39 @@
         "description": "SMTP 端口，通常 SSL/TLS 使用 465，STARTTLS 使用 587。"
       },
       {
+        "id": "mail.smtp.connectiontimeout",
+        "name": "SMTP 连接超时",
+        "defaultValue": 5000,
+        "valueType": "number",
+        "rules": {
+          "integer": true,
+          "minimum": 1
+        },
+        "description": "建立 SMTP 连接的超时时间，单位为毫秒。"
+      },
+      {
+        "id": "mail.smtp.writetimeout",
+        "name": "SMTP 写入超时",
+        "defaultValue": 5000,
+        "valueType": "number",
+        "rules": {
+          "integer": true,
+          "minimum": 1
+        },
+        "description": "向 SMTP 服务器写入数据的超时时间，单位为毫秒。"
+      },
+      {
+        "id": "mail.smtp.timeout",
+        "name": "SMTP 响应超时",
+        "defaultValue": 3000,
+        "valueType": "number",
+        "rules": {
+          "integer": true,
+          "minimum": 1
+        },
+        "description": "等待 SMTP 服务器响应的超时时间，单位为毫秒。"
+      },
+      {
         "id": "mail.smtp.security",
         "name": "SMTP 加密方式",
         "defaultValue": "ssl",

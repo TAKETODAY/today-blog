@@ -27,11 +27,14 @@ import infra.mail.javamail.JavaMailSenderImpl;
 import infra.stereotype.Component;
 
 import static cn.taketoday.blog.mail.MailSettingPolicy.AUTH;
+import static cn.taketoday.blog.mail.MailSettingPolicy.CONNECTION_TIMEOUT;
 import static cn.taketoday.blog.mail.MailSettingPolicy.FROM;
 import static cn.taketoday.blog.mail.MailSettingPolicy.HOST;
 import static cn.taketoday.blog.mail.MailSettingPolicy.PORT;
 import static cn.taketoday.blog.mail.MailSettingPolicy.SECURITY;
+import static cn.taketoday.blog.mail.MailSettingPolicy.TIMEOUT;
 import static cn.taketoday.blog.mail.MailSettingPolicy.USERNAME;
+import static cn.taketoday.blog.mail.MailSettingPolicy.WRITE_TIMEOUT;
 import static cn.taketoday.blog.mail.MailSettingPolicy.text;
 
 /**
@@ -64,6 +67,9 @@ public final class MailSettings {
     String username = text(snapshot::value, USERNAME).strip();
     String from = text(snapshot::value, FROM).strip();
     int port = Integer.parseInt(snapshot.value(PORT));
+    int connectionTimeout = Integer.parseInt(snapshot.value(CONNECTION_TIMEOUT));
+    int writeTimeout = Integer.parseInt(snapshot.value(WRITE_TIMEOUT));
+    int timeout = Integer.parseInt(snapshot.value(TIMEOUT));
     if (auth) {
       if (security == SmtpSecurity.NONE) {
         throw new IllegalStateException("SMTP 认证要求使用 TLS");
@@ -79,9 +85,9 @@ public final class MailSettings {
     properties.setProperty("mail.smtp.ssl.checkserveridentity", "true");
     properties.setProperty("mail.smtp.starttls.enable", Boolean.toString(security == SmtpSecurity.STARTTLS));
     properties.setProperty("mail.smtp.starttls.required", Boolean.toString(security == SmtpSecurity.STARTTLS));
-    properties.setProperty("mail.smtp.connectiontimeout", "5000");
-    properties.setProperty("mail.smtp.writetimeout", "5000");
-    properties.setProperty("mail.smtp.timeout", "3000");
+    properties.setProperty("mail.smtp.connectiontimeout", Integer.toString(connectionTimeout));
+    properties.setProperty("mail.smtp.writetimeout", Integer.toString(writeTimeout));
+    properties.setProperty("mail.smtp.timeout", Integer.toString(timeout));
 
     var sender = new JavaMailSenderImpl();
     sender.setHost(host);

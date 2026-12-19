@@ -45,6 +45,12 @@ public final class MailSettingPolicy implements SettingPolicy {
 
   static final String PORT = PREFIX + "port";
 
+  static final String CONNECTION_TIMEOUT = PREFIX + "connectiontimeout";
+
+  static final String WRITE_TIMEOUT = PREFIX + "writetimeout";
+
+  static final String TIMEOUT = PREFIX + "timeout";
+
   static final String SECURITY = PREFIX + "security";
 
   static final String AUTH = PREFIX + "auth";
