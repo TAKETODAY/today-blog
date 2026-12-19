@@ -47,7 +47,7 @@ class SettingDefinitionsTests {
               "site": {
                 "entries": [
                   {"id": "site.cache.rate", "name": "缓存比率", "valueType": "number", "defaultValue": 0.1234567890123456789010},
-                  {"id": "site.enabled", "valueType": "bool", "public": true, "defaultValue": true}
+                  {"id": "site.enabled", "name": "启用站点", "valueType": "bool", "public": true, "defaultValue": true}
                 ],
                 "name": "站点",
                 "description": "站点设置"
@@ -92,6 +92,17 @@ class SettingDefinitionsTests {
 
     assertThatIllegalArgumentException().isThrownBy(() -> load(location))
             .withMessageContaining("Missing or blank setting id in group site");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "", ", \"name\": \"   \"" })
+  void requiresANonBlankDisplayName(String nameField) throws IOException {
+    URL location = resource("missing-display-name", """
+            {"site": {"entries": [{"id": "site.title", "valueType": "string", "defaultValue": "Blog"%s}]}}
+            """.formatted(nameField));
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Invalid display name: site.title");
   }
 
   @ParameterizedTest

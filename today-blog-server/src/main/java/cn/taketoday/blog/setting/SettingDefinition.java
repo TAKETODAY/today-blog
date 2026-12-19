@@ -25,7 +25,7 @@ import org.jspecify.annotations.Nullable;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/09
  */
-record SettingDefinition(String name, @Nullable String defaultValue, boolean open, boolean secret,
+public record SettingDefinition(String name, @Nullable String defaultValue, boolean open, boolean secret,
         @Nullable String label, @Nullable String description, SettingValueType valueType,
         SettingValueRules rules, @Nullable String enumType) {
 }

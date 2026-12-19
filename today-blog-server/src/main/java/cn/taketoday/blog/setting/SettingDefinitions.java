@@ -112,20 +112,20 @@ final class SettingDefinitions {
     return settingGroups;
   }
 
-  Collection<SettingDefinition> entries() {
+  public Collection<SettingDefinition> entries() {
     return List.copyOf(definitions.values());
   }
 
-  @Nullable SettingDefinition find(String name) {
+  public @Nullable SettingDefinition find(String name) {
     return definitions.get(name);
   }
 
-  @Nullable SettingDefinition findSecret(String name) {
+  public @Nullable SettingDefinition findSecret(String name) {
     SettingDefinition definition = findDeclared(name);
     return definition != null && definition.secret() ? definition : null;
   }
 
-  @Nullable SettingDefinition findDeclared(String name) {
+  public @Nullable SettingDefinition findDeclared(String name) {
     return declaredDefinitions.get(name);
   }
 
@@ -165,29 +165,29 @@ final class SettingDefinitions {
     if (entry == null) {
       throw new IllegalArgumentException("Invalid setting in group " + group + " in " + resource);
     }
-    String name = entry.id;
-    if (StringUtils.isBlank(name)) {
+    String id = entry.id;
+    if (StringUtils.isBlank(id)) {
       throw new IllegalArgumentException("Missing or blank setting id in group " + group + " in " + resource);
     }
-    if (!group.equals(settingGroup(name))) {
-      throw new IllegalArgumentException("Setting id " + name + " does not match group " + group + " in " + resource);
+    if (declaredDefinitions.containsKey(id)) {
+      throw new IllegalArgumentException("Duplicate setting definition: " + id + " in " + resource);
     }
-    if (declaredDefinitions.containsKey(name)) {
-      throw new IllegalArgumentException("Duplicate setting definition: " + name + " in " + resource);
+    if (!group.equals(settingGroup(id))) {
+      throw new IllegalArgumentException("Setting id " + id + " does not match group " + group + " in " + resource);
     }
     JsonNode rawDefault = entry.defaultValue;
     if (rawDefault == null) {
-      throw new IllegalArgumentException("Missing defaultValue: " + name + " in " + resource);
+      throw new IllegalArgumentException("Missing defaultValue: " + id + " in " + resource);
     }
     if (entry.secret && (entry.open || !rawDefault.isNull())) {
-      throw new IllegalArgumentException("Secret setting cannot be public or have a non-null default: " + name + " in " + resource);
+      throw new IllegalArgumentException("Secret setting cannot be public or have a non-null default: " + id + " in " + resource);
     }
     if (entry.valueType == null) {
-      throw new IllegalArgumentException("Invalid valueType: " + name + " in " + resource);
+      throw new IllegalArgumentException("Invalid valueType: " + id + " in " + resource);
     }
     String displayName = entry.name;
-    if (displayName != null && displayName.isBlank()) {
-      throw new IllegalArgumentException("Invalid display name: " + name + " in " + resource);
+    if (StringUtils.isBlank(displayName)) {
+      throw new IllegalArgumentException("Invalid display name: " + id + " in " + resource);
     }
     try {
       SettingValueType type = SettingValueType.fromDefinition(entry.valueType);
@@ -197,15 +197,15 @@ final class SettingDefinitions {
       }
       String defaultValue = scalar(rawDefault);
       if (!entry.secret) {
-        rules.validate(name, type, defaultValue);
+        rules.validate(id, type, defaultValue);
       }
-      var definition = new SettingDefinition(name, defaultValue, entry.open, entry.secret, displayName,
+      var definition = new SettingDefinition(id, defaultValue, entry.open, entry.secret, displayName,
               scalar(entry.description), type, rules, entry.enumType);
-      declaredDefinitions.put(name, definition);
-      definitions.put(name, definition);
+      declaredDefinitions.put(id, definition);
+      definitions.put(id, definition);
     }
     catch (IllegalArgumentException | ProblemException ex) {
-      throw new IllegalArgumentException("Invalid definition for " + name + " in " + resource, ex);
+      throw new IllegalArgumentException("Invalid definition for " + id + " in " + resource, ex);
     }
   }
 

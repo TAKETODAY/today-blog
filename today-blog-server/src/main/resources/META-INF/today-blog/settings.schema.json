@@ -48,6 +48,7 @@
       "type": "object",
       "required": [
         "id",
+        "name",
         "valueType",
         "defaultValue"
       ],
@@ -112,7 +113,7 @@
         "name": {
           "type": "string",
           "pattern": "\\S",
-          "description": "后台使用的显示名称。未声明时展示完整设置键。"
+          "description": "后台使用的显示名称，不得为空白。"
         },
         "defaultValue": {
           "type": [
