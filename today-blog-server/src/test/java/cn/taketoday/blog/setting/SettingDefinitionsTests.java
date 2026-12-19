@@ -28,6 +28,10 @@ import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import infra.aot.hint.RuntimeHints;
+import infra.aot.hint.predicate.RuntimeHintsPredicates;
+import infra.core.io.PathMatchingPatternResourceLoader;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
@@ -41,13 +45,32 @@ class SettingDefinitionsTests {
   Path directory;
 
   @Test
+  void loadsSettingsFromMultipleModulesWithDefaultConstructor() {
+    var definitions = new SettingDefinitions();
+
+    assertThat(definitions.find("site.timezone"))
+            .extracting(SettingDefinition::defaultValue).isEqualTo("Asia/Shanghai");
+    assertThat(definitions.find("maintenance.upgrade.backupTimeoutSeconds"))
+            .extracting(SettingDefinition::defaultValue).isEqualTo("600");
+    assertThat(definitions.groups()).extracting(SettingGroup::id).contains("site", "maintenance");
+  }
+
+  @Test
+  void registersSettingsResourceHint() {
+    var hints = new RuntimeHints();
+    new SettingDefinitions.Hints().registerHints(hints, null);
+
+    assertThat(RuntimeHintsPredicates.resource().forResource("META-INF/today-blog/settings.json")).accepts(hints);
+  }
+
+  @Test
   void readsEntriesBeforeGroupMetadataAndMergesResources() throws IOException {
     URL first = resource("first", """
             {
               "site": {
                 "entries": [
                   {"id": "site.cache.rate", "name": "缓存比率", "valueType": "number", "defaultValue": 0.1234567890123456789010},
-                  {"id": "site.enabled", "name": "启用站点", "valueType": "bool", "public": true, "defaultValue": true}
+                  {"id": "site.Enabled", "name": "启用站点", "valueType": "bool", "public": true, "defaultValue": true}
                 ],
                 "name": "站点",
                 "description": "站点设置"
@@ -64,13 +87,29 @@ class SettingDefinitionsTests {
     SettingDefinitions definitions = load(first, second);
 
     assertThat(definitions.entries()).extracting(SettingDefinition::name)
-            .containsExactly("site.cache.rate", "site.enabled", "site.token");
+            .containsExactly("site.Enabled", "site.cache.rate", "site.token");
     assertThat(definitions.find("site.cache.rate"))
             .extracting(SettingDefinition::defaultValue, SettingDefinition::label)
             .containsExactly("0.1234567890123456789010", "缓存比率");
-    assertThat(definitions.find("site.enabled")).extracting(SettingDefinition::open).isEqualTo(true);
+    var enabled = definitions.find("site.Enabled");
+    assertThat(enabled).extracting(SettingDefinition::open).isEqualTo(true);
+    assertThat(definitions.find("site.enabled")).isNull();
+    assertThat(definitions.findDeclared("SITE.ENABLED")).isSameAs(enabled);
     assertThat(definitions.findSecret("SITE.TOKEN")).extracting(SettingDefinition::label).isEqualTo("令牌");
     assertThat(definitions.groups()).containsExactly(new SettingGroup("site", 3, "站点", "站点设置"));
+  }
+
+  @Test
+  void rejectsDuplicateIdsIgnoringCase() throws IOException {
+    URL location = resource("duplicate-id", """
+            {"site": {"entries": [
+              {"id": "site.enabled", "name": "站点开关", "valueType": "bool", "defaultValue": true},
+              {"id": "site.Enabled", "name": "启用站点", "valueType": "bool", "defaultValue": false}
+            ]}}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Duplicate setting definition: site.Enabled");
   }
 
   @Test
@@ -173,7 +212,7 @@ class SettingDefinitionsTests {
 
   private static SettingDefinitions load(URL... roots) throws IOException {
     try (var classLoader = new URLClassLoader(roots, null)) {
-      return new SettingDefinitions(classLoader);
+      return new SettingDefinitions(new PathMatchingPatternResourceLoader(classLoader));
     }
   }
 

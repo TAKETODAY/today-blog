@@ -28,8 +28,8 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.net.URL;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +39,9 @@ import cn.taketoday.blog.problem.ProblemException;
 import infra.aot.hint.MemberCategory;
 import infra.aot.hint.RuntimeHints;
 import infra.aot.hint.RuntimeHintsRegistrar;
+import infra.core.io.PathMatchingPatternResourceLoader;
+import infra.core.io.PatternResourceLoader;
+import infra.core.io.Resource;
 import infra.util.StringUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -60,21 +63,21 @@ final class SettingDefinitions {
 
   private static final String DEFINITIONS = "META-INF/today-blog/settings.json";
 
-  private final Map<String, SettingDefinition> definitions = new TreeMap<>();
+  private final TreeMap<String, SettingDefinition> declaredDefinitions = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
-  private final Map<String, SettingDefinition> declaredDefinitions = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+  private final List<SettingDefinition> entries;
 
   private final List<SettingGroup> settingGroups;
 
   private final Map<String, SettingGroup> settingGroupsMap;
 
   SettingDefinitions() {
-    this(SettingDefinitions.class.getClassLoader());
+    this(new PathMatchingPatternResourceLoader());
   }
 
-  SettingDefinitions(ClassLoader classLoader) {
+  SettingDefinitions(PatternResourceLoader resourceLoader) {
     try {
-      var resources = classLoader.getResources(DEFINITIONS);
+      var resources = resourceLoader.getResources(PatternResourceLoader.CLASSPATH_ALL_URL_PREFIX + DEFINITIONS);
       var reader = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
               .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
               .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -88,18 +91,20 @@ final class SettingDefinitions {
 
       Map<String, SettingGroup> settingGroups = new LinkedHashMap<>();
 
-      while (resources.hasMoreElements()) {
-        URL resource = resources.nextElement();
-        try (InputStream input = resource.openStream()) {
+      for (Resource resource : resources) {
+        try (InputStream input = resource.getInputStream()) {
           mergeDefinitions(reader.readValue(input), resource, settingGroups);
         }
         catch (JacksonException ex) {
           throw new IllegalArgumentException("Cannot parse setting definitions in " + resource, ex);
         }
       }
-      if (definitions.isEmpty()) {
+      if (declaredDefinitions.isEmpty()) {
         throw new IllegalStateException("No setting definitions found: " + DEFINITIONS);
       }
+
+      this.entries = declaredDefinitions.values().stream()
+              .sorted(Comparator.comparing(SettingDefinition::name)).toList();
       this.settingGroupsMap = settingGroups;
       this.settingGroups = List.copyOf(settingGroups.values());
     }
@@ -113,11 +118,12 @@ final class SettingDefinitions {
   }
 
   public Collection<SettingDefinition> entries() {
-    return List.copyOf(definitions.values());
+    return entries;
   }
 
   public @Nullable SettingDefinition find(String name) {
-    return definitions.get(name);
+    SettingDefinition definition = findDeclared(name);
+    return definition != null && name.equals(definition.name()) ? definition : null;
   }
 
   public @Nullable SettingDefinition findSecret(String name) {
@@ -135,7 +141,7 @@ final class SettingDefinitions {
     return separator > 0 ? name.substring(0, separator) : ".";
   }
 
-  private void mergeDefinitions(@Nullable SettingsDocument document, URL resource, Map<String, SettingGroup> settingGroups) {
+  private void mergeDefinitions(@Nullable SettingsDocument document, Resource resource, Map<String, SettingGroup> settingGroups) {
     if (document == null) {
       throw new IllegalArgumentException("Expected a settings object in " + resource);
     }
@@ -161,7 +167,7 @@ final class SettingDefinitions {
     }
   }
 
-  private void mergeDefinition(String group, @Nullable EntryDocument entry, URL resource) {
+  private void mergeDefinition(String group, @Nullable EntryDocument entry, Resource resource) {
     if (entry == null) {
       throw new IllegalArgumentException("Invalid setting in group " + group + " in " + resource);
     }
@@ -202,7 +208,6 @@ final class SettingDefinitions {
       var definition = new SettingDefinition(id, defaultValue, entry.open, entry.secret, displayName,
               scalar(entry.description), type, rules, entry.enumType);
       declaredDefinitions.put(id, definition);
-      definitions.put(id, definition);
     }
     catch (IllegalArgumentException | ProblemException ex) {
       throw new IllegalArgumentException("Invalid definition for " + id + " in " + resource, ex);
@@ -228,7 +233,7 @@ final class SettingDefinitions {
     private final Map<String, GroupDocument> groups = new LinkedHashMap<>();
 
     @JsonAnySetter
-    private void addGroup(String name, @Nullable GroupDocument group) {
+    private void addGroup(String name, GroupDocument group) {
       groups.put(name, group);
     }
   }
@@ -241,7 +246,7 @@ final class SettingDefinitions {
     private @Nullable String description;
 
     @JsonSetter(nulls = Nulls.FAIL)
-    private @Nullable List<EntryDocument> entries;
+    private List<EntryDocument> entries;
   }
 
   @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
