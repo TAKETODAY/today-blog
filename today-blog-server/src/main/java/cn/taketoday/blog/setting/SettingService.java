@@ -71,7 +71,7 @@ public class SettingService {
 
   private final BeanFactory beanFactory;
 
-  private final SettingDefinitions definitions = new SettingDefinitions();
+  private final SettingDefinitions definitions = SettingDefinitions.forDefaults();
 
   private final EntityManager entityManager;
 

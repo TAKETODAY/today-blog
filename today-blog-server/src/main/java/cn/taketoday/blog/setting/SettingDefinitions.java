@@ -18,7 +18,6 @@
 package cn.taketoday.blog.setting;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
@@ -42,6 +41,7 @@ import infra.aot.hint.RuntimeHintsRegistrar;
 import infra.core.io.PathMatchingPatternResourceLoader;
 import infra.core.io.PatternResourceLoader;
 import infra.core.io.Resource;
+import infra.util.Assert;
 import infra.util.StringUtils;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -70,10 +70,6 @@ final class SettingDefinitions {
   private final List<SettingGroup> settingGroups;
 
   private final Map<String, SettingGroup> settingGroupsMap;
-
-  SettingDefinitions() {
-    this(new PathMatchingPatternResourceLoader());
-  }
 
   SettingDefinitions(PatternResourceLoader resourceLoader) {
     try {
@@ -148,9 +144,6 @@ final class SettingDefinitions {
     for (var entry : document.groups.entrySet()) {
       String group = entry.getKey();
       GroupDocument definition = entry.getValue();
-      if (definition == null || definition.entries == null) {
-        throw new IllegalArgumentException("Invalid setting group: " + group + " in " + resource);
-      }
       List<EntryDocument> entries = definition.entries;
       for (EntryDocument setting : entries) {
         mergeDefinition(group, setting, resource);
@@ -227,55 +220,56 @@ final class SettingDefinitions {
     throw new IllegalArgumentException("Option values must be scalars");
   }
 
+  public static SettingDefinitions forDefaults() {
+    return new SettingDefinitions(new PathMatchingPatternResourceLoader());
+  }
+
   @JsonIgnoreProperties("$schema")
   private static final class SettingsDocument {
 
     private final Map<String, GroupDocument> groups = new LinkedHashMap<>();
 
     @JsonAnySetter
-    private void addGroup(String name, GroupDocument group) {
+    private void addGroup(String name, @Nullable GroupDocument group) {
+      if (group == null) {
+        throw new IllegalArgumentException("Setting group must be an object: " + name);
+      }
       groups.put(name, group);
     }
   }
 
-  @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
-  private static final class GroupDocument {
-
-    private @Nullable String name;
-
-    private @Nullable String description;
-
-    @JsonSetter(nulls = Nulls.FAIL)
-    private List<EntryDocument> entries;
+  record GroupDocument(String name, String description, List<EntryDocument> entries) {
+    GroupDocument {
+      Assert.notEmpty(entries, "Group entries must contain at least one setting definition");
+    }
   }
 
-  @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
   private static final class EntryDocument {
 
     @JsonSetter(nulls = Nulls.FAIL)
-    private @Nullable String id;
+    public @Nullable String id;
 
     @JsonSetter(nulls = Nulls.FAIL)
-    private @Nullable String name;
+    public @Nullable String name;
 
-    private @Nullable String valueType;
+    public @Nullable String valueType;
 
     // 字段缺失时为 Java null，显式的 JSON null 则绑定为 NullNode。
-    private @Nullable JsonNode defaultValue;
+    public @Nullable JsonNode defaultValue;
 
-    private @Nullable JsonNode description;
+    public @Nullable JsonNode description;
 
     @JsonSetter(value = "public", nulls = Nulls.FAIL)
-    private boolean open;
+    public boolean open;
 
     @JsonSetter(nulls = Nulls.FAIL)
-    private boolean secret;
+    public boolean secret;
 
     @JsonSetter(nulls = Nulls.FAIL)
-    private @Nullable String enumType;
+    public @Nullable String enumType;
 
     @JsonSetter(nulls = Nulls.FAIL)
-    private SettingValueRules.@Nullable Document rules;
+    public SettingValueRules.@Nullable Document rules;
   }
 
   static class Hints implements RuntimeHintsRegistrar {

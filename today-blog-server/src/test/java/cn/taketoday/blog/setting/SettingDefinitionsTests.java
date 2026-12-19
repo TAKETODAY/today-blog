@@ -46,7 +46,7 @@ class SettingDefinitionsTests {
 
   @Test
   void loadsSettingsFromMultipleModulesWithDefaultConstructor() {
-    var definitions = new SettingDefinitions();
+    var definitions = SettingDefinitions.forDefaults();
 
     assertThat(definitions.find("site.timezone"))
             .extracting(SettingDefinition::defaultValue).isEqualTo("Asia/Shanghai");
@@ -115,12 +115,39 @@ class SettingDefinitionsTests {
   @Test
   void rejectsLegacyGroupFormat() throws IOException {
     URL location = resource("legacy", """
-            {"site": {"keys": []}}
+            {"site": {"keys": [], "entries": [
+              {"id": "site.title", "name": "站点名称", "valueType": "string", "defaultValue": "Blog"}
+            ]}}
             """);
 
     assertThatIllegalArgumentException().isThrownBy(() -> load(location))
             .withMessageContaining("Cannot parse setting definitions")
             .withStackTraceContaining("Unrecognized property \"keys\"");
+  }
+
+  @Test
+  void rejectsNullGroup() throws IOException {
+    URL location = resource("null-group", """
+            {"site": null}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Cannot parse setting definitions")
+            .withStackTraceContaining("Setting group must be an object: site");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "{}", "{\"entries\": null}", "{\"entries\": []}", "{\"keys\": []}" })
+  void rejectsGroupsWithoutEntries(String group) throws IOException {
+    URL location = resource("invalid-group", """
+            {"mail": {"entries": [
+              {"id": "mail.host", "name": "邮件服务器", "valueType": "string", "defaultValue": "localhost"}
+            ]}, "site": %s}
+            """.formatted(group));
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Cannot parse setting definitions")
+            .withStackTraceContaining("Group entries must contain at least one setting definition");
   }
 
   @Test
