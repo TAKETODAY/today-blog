@@ -30,12 +30,12 @@ import infra.stereotype.Component;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 
-import static cn.taketoday.blog.mail.MailSettingProperties.AUTH_KEY;
-import static cn.taketoday.blog.mail.MailSettingProperties.HOST_KEY;
-import static cn.taketoday.blog.mail.MailSettingProperties.MAIL_FROM_KEY;
-import static cn.taketoday.blog.mail.MailSettingProperties.SECURITY_KEY;
-import static cn.taketoday.blog.mail.MailSettingProperties.USERNAME_KEY;
-import static cn.taketoday.blog.mail.MailSettingProperties.PASSWORD_KEY;
+import static cn.taketoday.blog.mail.MailSettings.AUTH_KEY;
+import static cn.taketoday.blog.mail.MailSettings.HOST_KEY;
+import static cn.taketoday.blog.mail.MailSettings.MAIL_FROM_KEY;
+import static cn.taketoday.blog.mail.MailSettings.PASSWORD_KEY;
+import static cn.taketoday.blog.mail.MailSettings.SECURITY_KEY;
+import static cn.taketoday.blog.mail.MailSettings.USERNAME_KEY;
 
 /**
  * 校验 SMTP 设置及认证要求。

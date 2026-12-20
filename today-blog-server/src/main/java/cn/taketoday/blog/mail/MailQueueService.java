@@ -46,7 +46,7 @@ import infra.transaction.annotation.Transactional;
 import lombok.CustomLog;
 import lombok.RequiredArgsConstructor;
 
-import static cn.taketoday.blog.mail.MailSettingProperties.FROM;
+import static cn.taketoday.blog.mail.MailSettings.FROM;
 
 /**
  * 只读取已提交的邮件记录，发送失败后保留记录供管理员重试。

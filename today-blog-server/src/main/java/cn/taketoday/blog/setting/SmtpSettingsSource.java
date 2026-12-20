@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 
 import infra.stereotype.Component;
 
-import static cn.taketoday.blog.mail.MailSettingProperties.PASSWORD_KEY;
+import static cn.taketoday.blog.mail.MailSettings.PASSWORD_KEY;
 
 /**
  * 为邮件投递提供来自同一份数据库快照的 SMTP 配置和凭据。

@@ -27,16 +27,6 @@ import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.stereotype.Component;
 
-import static cn.taketoday.blog.mail.MailSettingProperties.AUTH;
-import static cn.taketoday.blog.mail.MailSettingProperties.CONNECTION_TIMEOUT;
-import static cn.taketoday.blog.mail.MailSettingProperties.FROM;
-import static cn.taketoday.blog.mail.MailSettingProperties.HOST;
-import static cn.taketoday.blog.mail.MailSettingProperties.PORT;
-import static cn.taketoday.blog.mail.MailSettingProperties.SECURITY;
-import static cn.taketoday.blog.mail.MailSettingProperties.TIMEOUT;
-import static cn.taketoday.blog.mail.MailSettingProperties.USERNAME;
-import static cn.taketoday.blog.mail.MailSettingProperties.WRITE_TIMEOUT;
-
 /**
  * 从一次已提交的设置快照读取 SMTP 配置。
  *
@@ -45,6 +35,46 @@ import static cn.taketoday.blog.mail.MailSettingProperties.WRITE_TIMEOUT;
  */
 @Component
 public final class MailSettings {
+
+  public static final String MAIL_FROM_KEY = "mail.from";
+
+  public static final String HOST_KEY = "mail.smtp.host";
+
+  public static final String PORT_KEY = "mail.smtp.port";
+
+  public static final String SECURITY_KEY = "mail.smtp.security";
+
+  public static final String AUTH_KEY = "mail.smtp.auth";
+
+  public static final String USERNAME_KEY = "mail.smtp.username";
+
+  public static final String PASSWORD_KEY = "mail.smtp.password";
+
+  public static final String CONNECTION_TIMEOUT_KEY = "mail.smtp.connectiontimeout";
+
+  public static final String WRITE_TIMEOUT_KEY = "mail.smtp.writetimeout";
+
+  public static final String TIMEOUT_KEY = "mail.smtp.timeout";
+
+  public static final Setting<String> FROM = Setting.string(MAIL_FROM_KEY);
+
+  public static final Setting<String> HOST = Setting.string(HOST_KEY);
+
+  public static final Setting<Integer> PORT = Setting.integer(PORT_KEY);
+
+  public static final Setting<String> SECURITY = Setting.string(SECURITY_KEY);
+
+  public static final Setting<String> AUTH = Setting.string(AUTH_KEY);
+
+  public static final Setting<String> USERNAME = Setting.string(USERNAME_KEY);
+
+  public static final Setting<String> PASSWORD = Setting.string(PASSWORD_KEY);
+
+  public static final Setting<Integer> CONNECTION_TIMEOUT = Setting.integer(CONNECTION_TIMEOUT_KEY);
+
+  public static final Setting<Integer> WRITE_TIMEOUT = Setting.integer(WRITE_TIMEOUT_KEY);
+
+  public static final Setting<Integer> TIMEOUT = Setting.integer(TIMEOUT_KEY);
 
   private final SmtpSettingsSource settings;
 
@@ -65,12 +95,12 @@ public final class MailSettings {
   /**
    * 直接读取指定的邮件设置属性。
    *
-   * @param property 设置属性
+   * @param setting 设置属性
    * @param <T> 设置值类型
    * @return 转换后的设置值；未设置时返回 {@code null}
    */
-  public <T> @Nullable T getValue(Setting<T> property) {
-    return property.get(settings.read()::value);
+  public <T extends @Nullable Object> T getValue(Setting<T> setting) {
+    return setting.get(settings.read()::value);
   }
 
   /**
