@@ -21,7 +21,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
 
-import cn.taketoday.blog.setting.SettingEnumType;
+import cn.taketoday.blog.setting.SettingEnumerable;
+import cn.taketoday.blog.setting.SettingOption;
 
 /**
  * 站点发信使用的 SMTP 加密方式。
@@ -30,7 +31,7 @@ import cn.taketoday.blog.setting.SettingEnumType;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/15
  */
-public enum SmtpSecurity implements SettingEnumType.Choice {
+public enum SmtpSecurity implements SettingEnumerable<String> {
 
   SSL("ssl", "SSL/TLS", "SSL/TLS", "从连接开始即使用 TLS 加密。", "Use TLS from the start of the connection."),
 
@@ -40,23 +41,23 @@ public enum SmtpSecurity implements SettingEnumType.Choice {
 
   private final String value;
 
-  private final SettingEnumType.Option chinese;
+  private final SettingOption chinese;
 
-  private final SettingEnumType.Option english;
+  private final SettingOption english;
 
   SmtpSecurity(String value, String label, String englishLabel, String description, String englishDescription) {
     this.value = value;
-    this.chinese = new SettingEnumType.Option(value, label, description);
-    this.english = new SettingEnumType.Option(value, englishLabel, englishDescription);
+    this.chinese = new SettingOption(value, label, description);
+    this.english = new SettingOption(value, englishLabel, englishDescription);
   }
 
   @Override
-  public String value() {
+  public String getValue() {
     return value;
   }
 
   @Override
-  public SettingEnumType.Option option(Locale locale) {
+  public SettingOption asOption(Locale locale) {
     return "en".equals(locale.getLanguage()) ? english : chinese;
   }
 

@@ -17,35 +17,14 @@
 
 package cn.taketoday.blog.setting;
 
-import org.jspecify.annotations.Nullable;
-
 /**
- * 一次读取操作使用的设置快照。
+ * 设置枚举返回给前端的选项。
  *
+ * @param value 选项值
+ * @param label 选项标签
+ * @param description 选项说明
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/20
  */
-public interface SettingSnapshot {
-
-  /**
-   * 获取快照中的非敏感设置值。
-   *
-   * @param id 设置键
-   * @return 设置值，不存在时返回 {@code null}
-   */
-  @Nullable
-  String getValue(String id);
-
-  default <T extends @Nullable Object> T getValue(Setting<T> setting) {
-    return setting.get(this::getValue);
-  }
-
-  /**
-   * 解密快照中的敏感设置值。
-   *
-   * @return 解密后的敏感设置值
-   * @throws IllegalStateException 敏感设置未设置、尚未迁移或无法解密
-   */
-  String secret();
-
+public record SettingOption(String value, String label, String description) {
 }

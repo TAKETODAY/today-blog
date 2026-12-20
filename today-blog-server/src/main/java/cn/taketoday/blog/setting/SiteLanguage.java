@@ -28,7 +28,7 @@ import java.util.Locale;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/15
  */
-public enum SiteLanguage implements SettingEnumType.Choice {
+public enum SiteLanguage implements SettingEnumerable<String> {
 
   SIMPLIFIED_CHINESE("zh-CN", Locale.SIMPLIFIED_CHINESE, "简体中文", "以简体中文显示界面。", "Display the interface in Simplified Chinese."),
 
@@ -38,24 +38,24 @@ public enum SiteLanguage implements SettingEnumType.Choice {
 
   private final Locale locale;
 
-  private final SettingEnumType.Option chinese;
+  private final SettingOption chinese;
 
-  private final SettingEnumType.Option english;
+  private final SettingOption english;
 
   SiteLanguage(String value, Locale locale, String label, String description, String englishDescription) {
     this.value = value;
     this.locale = locale;
-    this.chinese = new SettingEnumType.Option(value, label, description);
-    this.english = new SettingEnumType.Option(value, label, englishDescription);
+    this.chinese = new SettingOption(value, label, description);
+    this.english = new SettingOption(value, label, englishDescription);
   }
 
   @Override
-  public String value() {
+  public String getValue() {
     return value;
   }
 
   @Override
-  public SettingEnumType.Option option(Locale locale) {
+  public SettingOption asOption(Locale locale) {
     return "en".equals(locale.getLanguage()) ? english : chinese;
   }
 

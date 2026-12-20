@@ -22,6 +22,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.function.Function;
 
+import infra.util.Assert;
+
 /**
  * 可复用的设置属性定义，集中声明设置键和类型转换规则。
  *
@@ -46,7 +48,7 @@ public final class Setting<T extends @Nullable Object> {
    * @param name 设置键
    * @return 设置属性
    */
-  public static Setting<String> string(String name) {
+  public static Setting<String> forString(String name) {
     return new Setting<>(name, Function.identity());
   }
 
@@ -56,8 +58,28 @@ public final class Setting<T extends @Nullable Object> {
    * @param name 设置键
    * @return 设置属性
    */
-  public static Setting<Integer> integer(String name) {
+  public static Setting<Integer> forInteger(String name) {
     return new Setting<>(name, Integer::valueOf);
+  }
+
+  /**
+   * 创建枚举设置属性，使用枚举选项的持久化值进行转换。
+   *
+   * @param name 设置键
+   * @param type 枚举类型
+   * @param <E> 枚举类型
+   * @return 设置属性
+   */
+  public static <E extends Enum<E> & SettingEnumerable<String>> Setting<E> forEnumeration(String name, Class<E> type) {
+    Assert.notNull(type, "type is required");
+    return new Setting<>(name, value -> {
+      for (E candidate : type.getEnumConstants()) {
+        if (candidate.getValue().equals(value)) {
+          return candidate;
+        }
+      }
+      throw new IllegalStateException("Unsupported setting value: " + value);
+    });
   }
 
   /**

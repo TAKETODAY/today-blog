@@ -46,7 +46,7 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
         throw new IllegalArgumentException("enumType requires an enum setting without inline rules");
       }
       return new SettingValueRules(false, null, null, null,
-              SettingEnumType.choices(enumType).stream().map(SettingEnumType.Choice::value).toList());
+              SettingEnumType.choices(enumType).stream().map(SettingEnumerable::getValue).toList());
     }
     if (rules == null) {
       if (type == SettingValueType.enumeration) {

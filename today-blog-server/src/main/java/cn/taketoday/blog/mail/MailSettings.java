@@ -19,17 +19,21 @@ package cn.taketoday.blog.mail;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Map;
 import java.util.Properties;
 
 import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.setting.SettingService;
-import cn.taketoday.blog.setting.SettingSnapshot;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.stereotype.Component;
 
+import static cn.taketoday.blog.setting.Setting.forEnumeration;
+import static cn.taketoday.blog.setting.Setting.forInteger;
+import static cn.taketoday.blog.setting.Setting.forString;
+
 /**
- * 从一次已提交的设置快照读取 SMTP 配置。
+ * 读取设置并构造 SMTP 投递配置。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/14
@@ -57,40 +61,30 @@ public final class MailSettings {
 
   public static final String TIMEOUT_KEY = "mail.smtp.timeout";
 
-  public static final Setting<String> FROM = Setting.string(MAIL_FROM_KEY);
+  public static final Setting<String> FROM = forString(MAIL_FROM_KEY);
 
-  public static final Setting<String> HOST = Setting.string(HOST_KEY);
+  public static final Setting<String> HOST = forString(HOST_KEY);
 
-  public static final Setting<Integer> PORT = Setting.integer(PORT_KEY);
+  public static final Setting<Integer> PORT = forInteger(PORT_KEY);
 
-  public static final Setting<String> SECURITY = Setting.string(SECURITY_KEY);
+  public static final Setting<SmtpSecurity> SECURITY = forEnumeration(SECURITY_KEY, SmtpSecurity.class);
 
-  public static final Setting<String> AUTH = Setting.string(AUTH_KEY);
+  public static final Setting<String> AUTH = forString(AUTH_KEY);
 
-  public static final Setting<String> USERNAME = Setting.string(USERNAME_KEY);
+  public static final Setting<String> USERNAME = forString(USERNAME_KEY);
 
-  public static final Setting<String> PASSWORD = Setting.string(PASSWORD_KEY);
+  public static final Setting<String> PASSWORD = forString(PASSWORD_KEY);
 
-  public static final Setting<Integer> CONNECTION_TIMEOUT = Setting.integer(CONNECTION_TIMEOUT_KEY);
+  public static final Setting<Integer> CONNECTION_TIMEOUT = forInteger(CONNECTION_TIMEOUT_KEY);
 
-  public static final Setting<Integer> WRITE_TIMEOUT = Setting.integer(WRITE_TIMEOUT_KEY);
+  public static final Setting<Integer> WRITE_TIMEOUT = forInteger(WRITE_TIMEOUT_KEY);
 
-  public static final Setting<Integer> TIMEOUT = Setting.integer(TIMEOUT_KEY);
+  public static final Setting<Integer> TIMEOUT = forInteger(TIMEOUT_KEY);
 
   private final SettingService settings;
 
   public MailSettings(SettingService settings) {
     this.settings = settings;
-  }
-
-  /**
-   * 直接读取当前生效的非敏感邮件设置值。
-   *
-   * @param name 设置键
-   * @return 设置值；设置不存在或属于敏感设置时返回 {@code null}
-   */
-  public @Nullable String getValue(String name) {
-    return settings.readSnapshot(PASSWORD_KEY).getValue(name);
   }
 
   /**
@@ -101,27 +95,27 @@ public final class MailSettings {
    * @return 转换后的设置值；未设置时返回 {@code null}
    */
   public <T extends @Nullable Object> T getValue(Setting<T> setting) {
-    return setting.get(settings.readSnapshot(PASSWORD_KEY)::getValue);
+    return setting.get(settings);
   }
 
   /**
    * 未设置 SMTP 主机时，继续使用部署提供的邮件配置。
    */
   public @Nullable Delivery delivery() {
-    SettingSnapshot snapshot = settings.readSnapshot(PASSWORD_KEY);
-    String host = text(snapshot, HOST).strip();
+    Map<String, String> values = settings.readCurrentValues();
+    String host = text(values, HOST).strip();
     if (host.isEmpty()) {
       return null;
     }
 
-    SmtpSecurity security = SmtpSecurity.fromValue(text(snapshot, SECURITY));
-    boolean auth = Boolean.parseBoolean(text(snapshot, AUTH));
-    String username = text(snapshot, USERNAME).strip();
-    String from = text(snapshot, FROM).strip();
-    int port = number(snapshot, PORT);
-    int connectionTimeout = number(snapshot, CONNECTION_TIMEOUT);
-    int writeTimeout = number(snapshot, WRITE_TIMEOUT);
-    int timeout = number(snapshot, TIMEOUT);
+    SmtpSecurity security = SECURITY.get(values::get);
+    boolean auth = Boolean.parseBoolean(text(values, AUTH));
+    String username = text(values, USERNAME).strip();
+    String from = text(values, FROM).strip();
+    int port = number(values, PORT);
+    int connectionTimeout = number(values, CONNECTION_TIMEOUT);
+    int writeTimeout = number(values, WRITE_TIMEOUT);
+    int timeout = number(values, TIMEOUT);
     if (auth) {
       if (security == SmtpSecurity.NONE) {
         throw new IllegalStateException("SMTP 认证要求使用 TLS");
@@ -146,19 +140,19 @@ public final class MailSettings {
     sender.setPort(port);
     if (auth) {
       sender.setUsername(username);
-      sender.setPassword(snapshot.secret());
+      sender.setPassword(getValue(PASSWORD));
     }
     sender.setJavaMailProperties(properties);
     return new Delivery(sender, from.isEmpty() ? username : from);
   }
 
-  private static String text(SettingSnapshot snapshot, Setting<String> property) {
-    String value = property.get(snapshot::getValue);
+  private static String text(Map<String, String> values, Setting<String> property) {
+    String value = property.get(values::get);
     return value == null ? "" : value;
   }
 
-  private static int number(SettingSnapshot snapshot, Setting<Integer> property) {
-    Integer value = property.get(snapshot::getValue);
+  private static int number(Map<String, String> values, Setting<Integer> property) {
+    Integer value = property.get(values::get);
     if (value == null) {
       throw new IllegalStateException("缺少邮件设置: " + property.id());
     }

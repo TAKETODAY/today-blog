@@ -133,14 +133,39 @@ public class SettingService implements SettingValueSource {
   }
 
   /**
-   * 按设置键精确读取当前生效的非敏感值。
+   * 按设置键读取当前生效的值。
    *
    * @param id 设置键，区分大小写
-   * @return 生效值；键不存在、属于敏感设置或其值为 {@code null} 时返回 {@code null}
+   * @return 生效值；键不存在或其值为 {@code null} 时返回 {@code null}
    */
   @Override
   public @Nullable String getSettingValue(String id) {
+    SettingDefinition definition = definitions.find(id);
+    if (definition != null && definition.secret()) {
+      SettingEntity setting = entityManager.findById(SettingEntity.class, id);
+      String encrypted = setting == null ? null : setting.getValue();
+      if (encrypted != null && encrypted.isEmpty()) {
+        encrypted = null;
+      }
+      if (encrypted == null) {
+        return null;
+      }
+      if (!SecretSettingsCipher.hasEnvelope(encrypted)) {
+        throw new IllegalStateException("敏感设置需要迁移");
+      }
+      return cipher().decrypt(id, encrypted);
+    }
     return settingsCache.settingsMap.get(id);
+  }
+
+  /**
+   * 直接读取数据库中的当前普通设置值。
+   *
+   * @return 当前普通设置值；敏感设置不包含在内
+   */
+  @Unmodifiable
+  public Map<String, String> readCurrentValues() {
+    return Collections.unmodifiableMap(mergeValues(readSettings()));
   }
 
   /**
@@ -464,8 +489,8 @@ public class SettingService implements SettingValueSource {
               List.of(), null, List.of(), false, null);
     }
     String enumType = definition.enumType();
-    List<SettingEnumType.Option> options = enumType == null ? List.of()
-            : SettingEnumType.choices(enumType).stream().map(choice -> choice.option(locale)).toList();
+    List<SettingOption> options = enumType == null ? List.of()
+            : SettingEnumType.choices(enumType).stream().map(choice -> choice.asOption(locale)).toList();
     return new SettingView(name, value, isPublic(definition), definition.secret(),
             definition.secret() ? configured.contains(name) : null, definition.label(), definition.description(), definition.valueType(),
             definition.rules().allowedValues(), enumType, options,
@@ -484,38 +509,6 @@ public class SettingService implements SettingValueSource {
     SettingDefinition definition = definitions.find(key);
     String label = definition == null ? null : definition.label();
     return label != null && label.toLowerCase(Locale.ROOT).contains(search);
-  }
-
-  /**
-   * 读取一份设置快照，敏感值在快照使用时才解密。
-   *
-   * @param secretName 用于标识待解密敏感值的设置键
-   * @return 设置快照
-   */
-  public SettingSnapshot readSnapshot(String secretName) {
-    SettingDefinition definition = requireSecret(secretName);
-    var stored = readSettings();
-    Map<String, String> values = mergeValues(stored);
-    String name = definition.name();
-    String encrypted = storedValue(stored, name);
-    return new SettingSnapshot() {
-
-      @Override
-      public @Nullable String getValue(String id) {
-        return values.get(id);
-      }
-
-      @Override
-      public String secret() {
-        if (encrypted == null) {
-          throw new IllegalStateException("敏感设置尚未设置");
-        }
-        if (!SecretSettingsCipher.hasEnvelope(encrypted)) {
-          throw new IllegalStateException("敏感设置需要迁移");
-        }
-        return cipher().decrypt(name, encrypted);
-      }
-    };
   }
 
   // ------------------------------------------------------------------------
