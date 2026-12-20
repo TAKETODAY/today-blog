@@ -98,8 +98,7 @@ class SiteDisplaySettingsTests {
 
   @Test
   void listsCompleteGroupAndSearchesAcrossGroups() {
-    List<String> siteNames = settings.settings().stream().map(SettingView::name)
-            .filter(name -> name.startsWith("site.")).toList();
+    List<String> siteNames = settings.listSettings(null, "site").stream().map(SettingView::name).toList();
     mvc.get().uri("/api/console/settings?group=site&size=1&page=2").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[*].name").isEqualTo(siteNames);
 

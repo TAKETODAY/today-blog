@@ -275,6 +275,24 @@ class SettingServiceTests {
     assertThat(restored.listSettings("TIMEZONE", "comment")).isEmpty();
   }
 
+  @Test
+  void keepsGroupDeclarationOrderWhenListingAndUpdatingSettings() {
+    jdbc.update("insert into t_setting (name, value) values ('mail.zzz', 'old'), ('mail.aaa', 'old')");
+    var service = startService();
+    var mailKeys = List.of("mail.enable", "mail.from", "mail.smtp.host", "mail.smtp.port",
+            "mail.smtp.connectiontimeout", "mail.smtp.writetimeout", "mail.smtp.timeout", "mail.smtp.security",
+            "mail.smtp.auth", "mail.smtp.username", "mail.smtp.password", "mail.aaa", "mail.zzz");
+    var smtpKeys = mailKeys.stream().filter(key -> key.startsWith("mail.smtp.")).toList();
+
+    assertThat(service.listSettings(null, "mail")).extracting(SettingView::name).containsExactlyElementsOf(mailKeys);
+
+    service.update(Map.of("mail.smtp.port", "587", "mail.aaa", "updated"));
+    assertThat(service.listSettings(null, "mail")).extracting(SettingView::name).containsExactlyElementsOf(mailKeys);
+    assertThat(service.listSettings("SMTP", "mail")).extracting(SettingView::name).containsExactlyElementsOf(smtpKeys);
+    assertThat(service.listSettings("SMTP", null)).extracting(SettingView::name)
+            .containsExactlyElementsOf(smtpKeys.stream().sorted().toList());
+  }
+
   private String keyFile;
 
   private SettingService startService() {

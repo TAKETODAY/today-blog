@@ -27,8 +27,8 @@ import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +54,7 @@ import tools.jackson.databind.cfg.JsonNodeFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 从各模块的类路径收集配置定义。
+ * 从各模块的类路径收集配置定义，保留分组首次出现及组内条目声明的顺序。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/09
@@ -68,8 +68,6 @@ final class SettingDefinitions {
   private final List<SettingDefinition> entries;
 
   private final List<SettingGroup> settingGroups;
-
-  private final Map<String, SettingGroup> settingGroupsMap;
 
   SettingDefinitions(PatternResourceLoader resourceLoader) {
     try {
@@ -85,11 +83,12 @@ final class SettingDefinitions {
                       .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
               .build().readerFor(SettingsDocument.class);
 
-      Map<String, SettingGroup> settingGroups = new LinkedHashMap<>();
+      var entries = new ArrayList<SettingDefinition>();
+      Map<String, SettingGroup> groups = new LinkedHashMap<>();
 
       for (Resource resource : resources) {
         try (InputStream input = resource.getInputStream()) {
-          mergeDefinitions(reader.readValue(input), resource, settingGroups);
+          mergeDefinitions(reader.readValue(input), resource, entries, groups);
         }
         catch (JacksonException ex) {
           throw new IllegalArgumentException("Cannot parse setting definitions in " + resource, ex);
@@ -99,10 +98,8 @@ final class SettingDefinitions {
         throw new IllegalStateException("No setting definitions found: " + DEFINITIONS);
       }
 
-      this.entries = declaredDefinitions.values().stream()
-              .sorted(Comparator.comparing(SettingDefinition::name)).toList();
-      this.settingGroupsMap = settingGroups;
-      this.settingGroups = List.copyOf(settingGroups.values());
+      this.entries = List.copyOf(entries);
+      this.settingGroups = List.copyOf(groups.values());
     }
     catch (IOException ex) {
       throw new UncheckedIOException("Cannot load " + DEFINITIONS, ex);
@@ -137,30 +134,31 @@ final class SettingDefinitions {
     return separator > 0 ? name.substring(0, separator) : ".";
   }
 
-  private void mergeDefinitions(@Nullable SettingsDocument document, Resource resource, Map<String, SettingGroup> settingGroups) {
+  private void mergeDefinitions(@Nullable SettingsDocument document, Resource resource,
+          List<SettingDefinition> entries, Map<String, SettingGroup> groups) {
     if (document == null) {
       throw new IllegalArgumentException("Expected a settings object in " + resource);
     }
     for (var entry : document.groups.entrySet()) {
       String group = entry.getKey();
       GroupDocument definition = entry.getValue();
-      List<EntryDocument> entries = definition.entries;
-      for (EntryDocument setting : entries) {
-        mergeDefinition(group, setting, resource);
+      List<EntryDocument> groupEntries = definition.entries();
+      for (EntryDocument setting : groupEntries) {
+        entries.add(mergeDefinition(group, setting, resource));
       }
 
-      SettingGroup settingGroup = settingGroups.get(group);
+      SettingGroup settingGroup = groups.get(group);
       if (settingGroup == null) {
-        settingGroup = new SettingGroup(group, entries.size(), definition.name, definition.description);
+        settingGroup = new SettingGroup(group, groupEntries.size(), definition.name(), definition.description());
       }
       else {
-        settingGroup = settingGroup.withCount(settingGroup.count() + entries.size());
+        settingGroup = settingGroup.withCount(settingGroup.count() + groupEntries.size());
       }
-      settingGroups.put(group, settingGroup);
+      groups.put(group, settingGroup);
     }
   }
 
-  private void mergeDefinition(String group, @Nullable EntryDocument entry, Resource resource) {
+  private SettingDefinition mergeDefinition(String group, @Nullable EntryDocument entry, Resource resource) {
     if (entry == null) {
       throw new IllegalArgumentException("Invalid setting in group " + group + " in " + resource);
     }
@@ -201,6 +199,7 @@ final class SettingDefinitions {
       var definition = new SettingDefinition(id, defaultValue, entry.open, entry.secret, displayName,
               scalar(entry.description), type, rules, entry.enumType);
       declaredDefinitions.put(id, definition);
+      return definition;
     }
     catch (IllegalArgumentException | ProblemException ex) {
       throw new IllegalArgumentException("Invalid definition for " + id + " in " + resource, ex);

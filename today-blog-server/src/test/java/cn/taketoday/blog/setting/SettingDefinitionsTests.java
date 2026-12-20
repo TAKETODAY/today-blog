@@ -87,7 +87,7 @@ class SettingDefinitionsTests {
     SettingDefinitions definitions = load(first, second);
 
     assertThat(definitions.entries()).extracting(SettingDefinition::name)
-            .containsExactly("site.Enabled", "site.cache.rate", "site.token");
+            .containsExactly("site.cache.rate", "site.Enabled", "site.token");
     assertThat(definitions.find("site.cache.rate"))
             .extracting(SettingDefinition::defaultValue, SettingDefinition::label)
             .containsExactly("0.1234567890123456789010", "缓存比率");

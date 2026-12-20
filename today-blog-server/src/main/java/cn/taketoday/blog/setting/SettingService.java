@@ -31,6 +31,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.problem.CommonProblems;
@@ -169,7 +170,7 @@ public class SettingService implements SettingValueProvider {
    *
    * @param name 设置键或显示名称的搜索词，不区分大小写；{@code null} 或空字符串表示不限
    * @param group 分组键；{@code null} 或空字符串表示全部分组，{@code "."} 表示无命名空间的设置
-   * @return 按设置键排序的不可修改列表
+   * @return 不可修改的设置项列表，排序规则见 {@link #listSettings(String, String, Locale)}
    * @see #listSettings(String, String, Locale)
    */
   public List<SettingView> listSettings(@Nullable String name, @Nullable String group) {
@@ -182,15 +183,20 @@ public class SettingService implements SettingValueProvider {
    * @param name 按设置键或显示名称进行不区分大小写的子串匹配；{@code null} 或空字符串表示不限
    * @param group 分组键；{@code null} 或空字符串表示全部分组，{@code "."} 表示无命名空间的设置
    * @param locale 枚举选项名称和说明使用的语言区域
-   * @return 按设置键排序的不可修改列表，无匹配项时返回空列表
+   * @return 不可修改的设置项列表。指定分组时按组内声明顺序排列，未声明的设置项按设置键排在末尾；
+   * 未指定分组时按设置键排序。无匹配项时返回空列表
    */
   public List<SettingView> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
     String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
     Snapshot current = snapshot;
-    return current.values().entrySet().stream()
-            .filter(entry -> group == null || group.isEmpty() || group.equals(SettingDefinitions.settingGroup(entry.getKey())))
-            .filter(entry -> matchesSetting(entry.getKey(), search))
-            .map(entry -> settingView(entry.getKey(), entry.getValue(), locale, current.configured())).toList();
+    var keys = current.values().keySet().stream();
+    if (group != null && !group.isEmpty()) {
+      var declared = definitions.entries().stream().map(SettingDefinition::name);
+      var legacy = keys.filter(key -> definitions.find(key) == null);
+      keys = Stream.concat(declared, legacy).filter(key -> group.equals(SettingDefinitions.settingGroup(key)));
+    }
+    return keys.filter(key -> matchesSetting(key, search))
+            .map(key -> settingView(key, current.values().get(key), locale, current.configured())).toList();
   }
 
   /**
@@ -216,7 +222,7 @@ public class SettingService implements SettingValueProvider {
   /**
    * 获取初始化时按命名空间划分的设置分组，包含分组名称、说明和设置项数量。
    *
-   * @return 按分组键排序的不可修改列表；无命名空间的设置归入 {@code "."} 组
+   * @return 按分组声明顺序排列的不可修改列表；无命名空间的设置归入 {@code "."} 组
    */
   @Unmodifiable
   public List<SettingGroup> settingGroups() {

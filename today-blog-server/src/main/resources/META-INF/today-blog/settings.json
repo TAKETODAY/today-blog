@@ -80,7 +80,6 @@
         "id": "mail.enable",
         "name": "站点发信开关",
         "defaultValue": true,
-        "public": true,
         "description": "预留的站点发信开关，当前邮件队列不读取此设置。",
         "valueType": "bool"
       },
