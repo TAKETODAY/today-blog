@@ -17,7 +17,7 @@
 
 package cn.taketoday.blog.mail;
 
-import cn.taketoday.blog.setting.SettingProperty;
+import cn.taketoday.blog.setting.Setting;
 
 /**
  * 邮件设置属性定义。
@@ -47,25 +47,25 @@ public final class MailSettingProperties {
 
   public static final String TIMEOUT_KEY = "mail.smtp.timeout";
 
-  public static final SettingProperty<String> FROM = SettingProperty.string(MAIL_FROM_KEY);
+  public static final Setting<String> FROM = Setting.string(MAIL_FROM_KEY);
 
-  public static final SettingProperty<String> HOST = SettingProperty.string(HOST_KEY);
+  public static final Setting<String> HOST = Setting.string(HOST_KEY);
 
-  public static final SettingProperty<Integer> PORT = SettingProperty.integer(PORT_KEY);
+  public static final Setting<Integer> PORT = Setting.integer(PORT_KEY);
 
-  public static final SettingProperty<String> SECURITY = SettingProperty.string(SECURITY_KEY);
+  public static final Setting<String> SECURITY = Setting.string(SECURITY_KEY);
 
-  public static final SettingProperty<String> AUTH = SettingProperty.string(AUTH_KEY);
+  public static final Setting<String> AUTH = Setting.string(AUTH_KEY);
 
-  public static final SettingProperty<String> USERNAME = SettingProperty.string(USERNAME_KEY);
+  public static final Setting<String> USERNAME = Setting.string(USERNAME_KEY);
 
-  public static final SettingProperty<String> PASSWORD = SettingProperty.string(PASSWORD_KEY);
+  public static final Setting<String> PASSWORD = Setting.string(PASSWORD_KEY);
 
-  public static final SettingProperty<Integer> CONNECTION_TIMEOUT = SettingProperty.integer(CONNECTION_TIMEOUT_KEY);
+  public static final Setting<Integer> CONNECTION_TIMEOUT = Setting.integer(CONNECTION_TIMEOUT_KEY);
 
-  public static final SettingProperty<Integer> WRITE_TIMEOUT = SettingProperty.integer(WRITE_TIMEOUT_KEY);
+  public static final Setting<Integer> WRITE_TIMEOUT = Setting.integer(WRITE_TIMEOUT_KEY);
 
-  public static final SettingProperty<Integer> TIMEOUT = SettingProperty.integer(TIMEOUT_KEY);
+  public static final Setting<Integer> TIMEOUT = Setting.integer(TIMEOUT_KEY);
 
   private MailSettingProperties() {
   }

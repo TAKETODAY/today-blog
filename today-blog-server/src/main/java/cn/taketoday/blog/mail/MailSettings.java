@@ -21,8 +21,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Properties;
 
+import cn.taketoday.blog.setting.Setting;
 import cn.taketoday.blog.setting.SmtpSettingsSource;
-import cn.taketoday.blog.setting.SettingProperty;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.stereotype.Component;
@@ -69,7 +69,7 @@ public final class MailSettings {
    * @param <T> 设置值类型
    * @return 转换后的设置值；未设置时返回 {@code null}
    */
-  public <T> @Nullable T getValue(SettingProperty<T> property) {
+  public <T> @Nullable T getValue(Setting<T> property) {
     return property.get(settings.read()::value);
   }
 
@@ -121,15 +121,15 @@ public final class MailSettings {
     return new Delivery(sender, from.isEmpty() ? username : from);
   }
 
-  private static String text(SmtpSettingsSource.Snapshot snapshot, SettingProperty<String> property) {
+  private static String text(SmtpSettingsSource.Snapshot snapshot, Setting<String> property) {
     String value = property.get(snapshot::value);
     return value == null ? "" : value;
   }
 
-  private static int number(SmtpSettingsSource.Snapshot snapshot, SettingProperty<Integer> property) {
+  private static int number(SmtpSettingsSource.Snapshot snapshot, Setting<Integer> property) {
     Integer value = property.get(snapshot::value);
     if (value == null) {
-      throw new IllegalStateException("缺少邮件设置: " + property.name());
+      throw new IllegalStateException("缺少邮件设置: " + property.id());
     }
     return value;
   }

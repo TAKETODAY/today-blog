@@ -29,14 +29,14 @@ import java.util.function.Function;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/19
  */
-public final class SettingProperty<T> {
+public final class Setting<T extends @Nullable Object> {
 
-  private final String name;
+  private final String id;
 
   private final Function<String, T> converter;
 
-  private SettingProperty(String name, Function<String, T> converter) {
-    this.name = Objects.requireNonNull(name);
+  private Setting(String id, Function<String, T> converter) {
+    this.id = Objects.requireNonNull(id);
     this.converter = Objects.requireNonNull(converter);
   }
 
@@ -46,8 +46,8 @@ public final class SettingProperty<T> {
    * @param name 设置键
    * @return 设置属性
    */
-  public static SettingProperty<String> string(String name) {
-    return new SettingProperty<>(name, Function.identity());
+  public static Setting<String> string(String name) {
+    return new Setting<>(name, Function.identity());
   }
 
   /**
@@ -56,8 +56,8 @@ public final class SettingProperty<T> {
    * @param name 设置键
    * @return 设置属性
    */
-  public static SettingProperty<Integer> integer(String name) {
-    return new SettingProperty<>(name, Integer::valueOf);
+  public static Setting<Integer> integer(String name) {
+    return new Setting<>(name, Integer::valueOf);
   }
 
   /**
@@ -65,28 +65,18 @@ public final class SettingProperty<T> {
    *
    * @return 主设置键
    */
-  public String name() {
-    return name;
-  }
-
-  /**
-   * 从设置服务获取当前值。
-   *
-   * @param settings 设置服务
-   * @return 转换后的设置值；未设置时返回 {@code null}
-   */
-  public @Nullable T get(SettingService settings) {
-    return get(settings::getSettingValue);
+  public String id() {
+    return id;
   }
 
   /**
    * 从指定的设置值读取并转换属性。
    *
-   * @param values 设置值读取器
+   * @param values 设置值来源
    * @return 转换后的设置值；未设置时返回 {@code null}
    */
-  public @Nullable T get(Function<String, @Nullable String> values) {
-    String value = values.apply(name);
+  public T get(SettingValueSource values) {
+    String value = values.getSettingValue(id);
     return value == null ? null : converter.apply(value);
   }
 

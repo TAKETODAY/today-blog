@@ -60,7 +60,7 @@ import infra.transaction.support.TransactionTemplate;
 @Service
 @DependsOnDatabaseInitialization
 @ImportRuntimeHints(SettingDefinitions.Hints.class)
-public class SettingService {
+public class SettingService implements SettingValueSource {
 
   /**
    * 站点默认语言的设置键。
@@ -138,6 +138,7 @@ public class SettingService {
    * @param name 设置键，区分大小写
    * @return 生效值；键不存在、属于敏感设置或其值为 {@code null} 时返回 {@code null}
    */
+  @Override
   public @Nullable String getSettingValue(String name) {
     return settingsCache.settingsMap.get(name);
   }
