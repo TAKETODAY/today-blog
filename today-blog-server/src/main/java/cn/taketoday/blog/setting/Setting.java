@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.function.Function;
 
 import infra.util.Assert;
+import infra.util.NumberUtils;
 
 /**
  * 可复用的设置属性定义，集中声明设置键和类型转换规则。
@@ -59,7 +60,20 @@ public final class Setting<T extends @Nullable Object> {
    * @return 设置属性
    */
   public static Setting<Integer> forInteger(String name) {
-    return new Setting<>(name, Integer::valueOf);
+    return forNumber(name, Integer.class);
+  }
+
+  /**
+   * 创建数值设置属性。
+   *
+   * @param name 设置键
+   * @param type 数值类型
+   * @param <N> 数值类型
+   * @return 设置属性
+   */
+  public static <N extends Number> Setting<N> forNumber(String name, Class<N> type) {
+    Assert.notNull(type, "type is required");
+    return new Setting<>(name, value -> NumberUtils.parseNumber(value, type));
   }
 
   /**
