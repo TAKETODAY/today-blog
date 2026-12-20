@@ -50,12 +50,20 @@ public final class MailSettingPolicy implements SettingPolicy {
 
   @Override
   public void validateValue(String name, @Nullable String value) {
-    if (value != null && !switch (name.toLowerCase(Locale.ROOT)) {
-      case HOST_KEY -> value.strip().matches("[a-zA-Z0-9._:%\\[\\]-]{0,253}");
-      case MAIL_FROM_KEY -> validFrom(value.strip());
-      default -> true;
-    }) {
-      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    if (value == null) {
+      return;
+    }
+    switch (name.toLowerCase(Locale.ROOT)) {
+      case HOST_KEY -> {
+        if (!value.strip().matches("[a-zA-Z0-9._:%\\[\\]-]{0,253}")) {
+          throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.smtp.host_invalid");
+        }
+      }
+      case MAIL_FROM_KEY -> {
+        if (!validFrom(value.strip())) {
+          throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.mail.from_invalid");
+        }
+      }
     }
   }
 
@@ -64,13 +72,13 @@ public final class MailSettingPolicy implements SettingPolicy {
     if (names.stream().noneMatch(name -> name.toLowerCase(Locale.ROOT).startsWith(PREFIX))) {
       return;
     }
-    if (text(proposed::value, HOST_KEY).isBlank() || !Boolean.parseBoolean(proposed.value(AUTH_KEY))) {
+    if (text(proposed::get, HOST_KEY).isBlank() || !Boolean.parseBoolean(proposed.get(AUTH_KEY))) {
       return;
     }
-    if (text(proposed::value, USERNAME_KEY).isBlank() || !proposed.configured(PASSWORD_KEY)) {
+    if (text(proposed::get, USERNAME_KEY).isBlank() || !proposed.configured(PASSWORD_KEY)) {
       throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.smtp.credentials_required");
     }
-    if (SmtpSecurity.fromValue(proposed.value(SECURITY_KEY)) == SmtpSecurity.NONE) {
+    if (SmtpSecurity.fromValue(proposed.get(SECURITY_KEY)) == SmtpSecurity.NONE) {
       throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.smtp.tls_required");
     }
   }

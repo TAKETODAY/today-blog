@@ -496,7 +496,7 @@ public class SettingService implements SettingValueProvider {
           implements SettingPolicy.Values {
 
     @Override
-    public @Nullable String value(String name) {
+    public @Nullable String get(String name) {
       return values.get(name);
     }
 

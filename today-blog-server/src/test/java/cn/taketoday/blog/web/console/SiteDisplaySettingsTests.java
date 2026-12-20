@@ -155,6 +155,21 @@ class SiteDisplaySettingsTests {
   }
 
   @Test
+  void reportsSpecificValidationErrorsForMailSettings() {
+    var host = updateBatch(Map.of("mail.smtp.host", "https://smtp.example.test"))
+            .header(BlogLocaleResolver.LOCALE_HEADER, "zh-CN").assertThat().hasStatus(400).bodyJson();
+    host.extractingPath("$.code").isEqualTo("request.invalid");
+    host.extractingPath("$.detail")
+            .isEqualTo("请输入 SMTP 服务器的主机名或 IP 地址（如 smtp.example.com），最多 253 个字符。");
+
+    var from = updateBatch(Map.of("mail.from", "not-an-email"))
+            .header(BlogLocaleResolver.LOCALE_HEADER, "en-US").assertThat().hasStatus(400).bodyJson();
+    from.extractingPath("$.code").isEqualTo("request.invalid");
+    from.extractingPath("$.detail")
+            .isEqualTo("Enter a valid sender address, such as sender@example.com or Site Notifications <sender@example.com>.");
+  }
+
+  @Test
   void rejectsSmtpHostWithoutCredentialsAndKeepsPreviousValue() {
     String original = settings.getSettingValue("mail.smtp.host");
     var response = update("mail.smtp.host", "smtp.example.test", "en-US").assertThat().hasStatus(400)

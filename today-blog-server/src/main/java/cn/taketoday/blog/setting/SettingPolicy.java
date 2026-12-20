@@ -37,7 +37,8 @@ public interface SettingPolicy {
 
   interface Values {
 
-    @Nullable String value(String name);
+    @Nullable
+    String get(String name);
 
     boolean configured(String name);
   }
