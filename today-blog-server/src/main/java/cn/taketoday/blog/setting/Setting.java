@@ -20,6 +20,7 @@ package cn.taketoday.blog.setting;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 
 import infra.util.Assert;
@@ -32,7 +33,7 @@ import infra.util.NumberUtils;
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/19
  */
-public final class Setting<T extends @Nullable Object> {
+public final class Setting<T> {
 
   private final String id;
 
@@ -106,14 +107,39 @@ public final class Setting<T extends @Nullable Object> {
   }
 
   /**
+   * 从指定的设置值提供者读取并转换必需属性。
+   *
+   * @param valueProvider 设置值提供者
+   * @return 转换后的非空设置值
+   * @throws IllegalStateException 设置未配置时抛出
+   */
+  public T required(SettingValueProvider valueProvider) {
+    T value = get(valueProvider);
+    if (value == null) {
+      throw new IllegalStateException("缺少设置: " + id);
+    }
+    return value;
+  }
+
+  /**
    * 从指定的设置值读取并转换属性。
    *
-   * @param values 设置值来源
+   * @param valueProvider 设置值提供者
    * @return 转换后的设置值；未设置时返回 {@code null}
    */
-  public T get(SettingValueSource values) {
-    String value = values.getSettingValue(id);
+  public @Nullable T get(SettingValueProvider valueProvider) {
+    String value = valueProvider.getSettingValue(id);
     return value == null ? null : converter.apply(value);
+  }
+
+  /**
+   * 从指定的设置值读取并转换属性。
+   *
+   * @param valueProvider 设置值提供者
+   * @return 转换后的设置值；未设置时返回 {@code null}
+   */
+  public Optional<T> optional(SettingValueProvider valueProvider) {
+    return Optional.ofNullable(get(valueProvider));
   }
 
 }

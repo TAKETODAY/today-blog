@@ -20,19 +20,22 @@ package cn.taketoday.blog.setting;
 import org.jspecify.annotations.Nullable;
 
 /**
- * 设置值读取接口，隔离设置属性与具体设置服务的实现。
+ * 当前生效设置明文值的读取接口，隔离设置属性与具体设置服务的实现。
+ *
+ * <p>敏感设置在返回前已经完成解密。调用方必须将返回的敏感值限制在必要的内部处理范围内，
+ * 不得直接暴露给客户端或写入日志。</p>
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/20
  */
 @FunctionalInterface
-public interface SettingValueSource {
+public interface SettingValueProvider {
 
   /**
-   * 按设置键读取当前生效的值。
+   * 按设置键读取当前生效的明文值。
    *
    * @param id 设置键
-   * @return 设置值；未设置时返回 {@code null}
+   * @return 当前生效的明文值；未设置时返回 {@code null}
    */
   @Nullable
   String getSettingValue(String id);

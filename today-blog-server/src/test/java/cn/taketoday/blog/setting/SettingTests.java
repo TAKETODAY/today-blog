@@ -56,6 +56,43 @@ class SettingTests {
   }
 
   @Test
+  void requiredSettingReturnsConvertedValue() {
+    Setting<Integer> setting = Setting.forInteger("mail.smtp.port");
+
+    assertThat(setting.required(Map.of("mail.smtp.port", "587")::get)).isEqualTo(587);
+  }
+
+  @Test
+  void requiredSettingRejectsMissingValue() {
+    Setting<String> setting = Setting.forString("site.name");
+
+    assertThatThrownBy(() -> setting.required(Map.<String, String>of()::get))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("缺少设置: site.name");
+  }
+
+  @Test
+  void requiredSettingAcceptsEmptyString() {
+    Setting<String> setting = Setting.forString("site.name");
+
+    assertThat(setting.required(Map.of("site.name", "")::get)).isEmpty();
+  }
+
+  @Test
+  void optionalSettingContainsConvertedValue() {
+    Setting<Integer> setting = Setting.forInteger("mail.smtp.port");
+
+    assertThat(setting.optional(Map.of("mail.smtp.port", "587")::get)).contains(587);
+  }
+
+  @Test
+  void optionalSettingIsEmptyWhenValueIsMissing() {
+    Setting<String> setting = Setting.forString("site.name");
+
+    assertThat(setting.optional(Map.<String, String>of()::get)).isEmpty();
+  }
+
+  @Test
   void integerSettingConvertsValue() {
     Setting<Integer> setting = Setting.forInteger("mail.smtp.port");
 

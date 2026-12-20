@@ -60,7 +60,7 @@ import infra.transaction.support.TransactionTemplate;
 @Service
 @DependsOnDatabaseInitialization
 @ImportRuntimeHints(SettingDefinitions.Hints.class)
-public class SettingService implements SettingValueSource {
+public class SettingService implements SettingValueProvider {
 
   /**
    * 站点默认语言的设置键。
