@@ -56,6 +56,36 @@ class SettingTests {
   }
 
   @Test
+  void booleanSettingReadsTrue() {
+    Setting<Boolean> setting = Setting.forBoolean("comment.check");
+
+    assertThat(setting.get(Map.of("comment.check", "true")::get)).isTrue();
+  }
+
+  @Test
+  void booleanSettingReadsFalse() {
+    Setting<Boolean> setting = Setting.forBoolean("comment.check");
+
+    assertThat(setting.get(Map.of("comment.check", "false")::get)).isFalse();
+  }
+
+  @Test
+  void booleanSettingRejectsUnsupportedValue() {
+    Setting<Boolean> setting = Setting.forBoolean("comment.check");
+
+    assertThatThrownBy(() -> setting.get(Map.of("comment.check", "yes")::get))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessage("Unsupported boolean setting value: yes");
+  }
+
+  @Test
+  void booleanSettingIsEmptyWhenValueIsMissing() {
+    Setting<Boolean> setting = Setting.forBoolean("comment.check");
+
+    assertThat(setting.optional(Map.<String, String>of()::get)).isEmpty();
+  }
+
+  @Test
   void requiredSettingReturnsConvertedValue() {
     Setting<Integer> setting = Setting.forInteger("mail.smtp.port");
 

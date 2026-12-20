@@ -159,16 +159,6 @@ public class SettingService implements SettingValueProvider {
   }
 
   /**
-   * 直接读取数据库中的当前普通设置值。
-   *
-   * @return 当前普通设置值；敏感设置不包含在内
-   */
-  @Unmodifiable
-  public Map<String, String> readCurrentValues() {
-    return Collections.unmodifiableMap(mergeValues(readSettings()));
-  }
-
-  /**
    * 查询设置项，使用简体中文显示枚举选项。
    *
    * @param name 设置键或显示名称的搜索词，不区分大小写；{@code null} 或空字符串表示不限

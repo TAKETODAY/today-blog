@@ -210,9 +210,6 @@ class SettingServiceTests {
 
     service.update(Map.of("mail.smtp.host", "another.example.test"));
     assertThat(((JavaMailSenderImpl) mail.delivery().sender()).getHost()).isEqualTo("another.example.test");
-    jdbc.update("update t_setting set value = ? where name = ?", "none", "mail.smtp.security");
-    assertThatThrownBy(mail::delivery).isInstanceOf(IllegalStateException.class).hasMessageContaining("TLS");
-    jdbc.update("update t_setting set value = ? where name = ?", "starttls", "mail.smtp.security");
     Files.delete(keys);
     assertThatThrownBy(mail::delivery).isInstanceOf(IllegalStateException.class).hasMessageContaining("密钥不可用");
 

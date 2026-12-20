@@ -19,15 +19,16 @@ package cn.taketoday.blog.mail;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Map;
 import java.util.Properties;
 
 import cn.taketoday.blog.setting.Setting;
-import cn.taketoday.blog.setting.SettingService;
+import cn.taketoday.blog.setting.SettingValueProvider;
+import cn.taketoday.blog.setting.Settings;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.stereotype.Component;
 
+import static cn.taketoday.blog.setting.Setting.forBoolean;
 import static cn.taketoday.blog.setting.Setting.forEnumeration;
 import static cn.taketoday.blog.setting.Setting.forInteger;
 import static cn.taketoday.blog.setting.Setting.forString;
@@ -39,7 +40,7 @@ import static cn.taketoday.blog.setting.Setting.forString;
  * @since 4.0 2026/12/14
  */
 @Component
-public final class MailSettings {
+public final class MailSettings extends Settings {
 
   public static final String MAIL_FROM_KEY = "mail.from";
 
@@ -69,7 +70,7 @@ public final class MailSettings {
 
   public static final Setting<SmtpSecurity> SECURITY = forEnumeration(SECURITY_KEY, SmtpSecurity.class);
 
-  public static final Setting<String> AUTH = forString(AUTH_KEY);
+  public static final Setting<Boolean> AUTH = forBoolean(AUTH_KEY);
 
   public static final Setting<String> USERNAME = forString(USERNAME_KEY);
 
@@ -81,41 +82,31 @@ public final class MailSettings {
 
   public static final Setting<Integer> TIMEOUT = forInteger(TIMEOUT_KEY);
 
-  private final SettingService settings;
-
-  public MailSettings(SettingService settings) {
-    this.settings = settings;
-  }
-
-  /**
-   * 直接读取指定的邮件设置属性。
-   *
-   * @param setting 设置属性
-   * @param <T> 设置值类型
-   * @return 转换后的设置值；未设置时返回 {@code null}
-   */
-  public <T extends @Nullable Object> T getValue(Setting<T> setting) {
-    return setting.get(settings);
+  public MailSettings(SettingValueProvider settings) {
+    super(settings);
   }
 
   /**
    * 未设置 SMTP 主机时，继续使用部署提供的邮件配置。
    */
   public @Nullable Delivery delivery() {
-    Map<String, String> values = settings.readCurrentValues();
-    String host = text(values, HOST).strip();
+    String host = getValue(HOST);
+    if (host == null) {
+      return null;
+    }
+    host = host.strip();
     if (host.isEmpty()) {
       return null;
     }
 
-    SmtpSecurity security = SECURITY.get(values::get);
-    boolean auth = Boolean.parseBoolean(text(values, AUTH));
-    String username = text(values, USERNAME).strip();
-    String from = text(values, FROM).strip();
-    int port = number(values, PORT);
-    int connectionTimeout = number(values, CONNECTION_TIMEOUT);
-    int writeTimeout = number(values, WRITE_TIMEOUT);
-    int timeout = number(values, TIMEOUT);
+    boolean auth = required(AUTH);
+    SmtpSecurity security = required(SECURITY);
+    String username = optional(USERNAME).orElse("").strip();
+    String from = optional(FROM).orElse("").strip();
+    int port = required(PORT);
+    int connectionTimeout = required(CONNECTION_TIMEOUT);
+    int writeTimeout = required(WRITE_TIMEOUT);
+    int timeout = required(TIMEOUT);
     if (auth) {
       if (security == SmtpSecurity.NONE) {
         throw new IllegalStateException("SMTP 认证要求使用 TLS");
@@ -140,23 +131,10 @@ public final class MailSettings {
     sender.setPort(port);
     if (auth) {
       sender.setUsername(username);
-      sender.setPassword(getValue(PASSWORD));
+      sender.setPassword(required(PASSWORD));
     }
     sender.setJavaMailProperties(properties);
     return new Delivery(sender, from.isEmpty() ? username : from);
-  }
-
-  private static String text(Map<String, String> values, Setting<String> property) {
-    String value = property.get(values::get);
-    return value == null ? "" : value;
-  }
-
-  private static int number(Map<String, String> values, Setting<Integer> property) {
-    Integer value = property.get(values::get);
-    if (value == null) {
-      throw new IllegalStateException("缺少邮件设置: " + property.id());
-    }
-    return value;
   }
 
   public record Delivery(JavaMailSender sender, String from) {

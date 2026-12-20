@@ -55,6 +55,24 @@ public final class Setting<T> {
   }
 
   /**
+   * 创建布尔设置属性。
+   *
+   * @param name 设置键
+   * @return 设置属性
+   */
+  public static Setting<Boolean> forBoolean(String name) {
+    return new Setting<>(name, value -> {
+      if ("true".equals(value)) {
+        return Boolean.TRUE;
+      }
+      if ("false".equals(value)) {
+        return Boolean.FALSE;
+      }
+      throw new IllegalStateException("Unsupported boolean setting value: " + value);
+    });
+  }
+
+  /**
    * 创建整数设置属性。
    *
    * @param name 设置键
