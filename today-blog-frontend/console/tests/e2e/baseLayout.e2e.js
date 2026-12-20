@@ -5,6 +5,7 @@ let pageErrors;
 let unexpectedApi;
 let dashboardArticles;
 let visitGeography;
+let settingUpdates;
 
 beforeEach(async () => {
   authenticated = true;
@@ -12,6 +13,7 @@ beforeEach(async () => {
   unexpectedApi = [];
   dashboardArticles = [];
   visitGeography = { locations: [], unknownPv: 0 };
+  settingUpdates = [];
   await page.setViewport({ width: 1440, height: 1000 });
   await page.setRequestInterception(true);
   page.removeAllListeners('request');
@@ -51,6 +53,10 @@ beforeEach(async () => {
       }
       else if (url.pathname === '/api/console/settings/groups') {
         data = [{ id: 'site', count: 1, name: 'Site', description: '' }];
+      }
+      else if (url.pathname === '/api/console/settings' && request.method() === 'PUT') {
+        settingUpdates.push(JSON.parse(request.postData()));
+        return request.respond({ status: 204 });
       }
       else if (url.pathname === '/api/console/settings') {
         data = [{ name: 'site.copyright', value: 'E2E Copyright', valueType: 'string', open: true }];
@@ -103,6 +109,22 @@ test('system settings renders its table without the React defaultProps warning',
   finally {
     page.off('console', collectWarnings);
   }
+});
+
+test('editing a system setting only submits when Save is clicked', async () => {
+  await open('/system/settings');
+  const edit = await page.waitForXPath('//tr[@data-row-key="site.copyright"]//button[normalize-space(.)="编辑"]');
+  await edit.click();
+
+  const input = '#setting-edit-form input';
+  expect(await page.$eval(input, element => element.value)).toBe('E2E Copyright');
+  expect(settingUpdates).toEqual([]);
+
+  await page.click(input, { clickCount: 3 });
+  await page.type(input, 'Updated copyright');
+  await page.click('button[type="submit"][form="setting-edit-form"]');
+  await page.waitForSelector(input, { hidden: true });
+  expect(settingUpdates).toEqual([{ name: 'site.copyright', value: 'Updated copyright' }]);
 });
 
 test('article list renders and changes table density without deprecated React and Ant Design APIs', async () => {

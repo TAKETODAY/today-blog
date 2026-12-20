@@ -355,15 +355,16 @@ const ConfigManagement: React.FC = () => {
         const disabled = !!editingName || !!savingName || !!restorePreview;
         let editAction = managedLink;
         if (!managedLink && editingName === record.name) {
+          // 避免复用“编辑”按钮，导致同一次点击触发表单提交。
           editAction = <>
-            <Button type="link" size="small" htmlType="submit" form={SETTING_EDIT_FORM_ID}
+            <Button key="save" type="link" size="small" htmlType="submit" form={SETTING_EDIT_FORM_ID}
                     loading={savingName === record.name}>{t('settings.save')}</Button>
             <Button type="link" size="small" disabled={!!savingName}
                     onClick={() => setEditingName(null)}>{t('settings.cancel')}</Button>
           </>;
         }
         else if (!managedLink) {
-          editAction = <Button type="link" size="small" icon={<EditOutlined/>}
+          editAction = <Button key="edit" type="link" size="small" icon={<EditOutlined/>}
                                disabled={disabled || record.valueType === 'bool'}
                                onClick={() => setEditingName(record.name)}>{t('settings.edit')}</Button>;
         }
