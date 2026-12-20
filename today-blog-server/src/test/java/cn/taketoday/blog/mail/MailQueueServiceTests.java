@@ -11,7 +11,6 @@ import java.util.Properties;
 
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ContentProblems;
-import infra.beans.factory.ObjectProvider;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.mail.javamail.MimeMessagePreparator;
@@ -36,10 +35,9 @@ import static org.mockito.Mockito.when;
 class MailQueueServiceTests {
 
   final EntityManager entityManager = mock(EntityManager.class);
-  final ObjectProvider<JavaMailSender> deploymentSender = mock();
   final JavaMailSender sender = mock(JavaMailSender.class);
   final MailSettings settings = mock(MailSettings.class);
-  final MailQueueService queue = new MailQueueService(entityManager, deploymentSender, settings);
+  final MailQueueService queue = new MailQueueService(entityManager, settings);
 
   @Test
   void enqueueStoresRenderedContentWithoutContactingSmtp() {
@@ -52,7 +50,7 @@ class MailQueueServiceTests {
     assertThat(mail.getAttempts()).isZero();
     assertThat(mail.getContent()).isEqualTo("<p>评论已通过</p>");
     assertThat(mail.getSentAt()).isNull();
-    verifyNoInteractions(deploymentSender);
+    verifyNoInteractions(sender);
   }
 
   @Test
@@ -64,7 +62,7 @@ class MailQueueServiceTests {
   @Test
   void failedSmtpAttemptIsRecordedAndCanBeRequeued() {
     Mail mail = pendingMail(1L);
-    when(deploymentSender.getIfAvailable()).thenReturn(sender);
+    when(settings.delivery()).thenReturn(new MailSettings.Delivery(sender, "notify@example.test"));
     when(entityManager.findById(Mail.class, 1L)).thenReturn(mail);
     doThrow(new IllegalStateException("SMTP unavailable")).when(sender).send(any(MimeMessagePreparator.class));
 
@@ -86,7 +84,7 @@ class MailQueueServiceTests {
   @Test
   void successfulSendIsMarkedSent() {
     Mail mail = pendingMail(1L);
-    when(deploymentSender.getIfAvailable()).thenReturn(sender);
+    when(settings.delivery()).thenReturn(new MailSettings.Delivery(sender, "notify@example.test"));
     when(entityManager.findById(Mail.class, 1L)).thenReturn(mail);
 
     queue.sendPending(1L);
@@ -112,13 +110,12 @@ class MailQueueServiceTests {
     var message = new JavaMailSenderImpl().createMimeMessage();
     preparator.getValue().prepare(message);
     assertThat(message.getFrom()).extracting(Object::toString).containsExactly("notify@example.test");
-    verifyNoInteractions(deploymentSender);
   }
 
   @Test
   void unclaimedMailIsNotSentAndNonFailedMailCannotBeRetried() {
     queue.sendPending(1L);
-    verifyNoInteractions(sender, deploymentSender);
+    verifyNoInteractions(sender);
     verify(entityManager).findById(Mail.class, 1L);
 
     Mail sent = pendingMail(2L);
@@ -139,7 +136,7 @@ class MailQueueServiceTests {
             .thenReturn(new Slice<>(List.of(first, second), 1, 20, false));
     when(entityManager.findById(Mail.class, 1L)).thenReturn(first);
     when(entityManager.findById(Mail.class, 2L)).thenReturn(second);
-    when(deploymentSender.getIfAvailable()).thenReturn(sender);
+    when(settings.delivery()).thenReturn(new MailSettings.Delivery(sender, "notify@example.test"));
 
     queue.processPending();
 
@@ -171,31 +168,6 @@ class MailQueueServiceTests {
     verify(sender).send(any(MimeMessagePreparator.class));
     assertThat(mail.getStatus()).isEqualTo(MailStatus.SENT);
     assertThat(mail.getAttempts()).isEqualTo(1);
-  }
-
-  @Test
-  void deploymentSenderRequiresAHostInTheSenderOrSession() {
-    Mail mail = pendingMail(1L);
-    var smtp = spy(new JavaMailSenderImpl());
-    smtp.setHost(" ");
-    doNothing().when(smtp).send(any(MimeMessagePreparator.class));
-    when(deploymentSender.getIfAvailable()).thenReturn(smtp);
-    when(entityManager.findById(Mail.class, 1L)).thenReturn(mail);
-
-    queue.sendPending(1L);
-
-    verify(smtp, never()).send(any(MimeMessagePreparator.class));
-    verify(entityManager, never()).updateById(any(Mail.class), any(PropertyUpdateStrategy.class));
-    assertThat(mail.getStatus()).isEqualTo(MailStatus.PENDING);
-
-    smtp.setHost(null);
-    var properties = new Properties();
-    properties.setProperty("mail.smtp.host", "smtp.example.test");
-    smtp.setJavaMailProperties(properties);
-    queue.sendPending(1L);
-
-    verify(smtp).send(any(MimeMessagePreparator.class));
-    assertThat(mail.getStatus()).isEqualTo(MailStatus.SENT);
   }
 
   @Test

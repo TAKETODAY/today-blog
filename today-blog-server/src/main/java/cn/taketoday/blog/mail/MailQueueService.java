@@ -29,10 +29,6 @@ import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ContentProblems;
 import cn.taketoday.blog.util.StringUtils;
 import cn.taketoday.blog.web.Pagination;
-import infra.beans.factory.ObjectProvider;
-import infra.beans.factory.annotation.Value;
-import infra.mail.javamail.JavaMailSender;
-import infra.mail.javamail.JavaMailSenderImpl;
 import infra.mail.javamail.MimeMessageHelper;
 import infra.persistence.EntityManager;
 import infra.persistence.Pageable;
@@ -45,8 +41,6 @@ import infra.stereotype.Service;
 import infra.transaction.annotation.Transactional;
 import lombok.CustomLog;
 import lombok.RequiredArgsConstructor;
-
-import static cn.taketoday.blog.mail.MailSettings.FROM;
 
 /**
  * 只读取已提交的邮件记录，发送失败后保留记录供管理员重试。
@@ -65,12 +59,7 @@ public class MailQueueService {
 
   private final EntityManager entityManager;
 
-  private final ObjectProvider<JavaMailSender> deploymentSender;
-
   private final MailSettings mailSettings;
-
-  @Value("${mail.from:${mail.username:}}")
-  private String from = "";
 
   @Scheduled(initialDelay = 10000, fixedDelay = 5000)
   public void processPending() {
@@ -126,33 +115,7 @@ public class MailQueueService {
   }
 
   private @Nullable Delivery resolveDelivery() {
-    var delivery = mailSettings.delivery();
-    if (delivery != null) {
-      return delivery;
-    }
-    var sender = deploymentSender.getIfAvailable();
-    if (sender == null || (sender instanceof JavaMailSenderImpl smtp && !hasSmtpHost(smtp))) {
-      return null;
-    }
-    String configuredFrom = mailSettings.getValue(FROM);
-    return new Delivery(sender, StringUtils.hasText(configuredFrom) ? configuredFrom.strip() : from);
-  }
-
-  private static boolean hasSmtpHost(JavaMailSenderImpl sender) {
-    if (StringUtils.hasText(sender.getHost())) {
-      return true;
-    }
-    // JNDI 等部署配置可以在 JavaMail Session 中指定主机。
-    var session = sender.getSession();
-    String protocol = sender.getProtocol();
-    if (protocol == null) {
-      protocol = session.getProperty("mail.transport.protocol");
-    }
-    if (protocol == null) {
-      protocol = JavaMailSenderImpl.DEFAULT_PROTOCOL;
-    }
-    return StringUtils.hasText(session.getProperty("mail." + protocol + ".host"))
-            || StringUtils.hasText(session.getProperty("mail.host"));
+    return mailSettings.delivery();
   }
 
   private void fail(Mail mail, String reason) {

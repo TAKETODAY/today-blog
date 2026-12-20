@@ -31,9 +31,10 @@ public interface SettingValueSource {
   /**
    * 按设置键读取当前生效的值。
    *
-   * @param name 设置键
+   * @param id 设置键
    * @return 设置值；未设置时返回 {@code null}
    */
-  @Nullable String getSettingValue(String name);
+  @Nullable
+  String getSettingValue(String id);
 
 }

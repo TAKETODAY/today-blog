@@ -169,7 +169,7 @@ class SettingServiceTests {
     Files.writeString(keys, "active=test\nkey.test=" + Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[32]) + "\n");
     keyFile = keys.toString();
     var service = startService();
-    var mail = new MailSettings(new SmtpSettingsSource(service));
+    var mail = new MailSettings(service);
     assertThat(mail.delivery()).isNull();
 
     service.changeSecret("mail.smtp.password", "smtp-test-one");
@@ -204,7 +204,7 @@ class SettingServiceTests {
               assertThat(setting.value()).isNull();
               assertThat(setting.configured()).isTrue();
             });
-    var restoredMail = new MailSettings(new SmtpSettingsSource(restored));
+    var restoredMail = new MailSettings(restored);
     assertThat(((JavaMailSenderImpl) restoredMail.delivery().sender()).getPassword())
             .isEqualTo("smtp-test-two");
 

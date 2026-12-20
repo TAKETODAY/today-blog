@@ -135,12 +135,12 @@ public class SettingService implements SettingValueSource {
   /**
    * 按设置键精确读取当前生效的非敏感值。
    *
-   * @param name 设置键，区分大小写
+   * @param id 设置键，区分大小写
    * @return 生效值；键不存在、属于敏感设置或其值为 {@code null} 时返回 {@code null}
    */
   @Override
-  public @Nullable String getSettingValue(String name) {
-    return settingsCache.settingsMap.get(name);
+  public @Nullable String getSettingValue(String id) {
+    return settingsCache.settingsMap.get(id);
   }
 
   /**
@@ -486,39 +486,36 @@ public class SettingService implements SettingValueSource {
     return label != null && label.toLowerCase(Locale.ROOT).contains(search);
   }
 
-  ReadSnapshot readSnapshot(String secretName) {
+  /**
+   * 读取一份设置快照，敏感值在快照使用时才解密。
+   *
+   * @param secretName 用于标识待解密敏感值的设置键
+   * @return 设置快照
+   */
+  public SettingSnapshot readSnapshot(String secretName) {
     SettingDefinition definition = requireSecret(secretName);
     var stored = readSettings();
-    return new ReadSnapshot(mergeValues(stored), definition.name(), storedValue(stored, definition.name()));
-  }
+    Map<String, String> values = mergeValues(stored);
+    String name = definition.name();
+    String encrypted = storedValue(stored, name);
+    return new SettingSnapshot() {
 
-  final class ReadSnapshot {
-
-    private final Map<String, String> values;
-
-    private final String secretName;
-
-    private final @Nullable String stored;
-
-    private ReadSnapshot(Map<String, String> values, String secretName, @Nullable String stored) {
-      this.values = values;
-      this.secretName = secretName;
-      this.stored = stored;
-    }
-
-    @Nullable String value(String name) {
-      return values.get(name);
-    }
-
-    String secret() {
-      if (stored == null) {
-        throw new IllegalStateException("敏感设置尚未设置");
+      @Override
+      public @Nullable String getValue(String id) {
+        return values.get(id);
       }
-      if (!SecretSettingsCipher.hasEnvelope(stored)) {
-        throw new IllegalStateException("敏感设置需要迁移");
+
+      @Override
+      public String secret() {
+        if (encrypted == null) {
+          throw new IllegalStateException("敏感设置尚未设置");
+        }
+        if (!SecretSettingsCipher.hasEnvelope(encrypted)) {
+          throw new IllegalStateException("敏感设置需要迁移");
+        }
+        return cipher().decrypt(name, encrypted);
       }
-      return cipher().decrypt(secretName, stored);
-    }
+    };
   }
 
   // ------------------------------------------------------------------------

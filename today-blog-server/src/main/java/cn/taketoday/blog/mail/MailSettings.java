@@ -22,7 +22,8 @@ import org.jspecify.annotations.Nullable;
 import java.util.Properties;
 
 import cn.taketoday.blog.setting.Setting;
-import cn.taketoday.blog.setting.SmtpSettingsSource;
+import cn.taketoday.blog.setting.SettingService;
+import cn.taketoday.blog.setting.SettingSnapshot;
 import infra.mail.javamail.JavaMailSender;
 import infra.mail.javamail.JavaMailSenderImpl;
 import infra.stereotype.Component;
@@ -76,9 +77,9 @@ public final class MailSettings {
 
   public static final Setting<Integer> TIMEOUT = Setting.integer(TIMEOUT_KEY);
 
-  private final SmtpSettingsSource settings;
+  private final SettingService settings;
 
-  public MailSettings(SmtpSettingsSource settings) {
+  public MailSettings(SettingService settings) {
     this.settings = settings;
   }
 
@@ -89,7 +90,7 @@ public final class MailSettings {
    * @return 设置值；设置不存在或属于敏感设置时返回 {@code null}
    */
   public @Nullable String getValue(String name) {
-    return settings.read().value(name);
+    return settings.readSnapshot(PASSWORD_KEY).getValue(name);
   }
 
   /**
@@ -100,14 +101,14 @@ public final class MailSettings {
    * @return 转换后的设置值；未设置时返回 {@code null}
    */
   public <T extends @Nullable Object> T getValue(Setting<T> setting) {
-    return setting.get(settings.read()::value);
+    return setting.get(settings.readSnapshot(PASSWORD_KEY)::getValue);
   }
 
   /**
    * 未设置 SMTP 主机时，继续使用部署提供的邮件配置。
    */
   public @Nullable Delivery delivery() {
-    var snapshot = settings.read();
+    SettingSnapshot snapshot = settings.readSnapshot(PASSWORD_KEY);
     String host = text(snapshot, HOST).strip();
     if (host.isEmpty()) {
       return null;
@@ -145,19 +146,19 @@ public final class MailSettings {
     sender.setPort(port);
     if (auth) {
       sender.setUsername(username);
-      sender.setPassword(snapshot.password());
+      sender.setPassword(snapshot.secret());
     }
     sender.setJavaMailProperties(properties);
     return new Delivery(sender, from.isEmpty() ? username : from);
   }
 
-  private static String text(SmtpSettingsSource.Snapshot snapshot, Setting<String> property) {
-    String value = property.get(snapshot::value);
+  private static String text(SettingSnapshot snapshot, Setting<String> property) {
+    String value = property.get(snapshot::getValue);
     return value == null ? "" : value;
   }
 
-  private static int number(SmtpSettingsSource.Snapshot snapshot, Setting<Integer> property) {
-    Integer value = property.get(snapshot::value);
+  private static int number(SettingSnapshot snapshot, Setting<Integer> property) {
+    Integer value = property.get(snapshot::getValue);
     if (value == null) {
       throw new IllegalStateException("缺少邮件设置: " + property.id());
     }
