@@ -43,18 +43,6 @@
         }
       },
       {
-        "id": "comment.list.size",
-        "name": "评论分页条数",
-        "defaultValue": 10,
-        "public": true,
-        "description": "预留的评论分页条数，当前文章评论列表不使用此设置。",
-        "valueType": "number",
-        "rules": {
-          "integer": true,
-          "minimum": 1
-        }
-      },
-      {
         "id": "comment.placeholder",
         "name": "评论输入提示",
         "defaultValue": "赶快评论一个吧！",
@@ -69,6 +57,18 @@
         "public": true,
         "description": "是否发送评论邮件通知，包括待审核提醒、审核通过和新回复通知。",
         "valueType": "bool"
+      },
+      {
+        "id": "comment.list.size",
+        "name": "评论分页条数",
+        "defaultValue": 10,
+        "public": true,
+        "description": "预留的评论分页条数，当前文章评论列表不使用此设置。",
+        "valueType": "number",
+        "rules": {
+          "integer": true,
+          "minimum": 1
+        }
       }
     ]
   },
@@ -76,20 +76,6 @@
     "name": "邮件设置",
     "description": "配置站点发信使用的 SMTP 服务。",
     "entries": [
-      {
-        "id": "mail.enable",
-        "name": "站点发信开关",
-        "defaultValue": true,
-        "description": "预留的站点发信开关，当前邮件队列不读取此设置。",
-        "valueType": "bool"
-      },
-      {
-        "id": "mail.from",
-        "name": "默认发件人邮箱",
-        "defaultValue": null,
-        "valueType": "string",
-        "description": "部署邮件发送器使用的发件人邮箱。留空时使用部署配置中的 mail.from 或 mail.username。"
-      },
       {
         "id": "mail.smtp.host",
         "name": "SMTP 服务器地址",
@@ -108,6 +94,43 @@
           "maximum": 65535
         },
         "description": "SMTP 端口，通常 SSL/TLS 使用 465，STARTTLS 使用 587。"
+      },
+      {
+        "id": "mail.smtp.security",
+        "name": "SMTP 加密方式",
+        "defaultValue": "ssl",
+        "valueType": "enum",
+        "enumType": "smtp-security",
+        "description": "SMTP 连接加密方式。"
+      },
+      {
+        "id": "mail.smtp.auth",
+        "name": "SMTP 身份认证",
+        "defaultValue": true,
+        "valueType": "bool",
+        "description": "是否需要 SMTP 认证。"
+      },
+      {
+        "id": "mail.smtp.username",
+        "name": "SMTP 用户名",
+        "defaultValue": null,
+        "valueType": "string",
+        "description": "SMTP 登录用户名，通常为邮箱地址。"
+      },
+      {
+        "id": "mail.smtp.password",
+        "name": "SMTP 密码",
+        "secret": true,
+        "defaultValue": null,
+        "valueType": "string",
+        "description": "SMTP 密码或邮箱授权码。已保存的值不会回显。"
+      },
+      {
+        "id": "mail.from",
+        "name": "默认发件人邮箱",
+        "defaultValue": null,
+        "valueType": "string",
+        "description": "部署邮件发送器使用的发件人邮箱。留空时使用部署配置中的 mail.from 或 mail.username。"
       },
       {
         "id": "mail.smtp.connectiontimeout",
@@ -143,34 +166,11 @@
         "description": "等待 SMTP 服务器响应的超时时间，单位为毫秒。"
       },
       {
-        "id": "mail.smtp.security",
-        "name": "SMTP 加密方式",
-        "defaultValue": "ssl",
-        "valueType": "enum",
-        "enumType": "smtp-security",
-        "description": "SMTP 连接加密方式。"
-      },
-      {
-        "id": "mail.smtp.auth",
-        "name": "SMTP 身份认证",
+        "id": "mail.enable",
+        "name": "站点发信开关",
         "defaultValue": true,
-        "valueType": "bool",
-        "description": "是否需要 SMTP 认证。"
-      },
-      {
-        "id": "mail.smtp.username",
-        "name": "SMTP 用户名",
-        "defaultValue": null,
-        "valueType": "string",
-        "description": "SMTP 登录用户名，通常为邮箱地址。"
-      },
-      {
-        "id": "mail.smtp.password",
-        "name": "SMTP 密码",
-        "secret": true,
-        "defaultValue": null,
-        "valueType": "string",
-        "description": "SMTP 密码或邮箱授权码。已保存的值不会回显。"
+        "description": "预留的站点发信开关，当前邮件队列不读取此设置。",
+        "valueType": "bool"
       }
     ]
   },
@@ -179,19 +179,19 @@
     "description": "站点配置：基本信息、SEO、访问地址、CDN、备案、语言、时区及分页设置。",
     "entries": [
       {
-        "id": "site.cdn",
-        "name": "CDN 地址",
-        "defaultValue": "https://static.taketoday.cn",
+        "id": "site.name",
+        "name": "站点名称",
+        "defaultValue": "TODAY BLOG",
         "public": true,
-        "description": "图片和附件的 CDN 地址前缀。留空时使用原始资源地址。",
+        "description": "用于页面标题和订阅源的站点名称。",
         "valueType": "string"
       },
       {
-        "id": "site.copyright",
-        "name": "版权声明",
-        "defaultValue": "Copyright © TODAY & 2017 - 2026 All Rights Reserved.",
+        "id": "site.subTitle",
+        "name": "站点副标题",
+        "defaultValue": "代码是我心中的一首诗",
         "public": true,
-        "description": "网站页脚显示的版权声明。",
+        "description": "站点副标题，用于默认页面标题和订阅源。",
         "valueType": "string"
       },
       {
@@ -203,6 +203,14 @@
         "valueType": "string"
       },
       {
+        "id": "site.keywords",
+        "name": "站点关键词",
+        "defaultValue": "电子，编程，Java，分享，STM32，51单片机，ARM，海子杨，开源项目.",
+        "public": true,
+        "description": "用于页面 SEO 元数据的默认关键词。",
+        "valueType": "string"
+      },
+      {
         "id": "site.host",
         "name": "网站访问地址",
         "defaultValue": "https://taketoday.cn",
@@ -211,20 +219,29 @@
         "valueType": "string"
       },
       {
-        "id": "site.icp",
-        "name": "ICP备案号",
-        "defaultValue": null,
+        "id": "site.cdn",
+        "name": "CDN 地址",
+        "defaultValue": "https://static.taketoday.cn",
         "public": true,
-        "description": "网站页脚显示的 ICP 备案号。留空则不显示。",
+        "description": "图片和附件的 CDN 地址前缀。留空时使用原始资源地址。",
         "valueType": "string"
       },
       {
-        "id": "site.keywords",
-        "name": "站点关键词",
-        "defaultValue": "电子，编程，Java，分享，STM32，51单片机，ARM，海子杨，开源项目.",
+        "id": "site.locale",
+        "name": "站点默认语言",
+        "defaultValue": "zh-CN",
         "public": true,
-        "description": "用于页面 SEO 元数据的默认关键词。",
-        "valueType": "string"
+        "valueType": "enum",
+        "enumType": "site-language",
+        "description": "站点默认语言（zh-CN 或 en-US）"
+      },
+      {
+        "id": "site.timezone",
+        "name": "站点默认时区",
+        "defaultValue": "Asia/Shanghai",
+        "public": true,
+        "valueType": "string",
+        "description": "站点默认时区（IANA 标识）"
       },
       {
         "id": "site.list.size",
@@ -251,35 +268,19 @@
         }
       },
       {
-        "id": "site.name",
-        "name": "站点名称",
-        "defaultValue": "TODAY BLOG",
+        "id": "site.copyright",
+        "name": "版权声明",
+        "defaultValue": "Copyright © TODAY & 2017 - 2026 All Rights Reserved.",
         "public": true,
-        "description": "用于页面标题和订阅源的站点名称。",
+        "description": "网站页脚显示的版权声明。",
         "valueType": "string"
       },
       {
-        "id": "site.otherFooter",
-        "name": "页脚补充文字",
+        "id": "site.icp",
+        "name": "ICP备案号",
         "defaultValue": null,
         "public": true,
-        "description": "在网站页脚补充显示的文字。",
-        "valueType": "string"
-      },
-      {
-        "id": "site.subTitle",
-        "name": "站点副标题",
-        "defaultValue": "代码是我心中的一首诗",
-        "public": true,
-        "description": "站点副标题，用于默认页面标题和订阅源。",
-        "valueType": "string"
-      },
-      {
-        "id": "site.version",
-        "name": "站点版本标识",
-        "defaultValue": "v3.1",
-        "public": true,
-        "description": "写入 RSS 和 Atom 订阅源生成器字段的版本标识。",
+        "description": "网站页脚显示的 ICP 备案号。留空则不显示。",
         "valueType": "string"
       },
       {
@@ -291,21 +292,20 @@
         "description": "公安备案号（填写完整备案文案，留空则不显示）"
       },
       {
-        "id": "site.locale",
-        "name": "站点默认语言",
-        "defaultValue": "zh-CN",
+        "id": "site.otherFooter",
+        "name": "页脚补充文字",
+        "defaultValue": null,
         "public": true,
-        "valueType": "enum",
-        "enumType": "site-language",
-        "description": "站点默认语言（zh-CN 或 en-US）"
+        "description": "在网站页脚补充显示的文字。",
+        "valueType": "string"
       },
       {
-        "id": "site.timezone",
-        "name": "站点默认时区",
-        "defaultValue": "Asia/Shanghai",
+        "id": "site.version",
+        "name": "站点版本标识",
+        "defaultValue": "v3.1",
         "public": true,
-        "valueType": "string",
-        "description": "站点默认时区（IANA 标识）"
+        "description": "写入 RSS 和 Atom 订阅源生成器字段的版本标识。",
+        "valueType": "string"
       }
     ]
   },

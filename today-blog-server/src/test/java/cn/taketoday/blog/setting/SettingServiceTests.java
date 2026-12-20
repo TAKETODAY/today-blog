@@ -279,9 +279,9 @@ class SettingServiceTests {
   void keepsGroupDeclarationOrderWhenListingAndUpdatingSettings() {
     jdbc.update("insert into t_setting (name, value) values ('mail.zzz', 'old'), ('mail.aaa', 'old')");
     var service = startService();
-    var mailKeys = List.of("mail.enable", "mail.from", "mail.smtp.host", "mail.smtp.port",
-            "mail.smtp.connectiontimeout", "mail.smtp.writetimeout", "mail.smtp.timeout", "mail.smtp.security",
-            "mail.smtp.auth", "mail.smtp.username", "mail.smtp.password", "mail.aaa", "mail.zzz");
+    var mailKeys = List.of("mail.smtp.host", "mail.smtp.port", "mail.smtp.security", "mail.smtp.auth",
+            "mail.smtp.username", "mail.smtp.password", "mail.from", "mail.smtp.connectiontimeout",
+            "mail.smtp.writetimeout", "mail.smtp.timeout", "mail.enable", "mail.aaa", "mail.zzz");
     var smtpKeys = mailKeys.stream().filter(key -> key.startsWith("mail.smtp.")).toList();
 
     assertThat(service.listSettings(null, "mail")).extracting(SettingView::name).containsExactlyElementsOf(mailKeys);
