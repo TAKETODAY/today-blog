@@ -87,10 +87,14 @@ public final class MailSettings extends Settings {
   }
 
   /**
-   * 未设置 SMTP 主机时，继续使用部署提供的邮件配置。
+   * 从同一批生效设置读取 SMTP 配置，未配置主机时返回 {@code null}。
    */
   public @Nullable Delivery delivery() {
-    String host = getValue(HOST);
+    return settings.readConsistently(MailSettings::createDelivery);
+  }
+
+  private static @Nullable Delivery createDelivery(SettingValueProvider values) {
+    String host = HOST.get(values);
     if (host == null) {
       return null;
     }
@@ -99,14 +103,14 @@ public final class MailSettings extends Settings {
       return null;
     }
 
-    boolean auth = required(AUTH);
-    SmtpSecurity security = required(SECURITY);
-    String username = optional(USERNAME).orElse("").strip();
-    String from = optional(FROM).orElse("").strip();
-    int port = required(PORT);
-    int connectionTimeout = required(CONNECTION_TIMEOUT);
-    int writeTimeout = required(WRITE_TIMEOUT);
-    int timeout = required(TIMEOUT);
+    boolean auth = AUTH.required(values);
+    SmtpSecurity security = SECURITY.required(values);
+    String username = USERNAME.optional(values).orElse("").strip();
+    String from = FROM.optional(values).orElse("").strip();
+    int port = PORT.required(values);
+    int connectionTimeout = CONNECTION_TIMEOUT.required(values);
+    int writeTimeout = WRITE_TIMEOUT.required(values);
+    int timeout = TIMEOUT.required(values);
     if (auth) {
       if (security == SmtpSecurity.NONE) {
         throw new IllegalStateException("SMTP 认证要求使用 TLS");
@@ -131,7 +135,7 @@ public final class MailSettings extends Settings {
     sender.setPort(port);
     if (auth) {
       sender.setUsername(username);
-      sender.setPassword(required(PASSWORD));
+      sender.setPassword(PASSWORD.required(values));
     }
     sender.setJavaMailProperties(properties);
     return new Delivery(sender, from.isEmpty() ? username : from);

@@ -1,6 +1,8 @@
-import React, { act } from 'react';
+import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import SettingEditForm, { SETTING_EDIT_FORM_ID } from '@/pages/system/settings/SettingEditForm';
+import ConfirmSettingChanges from '@/pages/system/settings/ConfirmSettingChanges';
+import SettingEditForm, { validateSettingValue } from '@/pages/system/settings/SettingEditForm';
+type SettingDraft = import('@/pages/system/settings/SettingEditForm').SettingDraft;
 type SettingItem = import('@/pages/system/settings/types').SettingItem;
 
 jest.mock('@umijs/max', () => ({ useIntl: require('../../site-intl').getTestIntl }));
@@ -9,7 +11,8 @@ jest.mock('@/services/passkeys', () => ({ supportsPasskeys: () => false, passkey
 describe('SettingEditForm', () => {
   const actEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
   const matchMedia = window.matchMedia;
-  const onSave = jest.fn().mockResolvedValue(undefined);
+  const onChange = jest.fn();
+  const onConfirm = jest.fn();
   const onCancel = jest.fn();
   let container: HTMLDivElement;
   let root = createRoot(document.createElement('div'));
@@ -37,11 +40,18 @@ describe('SettingEditForm', () => {
   });
 
   async function render(setting: SettingItem) {
+    function Editor() {
+      const [draft, setDraft] = useState<SettingDraft>({ setting, value: setting.value });
+      const error = setting.secret ? undefined : validateSettingValue(setting, draft.value ?? '');
+      return <SettingEditForm draft={draft} disabled={false} error={error && '请输入有效的 IANA 时区'}
+                              onChange={next => {
+                                onChange(next);
+                                setDraft(next);
+                              }}/>;
+    }
+
     await act(async () => {
-      root.render(<>
-        <SettingEditForm setting={setting} saving={false} onSave={onSave} onCancel={onCancel}/>
-        <button type="submit" form={SETTING_EDIT_FORM_ID}>保存</button>
-      </>);
+      root.render(<Editor/>);
     });
   }
 
@@ -52,26 +62,18 @@ describe('SettingEditForm', () => {
     });
   }
 
-  async function save() {
-    await act(async () => {
-      container.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
-    });
-  }
-
-  it('submits the inline form from the separate action cell and validates the time zone', async () => {
+  it('keeps the time zone draft editable after an invalid value', async () => {
     await render({ name: 'site.timezone', value: 'Asia/Shanghai', valueType: 'string', description: null, open: true });
     const input = container.querySelector<HTMLInputElement>('input')!;
     await inputValue(input, 'invalid-zone');
-    await save();
-    expect(onSave).not.toHaveBeenCalled();
     expect(container.textContent).toContain('请输入有效的 IANA 时区');
 
     await inputValue(input, 'UTC');
-    await save();
-    expect(onSave).toHaveBeenCalledWith({ value: 'UTC' });
+    expect(container.textContent).not.toContain('请输入有效的 IANA 时区');
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: 'UTC' }));
   });
 
-  it('requires the current password for secret replacement and clears it after submitting', async () => {
+  it('keeps replacement secrets in the row draft and never prefills a saved value', async () => {
     await render({ name: 'mail.smtp.password', value: null, valueType: 'string', description: null, open: false, secret: true, configured: true });
     await act(async () => {
       container.querySelector('[role="combobox"]')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
@@ -80,15 +82,28 @@ describe('SettingEditForm', () => {
       document.querySelector('[title="设置或替换"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
     const replacement = container.querySelector<HTMLInputElement>('input[autocomplete="new-password"]')!;
-    const password = container.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!;
     expect(replacement.value).toBe('');
     await inputValue(replacement, 'replacement');
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ secretAction: 'replace', value: 'replacement' }));
+  });
+
+  it('requires the current password before confirming sensitive draft changes, then clears it', async () => {
+    await act(async () => {
+      root.render(<ConfirmSettingChanges saving={false} onConfirm={onConfirm} onCancel={onCancel}/>);
+    });
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const button = dialog.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!;
+    const password = dialog.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!;
+    const save = () => act(async () => {
+      button.click();
+    });
+
     await save();
-    expect(onSave).not.toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
 
     await inputValue(password, 'current-password');
     await save();
-    expect(onSave).toHaveBeenCalledWith({ secretAction: 'replace', value: 'replacement', password: 'current-password' });
+    expect(onConfirm).toHaveBeenCalledWith('current-password');
     expect(password.value).toBe('');
   });
 });

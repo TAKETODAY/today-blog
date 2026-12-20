@@ -52,14 +52,22 @@ beforeEach(async () => {
         data = { data: [], current: 1, size: 10, total: 0 };
       }
       else if (url.pathname === '/api/console/settings/groups') {
-        data = [{ id: 'site', count: 1, name: 'Site', description: '' }];
+        data = [{ id: 'site', count: 2 }, { id: 'comment', count: 1 }, { id: 'mail', count: 2 }];
       }
-      else if (url.pathname === '/api/console/settings' && request.method() === 'PUT') {
-        settingUpdates.push(JSON.parse(request.postData()));
+      else if (request.method() === 'PUT' && ['/api/console/settings', '/api/console/settings/batch',
+        '/api/console/settings/secret'].includes(url.pathname)) {
+        settingUpdates.push({ path: url.pathname, body: JSON.parse(request.postData()) });
         return request.respond({ status: 204 });
       }
       else if (url.pathname === '/api/console/settings') {
-        data = [{ name: 'site.copyright', value: 'E2E Copyright', valueType: 'string', open: true }];
+        const group = url.searchParams.get('group');
+        data = [
+          { name: 'site.copyright', value: 'E2E Copyright', valueType: 'string', open: true },
+          { name: 'site.name', value: 'E2E Site', valueType: 'string', open: true },
+          { name: 'comment.check', value: 'true', valueType: 'bool', open: true },
+          { name: 'mail.smtp.host', value: '', valueType: 'string', open: false },
+          { name: 'mail.smtp.password', secret: true, configured: true, valueType: 'string', open: false },
+        ].filter(setting => !group || setting.name.startsWith(`${group}.`));
       }
       else if (url.pathname === '/api/console/categories') {
         data = [];
@@ -111,20 +119,80 @@ test('system settings renders its table without the React defaultProps warning',
   }
 });
 
-test('editing a system setting only submits when Save is clicked', async () => {
-  await open('/system/settings');
-  const edit = await page.waitForXPath('//tr[@data-row-key="site.copyright"]//button[normalize-space(.)="编辑"]');
-  await edit.click();
+async function clickSettingAction(name, label) {
+  const button = await page.waitForXPath(`//tr[@data-row-key="${name}"]//button[translate(normalize-space(.), " ", "")="${label}"]`);
+  await button.click();
+}
 
-  const input = '#setting-edit-form input';
+async function changeSettingText(name, value) {
+  const input = `tr[data-row-key="${name}"] input`;
+  await page.click(input, { clickCount: 3 });
+  await page.type(input, value);
+}
+
+async function saveAllSettings() {
+  const button = await page.waitForXPath('//button[normalize-space(.)="一键保存" and not(@disabled)]', { visible: true });
+  await button.click();
+}
+
+test('edits multiple rows and saves changes across groups in one request', async () => {
+  await open('/system/settings');
+  await clickSettingAction('site.copyright', '编辑');
+  await clickSettingAction('site.name', '编辑');
+
+  const input = 'tr[data-row-key="site.copyright"] input';
   expect(await page.$eval(input, element => element.value)).toBe('E2E Copyright');
   expect(settingUpdates).toEqual([]);
+  await changeSettingText('site.copyright', 'Updated copyright');
+  await changeSettingText('site.name', 'Discarded site name');
+  await clickSettingAction('site.name', '取消');
 
-  await page.click(input, { clickCount: 3 });
-  await page.type(input, 'Updated copyright');
-  await page.click('button[type="submit"][form="setting-edit-form"]');
-  await page.waitForSelector(input, { hidden: true });
-  expect(settingUpdates).toEqual([{ name: 'site.copyright', value: 'Updated copyright' }]);
+  const comment = await page.waitForXPath('//*[@role="tab"][contains(normalize-space(.), "评论")]');
+  await comment.click();
+  const toggle = await page.waitForSelector('tr[data-row-key="comment.check"] button[role="switch"]');
+  await toggle.click();
+  expect(settingUpdates).toEqual([]);
+
+  await saveAllSettings();
+  await page.waitForXPath('//tr[@data-row-key="comment.check"]//button[normalize-space(.)="编辑"]');
+  expect(settingUpdates).toEqual([{
+    path: '/api/console/settings/batch',
+    body: { 'site.copyright': 'Updated copyright', 'comment.check': 'false' },
+  }]);
+});
+
+test('submits ordinary and sensitive changes together after identity confirmation', async () => {
+  const confirmationValue = 'fixture confirmation value';
+  await open('/system/settings?group=mail');
+  await clickSettingAction('mail.smtp.host', '编辑');
+  await changeSettingText('mail.smtp.host', 'smtp.example.test');
+  await clickSettingAction('mail.smtp.password', '编辑');
+  const action = 'tr[data-row-key="mail.smtp.password"] input[role="combobox"]';
+  await page.focus(action);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForSelector(`${action}[aria-expanded="true"]`);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('input[autocomplete="new-password"]', { visible: true });
+  await page.type('input[autocomplete="new-password"]', 'smtp-test-value');
+
+  await saveAllSettings();
+  const confirmation = 'input[autocomplete="current-password"]';
+  await page.waitForSelector(confirmation, { visible: true });
+  expect(settingUpdates).toEqual([]);
+  await page.type(confirmation, confirmationValue);
+  await saveAllSettings();
+  await page.waitForSelector(confirmation, { hidden: true });
+  expect(settingUpdates).toEqual([{
+    path: '/api/console/settings/secret',
+    body: {
+      batch: {
+        changes: { 'mail.smtp.host': 'smtp.example.test' },
+        secrets: { 'mail.smtp.password': { action: 'replace', value: 'smtp-test-value' } },
+      },
+      password: confirmationValue,
+    },
+  }]);
 });
 
 test('article list renders and changes table density without deprecated React and Ant Design APIs', async () => {

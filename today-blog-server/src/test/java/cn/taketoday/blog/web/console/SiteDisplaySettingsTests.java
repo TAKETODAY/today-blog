@@ -18,12 +18,14 @@
 package cn.taketoday.blog.web.console;
 
 import java.util.List;
+import java.util.Map;
 
 import cn.taketoday.blog.config.BlogConfig;
 import cn.taketoday.blog.config.BlogLocaleResolver;
 import cn.taketoday.blog.config.CommentConfig;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.setting.SettingView;
+import cn.taketoday.blog.util.ObjectUtils;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
 import infra.core.env.ConfigurableEnvironment;
@@ -155,12 +157,42 @@ class SiteDisplaySettingsTests {
 
   @Test
   void rejectsSmtpHostWithoutCredentialsAndKeepsPreviousValue() {
+    String original = settings.getSettingValue("mail.smtp.host");
     var response = update("mail.smtp.host", "smtp.example.test", "en-US").assertThat().hasStatus(400)
             .hasHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PROBLEM_JSON.toString()).bodyJson();
     response.extractingPath("$.code").isEqualTo("request.invalid");
     response.extractingPath("$.detail")
             .isEqualTo("Enter a username and a password or app password when SMTP authentication is enabled.");
-    assertThat(settings.getSettingValue("mail.smtp.host")).isEmpty();
+    assertThat(settings.getSettingValue("mail.smtp.host")).isEqualTo(original);
+  }
+
+  @Test
+  void updatesSettingsAcrossGroupsAndLeavesAllValuesIntactOnValidationFailure() {
+    String originalName = settings.getSettingValue("site.name");
+    String originalCheck = settings.getSettingValue("comment.check");
+    String updatedCheck = Boolean.toString(!Boolean.parseBoolean(originalCheck));
+    try {
+      updateBatch(Map.of("site.name", "Batch name", "comment.check", "invalid")).assertThat().hasStatus(400);
+      assertThat(settings.getSettingValue("site.name")).isEqualTo(originalName);
+      assertThat(settings.getSettingValue("comment.check")).isEqualTo(originalCheck);
+
+      updateBatch(Map.of("site.name", "Batch name", "comment.check", updatedCheck)).assertThat().hasStatus(204);
+      assertThat(blogConfig.name).isEqualTo("Batch name");
+      assertThat(commentConfig.isCheck()).isEqualTo(Boolean.parseBoolean(updatedCheck));
+    }
+    finally {
+      settings.update(Map.of("site.name", originalName, "comment.check", originalCheck));
+    }
+  }
+
+  @Test
+  void rejectsSecretsAndDedicatedSettingsInAnOrdinaryBatch() {
+    String original = settings.getSettingValue("site.name");
+    for (String name : List.of("mail.smtp.password", "auth.passkey.enabled", "frontend.cache.presets",
+            "maintenance.upgrade.healthTimeoutSeconds", "unknown.setting")) {
+      updateBatch(Map.of("site.name", "Must not be saved", name, "blocked")).assertThat().hasStatus(400);
+      assertThat(settings.getSettingValue("site.name")).isEqualTo(original);
+    }
   }
 
   @Test
@@ -240,6 +272,11 @@ class SiteDisplaySettingsTests {
 
   private MockMvcTester.MockMvcRequestBuilder update(String name, String value) {
     return update(name, value, "site");
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder updateBatch(Map<String, String> changes) {
+    return mvc.put().uri("/api/console/settings/batch").contentType(MediaType.APPLICATION_JSON)
+            .content(ObjectUtils.getSharedMapper().writeValueAsString(changes));
   }
 
   private MockMvcTester.MockMvcRequestBuilder restoreDefault(String name, String currentValue, String defaultValue) {

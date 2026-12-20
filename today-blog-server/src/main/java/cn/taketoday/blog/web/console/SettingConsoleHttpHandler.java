@@ -24,21 +24,23 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
-import cn.taketoday.blog.config.embedded.FrontendCacheSettings;
 import cn.taketoday.blog.log.Logging;
-import cn.taketoday.blog.maintenance.upgrade.UpgradeSettingService;
-import cn.taketoday.blog.passkey.PasskeySettings;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.setting.ConsoleSettingAccess;
 import cn.taketoday.blog.setting.SettingGroup;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.setting.SettingView;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
+import infra.http.HttpStatus;
+import infra.http.MediaType;
 import infra.web.annotation.GET;
 import infra.web.annotation.PUT;
 import infra.web.annotation.RequestBody;
 import infra.web.annotation.RequestMapping;
+import infra.web.annotation.ResponseStatus;
 import infra.web.annotation.RestController;
 
 /**
@@ -78,8 +80,19 @@ class SettingConsoleHttpHandler {
     if (name == null || value == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
-    requireGeneralSetting(name);
+    ConsoleSettingAccess.requireGeneralSetting(name);
     settingService.update(name, value);
+  }
+
+  @PUT(path = "/batch", consumes = MediaType.APPLICATION_JSON_VALUE)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Logging(title = "批量更新系统设置", content = "更新: #{#changes.keySet()}")
+  public void updateBatch(@RequestBody Map<String, @Nullable String> changes) {
+    if (changes.isEmpty()) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
+    changes.keySet().forEach(ConsoleSettingAccess::requireGeneralSetting);
+    settingService.update(changes);
   }
 
   @PUT("/default")
@@ -89,16 +102,8 @@ class SettingConsoleHttpHandler {
     if (name == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
-    requireGeneralSetting(name);
+    ConsoleSettingAccess.requireGeneralSetting(name);
     settingService.restoreDefault(name, setting.currentValue(), setting.defaultValue());
-  }
-
-  private static void requireGeneralSetting(String name) {
-    // 专用配置只能通过对应的设置接口修改。
-    if (PasskeySettings.isManagedSetting(name) || UpgradeSettingService.isManagedSetting(name)
-            || FrontendCacheSettings.isManagedSetting(name)) {
-      throw new ProblemException(CommonProblems.INVALID_REQUEST);
-    }
   }
 
   @JsonIgnoreProperties(ignoreUnknown = true)

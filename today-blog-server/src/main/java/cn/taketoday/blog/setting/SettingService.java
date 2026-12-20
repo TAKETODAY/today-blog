@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Function;
 
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.problem.CommonProblems;
@@ -158,6 +159,11 @@ public class SettingService implements SettingValueProvider {
     return settingsCache.settingsMap.get(id);
   }
 
+  @Override
+  public synchronized <T> @Nullable T readConsistently(Function<SettingValueProvider, @Nullable T> reader) {
+    return reader.apply(this);
+  }
+
   /**
    * 查询设置项，使用简体中文显示枚举选项。
    *
@@ -277,6 +283,16 @@ public class SettingService implements SettingValueProvider {
   }
 
   private Snapshot saveSettings(Map<String, @Nullable String> settings, Snapshot current, boolean allowNull) {
+    var proposed = proposeSettings(settings, current, allowNull);
+    validateChanges(settings.keySet(), proposed);
+    writeSettings(settings);
+    return proposed;
+  }
+
+  private Snapshot proposeSettings(Map<String, @Nullable String> settings, Snapshot current, boolean allowNull) {
+    if (settings.isEmpty()) {
+      return current;
+    }
     var values = new TreeMap<>(current.values());
     for (var entry : settings.entrySet()) {
       String name = entry.getKey();
@@ -291,10 +307,11 @@ public class SettingService implements SettingValueProvider {
       validateValue(name, value);
       values.put(name, value);
     }
-    var proposed = new Snapshot(Collections.unmodifiableMap(values), current.configured());
-    validateChanges(settings.keySet(), proposed);
+    return new Snapshot(Collections.unmodifiableMap(values), current.configured());
+  }
+
+  private void writeSettings(Map<String, @Nullable String> settings) {
     settings.forEach((name, value) -> updateStoredSetting(new SettingEntity(name, value)));
-    return proposed;
   }
 
   SettingDefinition requireSecret(String name) {
@@ -306,43 +323,68 @@ public class SettingService implements SettingValueProvider {
   }
 
   /**
-   * 保存已通过后台身份确认的敏感设置；null 表示显式清除。
+   * 在同一个事务内校验并保存普通设置及已通过身份确认的敏感设置。
+   * 敏感设置的值为 {@code null} 时表示显式清除。
    */
-  synchronized void changeSecret(String name, @Nullable String value) {
-    SettingDefinition definition = requireSecret(name);
-    if (value != null) {
-      if (value.isEmpty() || value.length() > SecretSettingsCipher.MAX_VALUE_BYTES
-              || value.getBytes(StandardCharsets.UTF_8).length > SecretSettingsCipher.MAX_VALUE_BYTES) {
-        throw new ProblemException(CommonProblems.INVALID_REQUEST);
-      }
-      definition.rules().validate(name, definition.valueType(), value);
-      validateValue(name, value);
-    }
+  synchronized void updateWithSecrets(Map<String, @Nullable String> settings, Map<String, @Nullable String> secrets) {
+    secrets.forEach(this::validateSecretValue);
     snapshot = transaction.execute(status -> {
-      var stored = readSettings();
+      var stored = readSettingsForUpdate();
       Set<String> configured = configuredSecrets(stored);
-      if (value == null) {
-        configured.remove(name);
-      }
-      else {
-        configured.add(name);
-      }
-      validateChanges(Set.of(name), snapshot(stored, configured));
-      String encrypted = null;
-      if (value != null) {
-        try {
-          encrypted = cipher().encrypt(name, value);
+      for (var entry : secrets.entrySet()) {
+        if (entry.getValue() == null) {
+          configured.remove(entry.getKey());
         }
-        catch (IllegalStateException ex) {
-          throw ProblemException.of(CommonProblems.INTERNAL_ERROR, "setting.secret.unavailable");
+        else {
+          configured.add(entry.getKey());
         }
       }
-      var saved = new SettingEntity(name, encrypted);
-      updateStoredSetting(saved);
-      stored.put(name, saved);
-      return snapshot(stored, configured);
+      var proposed = proposeSettings(settings, snapshot(stored, configured), false);
+      var names = new HashSet<>(settings.keySet());
+      names.addAll(secrets.keySet());
+      validateChanges(names, proposed);
+      var encrypted = encryptSecrets(secrets);
+      writeSettings(settings);
+      writeSettings(encrypted);
+      return proposed;
     });
     onUpdate();
+  }
+
+  private void validateSecretValue(String name, @Nullable String value) {
+    SettingDefinition definition = requireSecret(name);
+    if (value == null) {
+      return;
+    }
+    if (value.isEmpty() || value.length() > SecretSettingsCipher.MAX_VALUE_BYTES
+            || value.getBytes(StandardCharsets.UTF_8).length > SecretSettingsCipher.MAX_VALUE_BYTES) {
+      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+    }
+    definition.rules().validate(name, definition.valueType(), value);
+    validateValue(name, value);
+  }
+
+  private Map<String, @Nullable String> encryptSecrets(Map<String, @Nullable String> secrets) {
+    var encrypted = new TreeMap<String, @Nullable String>();
+    try {
+      SecretSettingsCipher cipher = null;
+      for (var entry : secrets.entrySet()) {
+        String value = entry.getValue();
+        if (value == null) {
+          encrypted.put(entry.getKey(), null);
+        }
+        else {
+          if (cipher == null) {
+            cipher = cipher();
+          }
+          encrypted.put(entry.getKey(), cipher.encrypt(entry.getKey(), value));
+        }
+      }
+    }
+    catch (IllegalStateException ex) {
+      throw ProblemException.of(CommonProblems.INTERNAL_ERROR, "setting.secret.unavailable");
+    }
+    return encrypted;
   }
 
   private void updateStoredSetting(SettingEntity setting) {
@@ -397,10 +439,6 @@ public class SettingService implements SettingValueProvider {
       }
     }
     return snapshot(stored, configuredSecrets(stored));
-  }
-
-  private Map<String, SettingEntity> readSettings() {
-    return indexSettings(entityManager.find(SettingEntity.class));
   }
 
   private Map<String, SettingEntity> readSettingsForUpdate() {

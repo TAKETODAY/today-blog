@@ -23,11 +23,15 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 
 import cn.taketoday.blog.passkey.PasskeyService;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import cn.taketoday.blog.util.ObjectUtils;
 import cn.taketoday.blog.web.interceptor.RequestLimit;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import cn.taketoday.blog.web.security.AuthenticationResolver;
@@ -47,7 +51,7 @@ import infra.web.annotation.RestController;
 import lombok.CustomLog;
 
 /**
- * 将当前博主的身份确认限定在一次敏感设置写入。
+ * 将当前博主的身份确认限定在一次设置提交，提交可以包含多项敏感和非敏感设置。
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/17
@@ -74,8 +78,8 @@ class SecretSettingHttpHandler {
   @RequestLimit(count = 10, unit = TimeUnit.MINUTES, authentication = true)
   public ResponseEntity<String> options(@RequestBody Change form, ServerHttpExchange request) {
     Session session = browser(request);
-    validate(form.name(), form.action(), form.value());
-    String options = passkeys.startConfirmation(session, origin(request), purpose(form.name(), form.action(), form.value()));
+    var changes = validate(form.name(), form.action(), form.value(), form.batch());
+    String options = passkeys.startConfirmation(session, origin(request), purpose(changes));
     return options == null ? ResponseEntity.noContent().build() : ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(options);
   }
 
@@ -84,7 +88,7 @@ class SecretSettingHttpHandler {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void update(@RequestBody ConfirmedChange form, ServerHttpExchange request) {
     Session session = browser(request);
-    validate(form.name(), form.action(), form.value());
+    var changes = validate(form.name(), form.action(), form.value(), form.batch());
     if ((form.password() == null) == (form.assertion() == null)) {
       throw invalid();
     }
@@ -95,10 +99,10 @@ class SecretSettingHttpHandler {
       passkeys.confirmPassword(session, form.password());
     }
     else {
-      passkeys.confirmPasskey(session, origin(request), purpose(form.name(), form.action(), form.value()), form.assertion());
+      passkeys.confirmPasskey(session, origin(request), purpose(changes), form.assertion());
     }
-    settings.changeSecret(form.name(), form.value());
-    log.info("博主更新敏感设置 [{}]，操作: {}", form.name(), form.action());
+    settings.updateWithSecrets(changes.values(), changes.secrets());
+    log.info("博主更新设置，敏感设置键: {}，普通设置键: {}", changes.secrets().keySet(), changes.values().keySet());
   }
 
   private Session browser(ServerHttpExchange request) {
@@ -123,22 +127,63 @@ class SecretSettingHttpHandler {
     return origin;
   }
 
-  private void validate(@Nullable String name, @Nullable String action, @Nullable String value) {
-    if (name == null || name.length() > 255 || (!"replace".equals(action) && !"clear".equals(action))) {
+  private ValidatedChanges validate(@Nullable String name, @Nullable String action, @Nullable String value,
+          @Nullable Batch batch) {
+    if (batch == null) {
+      if (name == null) {
+        throw invalid();
+      }
+      batch = new Batch(Map.of(), Map.of(name, new SecretChange(action, value)));
+    }
+    else if (name != null || action != null || value != null) {
       throw invalid();
     }
-    settings.requireSecret(name);
-    if (("clear".equals(action) && value != null) || ("replace".equals(action)
-            && (value == null || value.isEmpty() || value.length() > SecretSettingsCipher.MAX_VALUE_BYTES
-            || value.getBytes(StandardCharsets.UTF_8).length > SecretSettingsCipher.MAX_VALUE_BYTES))) {
+    if (batch.changes() == null || batch.secrets() == null || batch.secrets().isEmpty()) {
       throw invalid();
     }
+
+    var secrets = new TreeMap<String, @Nullable String>();
+    for (var entry : batch.secrets().entrySet()) {
+      String key = entry.getKey();
+      var change = entry.getValue();
+      ConsoleSettingAccess.requireGeneralSetting(key);
+      if (key.length() > 255 || change == null) {
+        throw invalid();
+      }
+      settings.requireSecret(key);
+      secrets.put(key, secretValue(change));
+    }
+    for (var entry : batch.changes().entrySet()) {
+      String key = entry.getKey();
+      ConsoleSettingAccess.requireGeneralSetting(key);
+      if (entry.getValue() == null || secrets.containsKey(key)) {
+        throw invalid();
+      }
+    }
+    return new ValidatedChanges(batch.changes(), secrets);
   }
 
-  private static String purpose(String name, String action, @Nullable String value) {
+  private static @Nullable String secretValue(SecretChange change) {
+    String value = change.value();
+    if ("clear".equals(change.action()) && value == null) {
+      return null;
+    }
+    if ("replace".equals(change.action()) && value != null && !value.isEmpty()
+            && value.length() <= SecretSettingsCipher.MAX_VALUE_BYTES
+            && value.getBytes(StandardCharsets.UTF_8).length <= SecretSettingsCipher.MAX_VALUE_BYTES) {
+      return value;
+    }
+    throw invalid();
+  }
+
+  private static String purpose(ValidatedChanges changes) {
+    // 对设置键排序后，将同一次身份确认绑定到整批变更。
+    var secrets = new TreeMap<String, String>();
+    changes.secrets().forEach((key, value) -> secrets.put(key, value == null ? "" : value));
+    var payload = ObjectUtils.getSharedMapper().writeValueAsBytes(List.of(new TreeMap<>(changes.values()), secrets));
     try {
-      byte[] digest = MessageDigest.getInstance("SHA-256").digest((value == null ? "" : value).getBytes(StandardCharsets.UTF_8));
-      return "setting:" + action + ':' + name + ':' + Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+      byte[] digest = MessageDigest.getInstance("SHA-256").digest(payload);
+      return "setting-batch:" + Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
     }
     catch (NoSuchAlgorithmException ex) {
       throw new IllegalStateException("SHA-256 不可用", ex);
@@ -149,7 +194,8 @@ class SecretSettingHttpHandler {
     return new ProblemException(CommonProblems.INVALID_REQUEST);
   }
 
-  record Change(@Nullable String name, @Nullable String action, @Nullable String value) {
+  record Change(@Nullable String name, @Nullable String action, @Nullable String value,
+          @Nullable Batch batch) {
 
     @Override
     public String toString() {
@@ -158,11 +204,35 @@ class SecretSettingHttpHandler {
   }
 
   record ConfirmedChange(@Nullable String name, @Nullable String action, @Nullable String value,
-          @Nullable String password, @Nullable String assertion) {
+          @Nullable Batch batch, @Nullable String password, @Nullable String assertion) {
 
     @Override
     public String toString() {
       return "ConfirmedSecretSettingChange";
+    }
+  }
+
+  record Batch(@Nullable Map<String, @Nullable String> changes, @Nullable Map<String, @Nullable SecretChange> secrets) {
+
+    @Override
+    public String toString() {
+      return "SecretSettingBatch";
+    }
+  }
+
+  record SecretChange(@Nullable String action, @Nullable String value) {
+
+    @Override
+    public String toString() {
+      return "SecretChange";
+    }
+  }
+
+  private record ValidatedChanges(Map<String, @Nullable String> values, Map<String, @Nullable String> secrets) {
+
+    @Override
+    public String toString() {
+      return "ValidatedSettingChanges";
     }
   }
 }

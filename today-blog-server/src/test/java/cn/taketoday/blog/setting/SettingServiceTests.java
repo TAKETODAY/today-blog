@@ -27,6 +27,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -172,9 +173,9 @@ class SettingServiceTests {
     var mail = new MailSettings(service);
     assertThat(mail.delivery()).isNull();
 
-    service.changeSecret("mail.smtp.password", "smtp-test-one");
-    service.update(Map.of("mail.smtp.host", "smtp.example.test", "mail.smtp.port", "587",
-            "mail.smtp.security", "starttls", "mail.smtp.username", "blog@example.test"));
+    service.updateWithSecrets(Map.of("mail.smtp.host", "smtp.example.test", "mail.smtp.port", "587",
+            "mail.smtp.security", "starttls", "mail.smtp.username", "blog@example.test"),
+            Map.of("mail.smtp.password", "smtp-test-one"));
     var delivery = mail.delivery();
     var sender = (JavaMailSenderImpl) delivery.sender();
     assertThat(sender.getHost()).isEqualTo("smtp.example.test");
@@ -187,9 +188,13 @@ class SettingServiceTests {
     assertThatThrownBy(() -> service.update(Map.of("mail.smtp.port", "65536"))).isInstanceOf(ProblemException.class);
     assertThatThrownBy(() -> service.update(Map.of("mail.smtp.security", "none")))
             .isInstanceOf(ProblemException.class);
+    String previousSecret = entities.findById(SettingEntity.class, "mail.smtp.password").getValue();
+    assertThatThrownBy(() -> service.updateWithSecrets(Map.of("mail.smtp.security", "none"),
+            Map.of("mail.smtp.password", "rejected-fixture"))).isInstanceOf(ProblemException.class);
+    assertThat(service.getSettingValue("mail.smtp.security")).isEqualTo("starttls");
+    assertThat(entities.findById(SettingEntity.class, "mail.smtp.password").getValue()).isEqualTo(previousSecret);
 
-    service.update(Map.of("mail.from", "notify@example.test"));
-    service.changeSecret("mail.smtp.password", "smtp-test-two");
+    service.updateWithSecrets(Map.of("mail.from", "notify@example.test"), Map.of("mail.smtp.password", "smtp-test-two"));
     String stored = entities.findById(SettingEntity.class, "mail.smtp.password").getValue();
     assertThat(stored).startsWith("enc:v1:test:").doesNotContain("smtp-test-two");
     assertThat(mail.delivery().from()).isEqualTo("notify@example.test");
@@ -211,11 +216,14 @@ class SettingServiceTests {
     service.update(Map.of("mail.smtp.host", "another.example.test"));
     assertThat(((JavaMailSenderImpl) mail.delivery().sender()).getHost()).isEqualTo("another.example.test");
     Files.delete(keys);
+    assertThatThrownBy(() -> service.updateWithSecrets(Map.of("mail.smtp.host", "failed.example.test"),
+            Map.of("mail.smtp.password", "rejected-fixture"))).isInstanceOf(ProblemException.class);
+    assertThat(service.getSettingValue("mail.smtp.host")).isEqualTo("another.example.test");
+    assertThat(entities.findById(SettingEntity.class, "mail.smtp.host").getValue()).isEqualTo("another.example.test");
     assertThatThrownBy(mail::delivery).isInstanceOf(IllegalStateException.class).hasMessageContaining("密钥不可用");
 
-    service.update(Map.of("mail.smtp.host", ""));
+    service.updateWithSecrets(Map.of("mail.smtp.host", ""), Collections.singletonMap("mail.smtp.password", null));
     assertThat(mail.delivery()).isNull();
-    service.changeSecret("mail.smtp.password", null);
     assertThat(entities.findById(SettingEntity.class, "mail.smtp.password").getValue()).isNull();
   }
 

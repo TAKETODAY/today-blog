@@ -32,12 +32,12 @@ import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECGenParameterSpec;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
 import cn.taketoday.blog.config.LoginSessions;
 import cn.taketoday.blog.mail.Mail;
@@ -46,7 +46,6 @@ import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.BloggerService;
 import cn.taketoday.blog.setting.SettingService;
-import cn.taketoday.blog.setting.SettingView;
 import cn.taketoday.blog.util.PasswordEncoder;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
@@ -113,8 +112,11 @@ class PasskeyHttpHandlerTests {
 
   @BeforeEach
   void configureSiteBlogger() {
-    originalSettings = settingService.settings().stream().filter(setting -> SETTING_NAMES.contains(setting.name()))
-            .collect(Collectors.toMap(SettingView::name, SettingView::value));
+    originalSettings = new HashMap<>();
+    var snapshot = settingService.getSettingsMap();
+    for (String name : SETTING_NAMES) {
+      originalSettings.put(name, snapshot.get(name));
+    }
     settings.save(true, "localhost", ORIGIN);
     Blogger blogger = bloggers.getBlogger();
     blogger.setName("Passkey owner");
@@ -126,7 +128,16 @@ class PasskeyHttpHandlerTests {
 
   @AfterEach
   void restoreSettings() {
-    settingService.update(originalSettings);
+    var nonNullSettings = new HashMap<String, String>();
+    originalSettings.forEach((name, value) -> {
+      if (value == null) {
+        settingService.restoreDefault(name, settingService.getSettingValue(name), null);
+      }
+      else {
+        nonNullSettings.put(name, value);
+      }
+    });
+    settingService.update(nonNullSettings);
   }
 
   @Test
@@ -455,9 +466,21 @@ class PasskeyHttpHandlerTests {
     secretUpdate(endpoint, session, confirmed).assertThat().hasStatus(204);
     secretUpdate(endpoint, session, confirmed).assertThat().hasStatus(401);
 
-    String password = "{\"name\":\"mail.smtp.password\",\"action\":\"clear\",\"password\":\"backup password\"}";
-    secretUpdate(endpoint, session, password.replace("backup password", "wrong password")).assertThat().hasStatus(400);
-    secretUpdate(endpoint, session, password).assertThat().hasStatus(204);
+    String originalName = settingService.getSettingValue("site.name");
+    var batch = Map.of("changes", Map.of("site.name", "Confirmed site name"),
+            "secrets", Map.of("mail.smtp.password", Map.of("action", "clear")));
+    try {
+      String rejected = mapper.writeValueAsString(Map.of("batch", batch, "password", "wrong password"));
+      secretUpdate(endpoint, session, rejected).assertThat().hasStatus(400);
+      assertThat(settingService.getSettingValue("site.name")).isEqualTo(originalName);
+
+      String accepted = mapper.writeValueAsString(Map.of("batch", batch, "password", "backup password"));
+      secretUpdate(endpoint, session, accepted).assertThat().hasStatus(204);
+      assertThat(settingService.getSettingValue("site.name")).isEqualTo("Confirmed site name");
+    }
+    finally {
+      settingService.update("site.name", originalName);
+    }
   }
 
   private MockMvcTester.MockMvcRequestBuilder secretOptions(String endpoint, String session, String body) {

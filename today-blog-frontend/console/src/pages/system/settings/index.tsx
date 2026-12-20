@@ -3,8 +3,10 @@ import { PageContainer } from '@ant-design/pro-layout';
 import { Alert, Button, Descriptions, Grid, Input, message, Modal, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
-import { queryGroups, querySettings, restoreDefaultSetting, updateSecretSetting, updateSetting } from './service';
-import SettingEditForm, { SETTING_EDIT_FORM_ID, SettingChange } from './SettingEditForm';
+import { queryGroups, querySettings, restoreDefaultSetting, updateSettings, updateSettingsWithSecrets } from './service';
+import SettingEditForm, { serializeSettingValue, validateSettingValue } from './SettingEditForm';
+import type { SettingDraft } from './SettingEditForm';
+import ConfirmSettingChanges from './ConfirmSettingChanges';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
 import { SettingGroup, SettingItem } from './types';
 import { applySiteSettings } from '@/utils/site-display';
@@ -12,9 +14,12 @@ import { useSiteTranslation } from '@/utils/use-site-translation';
 import { showHttpErrorMessage } from '@/utils/error-handler';
 import { SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
 import ColumnResizeHandle from './ColumnResizeHandle';
-import { SMTP_PREFIX } from './mailSettings';
 
 type SettingsColumn = ProColumns<SettingItem> & { key: string; width: number; title: string };
+type SettingsBatch = {
+  changes: Record<string, string>;
+  secrets: Record<string, { action: 'replace' | 'clear'; value?: string }>;
+};
 
 const groupOrder = ['site', 'article', 'comment', 'auth', 'mail', 'upload', 'frontend', 'maintenance'];
 const DEFAULT_GROUP = 'site';
@@ -61,9 +66,11 @@ const groupRank = (group: string) => {
 
 const ConfigManagement: React.FC = () => {
   const actionRef = useRef<ActionType>()
-  const [editingName, setEditingName] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState(new Map<string, SettingDraft>());
+  const [draftErrors, setDraftErrors] = useState(new Map<string, string>());
+  const [pendingBatch, setPendingBatch] = useState<SettingsBatch | null>(null);
   const [restorePreview, setRestorePreview] = useState<SettingItem | null>(null);
-  const [savingName, setSavingName] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [groups, setGroups] = useState<SettingGroup[]>([]);
   const { pathname, search, hash } = useLocation();
@@ -80,9 +87,7 @@ const ConfigManagement: React.FC = () => {
     && !groups.some(item => item.id === requestedGroup);
   const group = (!invalidGroup && requestedGroup) || defaultGroup;
 
-  useEffect(() => {
-    setEditingName(null);
-  }, [group, name]);
+  const actionsDisabled = saving || !!restorePreview || !!pendingBatch;
 
   const selectGroup = useCallback((nextGroup: string, replace = false) => {
     const params = new URLSearchParams(search);
@@ -162,39 +167,113 @@ const ConfigManagement: React.FC = () => {
     await actionRef.current?.reload()
   }, [])
 
-  const handleSave = async (record: SettingItem, change: SettingChange) => {
+  const updateDraft = (settingName: string, draft?: SettingDraft) => {
+    if (savingRef.current) {
+      return;
+    }
+    setDrafts(current => {
+      const next = new Map(current);
+      if (draft) {
+        next.set(settingName, draft);
+      }
+      else {
+        next.delete(settingName);
+      }
+      return next;
+    });
+    setDraftErrors(current => {
+      if (!current.has(settingName)) {
+        return current;
+      }
+      const next = new Map(current);
+      next.delete(settingName);
+      return next;
+    });
+  };
+
+  const changedDrafts = Array.from(drafts.values()).filter(draft => {
+    const { setting, value, secretAction } = draft;
+    return setting.secret
+      ? secretAction === 'replace' || secretAction === 'clear'
+      : serializeSettingValue(setting, value) !== serializeSettingValue(setting, setting.value);
+  });
+
+  const saveBatch = async (batch: SettingsBatch, password?: string) => {
     if (savingRef.current) {
       return;
     }
     savingRef.current = true;
-    setSavingName(record.name);
+    setSaving(true);
     try {
-      if ('secretAction' in change) {
-        const saved = await updateSecretSetting({
-          name: record.name, action: change.secretAction, value: change.value,
-        }, change.password);
+      if (Object.keys(batch.secrets).length) {
+        const saved = await updateSettingsWithSecrets(batch, password);
         if (!saved) {
           message.error(t('settings.secret.passkeyUnavailable'));
           return;
         }
-      } else {
-        await updateSetting({ name: record.name, value: change.value });
-        if (record.name === SITE_LOCALE || record.name === SITE_TIME_ZONE) {
-          applySiteSettings({ [record.name]: change.value });
-        }
       }
+      else {
+        await updateSettings(batch.changes);
+      }
+      const siteChanges = Object.entries(batch.changes).filter(([key]) => key === SITE_LOCALE || key === SITE_TIME_ZONE);
+      if (siteChanges.length) {
+        applySiteSettings(Object.fromEntries(siteChanges));
+      }
+      setDrafts(new Map());
+      setDraftErrors(new Map());
+      setPendingBatch(null);
       message.success(t('settings.saved'));
-      setEditingName(null);
       await reload();
     }
     catch (error) {
-      const fallback = record.secret ? 'settings.secret.saveFailed'
-        : record.name.startsWith(SMTP_PREFIX) ? 'settings.smtp.saveFailed' : 'settings.saveFailed';
-      showHttpErrorMessage(error, t(fallback));
+      showHttpErrorMessage(error, t('settings.saveFailed'));
     }
     finally {
       savingRef.current = false;
-      setSavingName(null);
+      setSaving(false);
+    }
+  };
+
+  const handleSaveAll = () => {
+    if (actionsDisabled || savingRef.current || !changedDrafts.length) {
+      return;
+    }
+    const changes = new Map<string, string>();
+    const secrets = new Map<string, SettingsBatch['secrets'][string]>();
+    const errors = new Map<string, string>();
+    for (const { setting, value, secretAction } of changedDrafts) {
+      if (setting.secret) {
+        if (secretAction === 'replace' && !value) {
+          errors.set(setting.name, t('settings.enterAValue'));
+        }
+        else if (secretAction === 'replace' || secretAction === 'clear') {
+          secrets.set(setting.name, { action: secretAction, value: secretAction === 'replace' ? value ?? undefined : undefined });
+        }
+      }
+      else {
+        const next = serializeSettingValue(setting, value);
+        const error = validateSettingValue(setting, next);
+        if (error) {
+          errors.set(setting.name, t(error));
+        }
+        else {
+          changes.set(setting.name, next);
+        }
+      }
+    }
+    setDraftErrors(errors);
+    if (errors.size) {
+      const first = changedDrafts.find(({ setting }) => errors.has(setting.name))!.setting;
+      message.error(t('settings.batchInvalid', { name: first.label || first.name, error: errors.get(first.name) }));
+      return;
+    }
+
+    const batch = { changes: Object.fromEntries(changes), secrets: Object.fromEntries(secrets) };
+    if (secrets.size) {
+      setPendingBatch(batch);
+    }
+    else {
+      void saveBatch(batch);
     }
   };
 
@@ -204,7 +283,7 @@ const ConfigManagement: React.FC = () => {
     }
     const { name, value, defaultValue } = restorePreview;
     savingRef.current = true;
-    setSavingName(name);
+    setSaving(true);
     try {
       await restoreDefaultSetting({ name, currentValue: value ?? null, defaultValue: defaultValue ?? null });
       if (defaultValue != null && (name === SITE_LOCALE || name === SITE_TIME_ZONE)) {
@@ -223,7 +302,7 @@ const ConfigManagement: React.FC = () => {
     }
     finally {
       savingRef.current = false;
-      setSavingName(null);
+      setSaving(false);
     }
   };
 
@@ -302,23 +381,24 @@ const ConfigManagement: React.FC = () => {
       ellipsis: true,
       hideInSearch: true,
       render: (_, record) => {
-        if (editingName === record.name) {
-          return <SettingEditForm key={record.name} setting={record} saving={savingName === record.name}
-                                  onSave={change => handleSave(record, change)} onCancel={() => setEditingName(null)}/>;
-        }
-        if (record.secret) {
-          return <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>;
-        }
+        const draft = drafts.get(record.name);
         if (isPasskeySetting(record.name)) {
           return <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text>;
         }
-        if (record.valueType === 'bool') {
-          return <Switch checked={record.value === 'true'} loading={savingName === record.name}
-                         disabled={!!editingName || !!savingName || !!restorePreview
+        if (!record.secret && record.valueType === 'bool') {
+          return <Switch checked={(draft?.value ?? record.value) === 'true'}
+                         disabled={actionsDisabled
                            || record.name.startsWith(UPGRADE_PREFIX) || record.name === FRONTEND_CACHE_PRESETS}
                          aria-label={record.label || record.name}
                          checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}
-                         onChange={checked => handleSave(record, { value: String(checked) })}/>;
+                         onChange={checked => updateDraft(record.name, { setting: draft?.setting ?? record, value: String(checked) })}/>;
+        }
+        if (draft) {
+          return <SettingEditForm draft={draft} disabled={actionsDisabled} error={draftErrors.get(record.name)}
+                                  onChange={next => updateDraft(record.name, next)}/>;
+        }
+        if (record.secret) {
+          return <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>;
         }
         return <span>{record.value || <Tag>N/A</Tag>}</span>;
       },
@@ -352,28 +432,25 @@ const ConfigManagement: React.FC = () => {
           disabledReason = t('settings.alreadyDefault');
         }
 
-        const disabled = !!editingName || !!savingName || !!restorePreview;
+        const editing = drafts.has(record.name);
         let editAction = managedLink;
-        if (!managedLink && editingName === record.name) {
-          // 避免复用“编辑”按钮，导致同一次点击触发表单提交。
-          editAction = <>
-            <Button key="save" type="link" size="small" htmlType="submit" form={SETTING_EDIT_FORM_ID}
-                    loading={savingName === record.name}>{t('settings.save')}</Button>
-            <Button type="link" size="small" disabled={!!savingName}
-                    onClick={() => setEditingName(null)}>{t('settings.cancel')}</Button>
-          </>;
+        if (!managedLink && editing) {
+          editAction = <Button key="cancel" type="link" size="small" disabled={actionsDisabled}
+                               onClick={() => updateDraft(record.name)}>{t('settings.cancel')}</Button>;
         }
         else if (!managedLink) {
           editAction = <Button key="edit" type="link" size="small" icon={<EditOutlined/>}
-                               disabled={disabled || record.valueType === 'bool'}
-                               onClick={() => setEditingName(record.name)}>{t('settings.edit')}</Button>;
+                               disabled={actionsDisabled || (!record.secret && record.valueType === 'bool')}
+                               onClick={() => updateDraft(record.name, {
+                                 setting: record, value: record.secret ? null : record.value ?? null,
+                               })}>{t('settings.edit')}</Button>;
         }
 
         return <Space size={4} wrap>
           {editAction}
           <Tooltip title={disabledReason}>
             <span>
-              <Button type="link" size="small" disabled={disabled || !!disabledReason}
+              <Button type="link" size="small" disabled={actionsDisabled || editing || !!disabledReason}
                       onClick={() => setRestorePreview(record)}>{t('settings.restoreDefault')}</Button>
             </span>
           </Tooltip>
@@ -441,6 +518,14 @@ const ConfigManagement: React.FC = () => {
         params={name ? { name } : { group }}
         pagination={false}
         search={false}
+        toolBarRender={() => [
+          changedDrafts.length > 0 && <Typography.Text key="count" type="secondary">
+            {t('settings.unsavedCount', { count: changedDrafts.length })}
+          </Typography.Text>,
+          <Button key="save-all" type="primary" disabled={actionsDisabled || !changedDrafts.length}
+                  htmlType="button" loading={saving && !restorePreview && !pendingBatch}
+                  onClick={handleSaveAll}>{t('settings.saveAll')}</Button>,
+        ]}
         columns={resizableColumns}
         tableLayout="fixed"
         scroll={{ x: resizableColumns.reduce((total, column) => total + column.width, 0) }}
@@ -452,8 +537,8 @@ const ConfigManagement: React.FC = () => {
                  setRestorePreview(null);
                }
              }}
-             confirmLoading={!!savingName} cancelButtonProps={{ disabled: !!savingName }}
-             closable={!savingName} keyboard={!savingName} maskClosable={false}>
+             confirmLoading={saving} cancelButtonProps={{ disabled: saving }}
+             closable={!saving} keyboard={!saving} maskClosable={false}>
         {restorePreview && preview && <Descriptions title={restorePreview.label || restorePreview.name} column={1} size="small" bordered>
           <Descriptions.Item label={t('settings.currentValue')}>
             <span style={previewStyle}>
@@ -471,6 +556,12 @@ const ConfigManagement: React.FC = () => {
           </Descriptions.Item>
         </Descriptions>}
       </Modal>
+      {pendingBatch && <ConfirmSettingChanges saving={saving} onConfirm={password => void saveBatch(pendingBatch, password)}
+                                            onCancel={() => {
+                                              if (!savingRef.current) {
+                                                setPendingBatch(null);
+                                              }
+                                            }}/>}
 
     </PageContainer>
   );

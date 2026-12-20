@@ -19,6 +19,8 @@ package cn.taketoday.blog.setting;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Function;
+
 /**
  * 当前生效设置明文值的读取接口，隔离设置属性与具体设置服务的实现。
  *
@@ -39,5 +41,12 @@ public interface SettingValueProvider {
    */
   @Nullable
   String getSettingValue(String id);
+
+  /**
+   * 在一次配置读取中使用同一批生效值。可变的设置源需要在读取期间阻止并发更新。
+   */
+  default <T> @Nullable T readConsistently(Function<SettingValueProvider, @Nullable T> reader) {
+    return reader.apply(this);
+  }
 
 }
