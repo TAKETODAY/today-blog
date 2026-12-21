@@ -20,11 +20,12 @@ package cn.taketoday.blog.setting;
 /**
  * 设置枚举返回给前端的选项。
  *
+ * @param name 枚举常量的声明名
  * @param value 选项值
  * @param label 选项标签
  * @param description 选项说明
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/20
  */
-public record SettingOption(String value, String label, String description) {
+public record SettingOption(String name, String value, String label, String description) {
 }

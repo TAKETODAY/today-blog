@@ -40,7 +40,9 @@ import cn.taketoday.blog.service.Queries;
 import infra.beans.BeanMetadata;
 import infra.beans.BeanProperty;
 import infra.beans.factory.BeanFactory;
+import infra.beans.factory.annotation.Qualifier;
 import infra.context.ApplicationEventPublisher;
+import infra.context.MessageSource;
 import infra.context.annotation.ImportRuntimeHints;
 import infra.core.env.ConfigurableEnvironment;
 import infra.lang.Unmodifiable;
@@ -90,6 +92,8 @@ public class SettingService implements SettingValueProvider {
 
   private final ApplicationEventPublisher eventPublisher;
 
+  private final MessageSource messages;
+
   private final SettingsCache settingsCache = new SettingsCache();
 
   private volatile Snapshot snapshot;
@@ -103,15 +107,18 @@ public class SettingService implements SettingValueProvider {
    * @param entityManager 用于读取和保存数据库中的设置
    * @param transactionManager 用于独立提交设置更新的事务管理器
    * @param policies 设置值及跨设置项约束的校验策略
+   * @param messages 设置选项的消息源
    */
   public SettingService(BeanFactory beanFactory, ConfigurableEnvironment environment, ApplicationEventPublisher eventPublisher,
-          EntityManager entityManager, PlatformTransactionManager transactionManager, List<SettingPolicy> policies) {
+          EntityManager entityManager, PlatformTransactionManager transactionManager, List<SettingPolicy> policies,
+          @Qualifier(SettingMessageSourceConfiguration.BEAN_NAME) MessageSource messages) {
     this.beanFactory = beanFactory;
     this.environment = environment;
     // 密钥文件路径仅从部署配置读取。
     this.keyFile = environment.getProperty("settings.secret.key-file");
     this.policies = List.copyOf(policies);
     this.eventPublisher = eventPublisher;
+    this.messages = messages;
     this.entityManager = entityManager;
     this.transaction = new TransactionTemplate(transactionManager);
     // 配置独立提交，避免外层业务回滚后内存仍保留未提交的设置。
@@ -524,11 +531,17 @@ public class SettingService implements SettingValueProvider {
     }
     String enumType = definition.enumType();
     List<SettingOption> options = enumType == null ? List.of()
-            : SettingEnumType.choices(enumType).stream().map(choice -> choice.asOption(locale)).toList();
+            : SettingEnumType.choices(enumType).stream().map(choice -> settingOption(choice, locale)).toList();
     return new SettingView(name, value, isPublic(definition), definition.secret(),
             definition.secret() ? configured.contains(name) : null, definition.label(), definition.description(), definition.valueType(),
             definition.rules().allowedValues(), enumType, options,
             !definition.secret(), definition.secret() ? null : definition.defaultValue());
+  }
+
+  private SettingOption settingOption(SettingEnumerable<String> enumerable, Locale locale) {
+    String messageId = enumerable.getMessageId();
+    return new SettingOption(enumerable.name(), enumerable.getValue(), messages.getMessage(messageId, null, locale),
+            messages.getMessage(messageId + ".description", null, locale));
   }
 
   private void onUpdate() {

@@ -302,6 +302,6 @@ class SettingServiceTests {
     when(environment.getProperty("settings.secret.key-file")).thenReturn(keyFile);
     ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     return new SettingService(beans, environment, publisher, entities, transactions,
-            List.of(new MailSettingPolicy(), new SiteDisplaySettingPolicy()));
+            List.of(new MailSettingPolicy(), new SiteDisplaySettingPolicy()), SettingMessageSourceConfiguration.settingMessageSource());
   }
 }

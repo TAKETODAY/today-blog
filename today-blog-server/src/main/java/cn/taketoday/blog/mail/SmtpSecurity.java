@@ -19,12 +19,7 @@ package cn.taketoday.blog.mail;
 
 import org.jspecify.annotations.Nullable;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Locale;
-
 import cn.taketoday.blog.setting.SettingEnumerable;
-import cn.taketoday.blog.setting.SettingOption;
-import infra.context.support.ResourceBundleMessageSource;
 import infra.lang.Enumerable;
 import infra.util.Assert;
 
@@ -36,24 +31,19 @@ import infra.util.Assert;
  */
 public enum SmtpSecurity implements SettingEnumerable<String> {
 
-  SSL("ssl"),
+  SSL("ssl", "smtp.security.implicit-tls"),
 
-  STARTTLS("starttls"),
+  STARTTLS("starttls", "smtp.security.starttls"),
 
-  NONE("none");
-
-  private static final ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
-
-  static {
-    messages.setBasename("i18n.settings.smtp-security");
-    messages.setDefaultCharset(StandardCharsets.UTF_8);
-    messages.setFallbackToSystemLocale(false);
-  }
+  NONE("none", "smtp.security.none");
 
   private final String value;
 
-  SmtpSecurity(String value) {
+  private final String messageId;
+
+  SmtpSecurity(String value, String messageId) {
     this.value = value;
+    this.messageId = messageId;
   }
 
   @Override
@@ -62,10 +52,8 @@ public enum SmtpSecurity implements SettingEnumerable<String> {
   }
 
   @Override
-  public SettingOption asOption(Locale locale) {
-    return new SettingOption(value,
-            messages.getMessage(value + ".label", null, locale),
-            messages.getMessage(value + ".description", null, locale));
+  public String getMessageId() {
+    return messageId;
   }
 
   static SmtpSecurity fromValue(@Nullable String value) {

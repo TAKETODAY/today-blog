@@ -117,11 +117,14 @@ class SiteDisplaySettingsTests {
   @Test
   void exposesDeclaredEnumOptionsAndRejectsClientOverrides() {
     var locale = mvc.get().uri("/api/console/settings?group=site&name=locale")
+            .header(BlogLocaleResolver.LOCALE_HEADER, "en-US")
             .assertThat().hasStatusOk().bodyJson();
     locale.extractingPath("$[0].valueType").isEqualTo("enum");
     locale.extractingPath("$[0].allowedValues").isEqualTo(List.of("zh-CN", "en-US"));
     locale.extractingPath("$[0].enumType").isEqualTo("site-language");
+    locale.extractingPath("$[0].enumOptions[*].name").isEqualTo(List.of("SIMPLIFIED_CHINESE", "ENGLISH"));
     locale.extractingPath("$[0].enumOptions[*].value").isEqualTo(List.of("zh-CN", "en-US"));
+    locale.extractingPath("$[0].enumOptions[0].description").isEqualTo("Display the interface in Simplified Chinese.");
     locale.extractingPath("$[0].description").isEqualTo("站点默认语言（zh-CN 或 en-US）");
     locale.doesNotHavePath("$[0].updateAt");
 
@@ -131,6 +134,8 @@ class SiteDisplaySettingsTests {
     security.extractingPath("$[0].valueType").isEqualTo("enum");
     security.extractingPath("$[0].allowedValues").isEqualTo(List.of("ssl", "starttls", "none"));
     security.extractingPath("$[0].enumType").isEqualTo("smtp-security");
+    security.extractingPath("$[0].enumOptions[*].name").isEqualTo(List.of("SSL", "STARTTLS", "NONE"));
+    security.extractingPath("$[0].enumOptions[0].description").isEqualTo("Use TLS from the start of the connection.");
     security.extractingPath("$[0].enumOptions[2].label").isEqualTo("No encryption");
     security.extractingPath("$[0].enumOptions[2].description")
             .isEqualTo("Connect to the SMTP server without encryption.");

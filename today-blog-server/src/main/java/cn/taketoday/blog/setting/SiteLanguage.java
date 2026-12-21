@@ -24,29 +24,25 @@ import java.util.Locale;
 /**
  * 站点界面和响应支持的语言。
  *
- *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/15
  */
 public enum SiteLanguage implements SettingEnumerable<String> {
 
-  SIMPLIFIED_CHINESE("zh-CN", Locale.SIMPLIFIED_CHINESE, "简体中文", "以简体中文显示界面。", "Display the interface in Simplified Chinese."),
+  SIMPLIFIED_CHINESE("zh-CN", Locale.SIMPLIFIED_CHINESE, "site.language.simplified-chinese"),
 
-  ENGLISH("en-US", Locale.ENGLISH, "English", "以英语显示界面。", "Display the interface in English.");
+  ENGLISH("en-US", Locale.ENGLISH, "site.language.english");
 
   private final String value;
 
   private final Locale locale;
 
-  private final SettingOption chinese;
+  private final String messageId;
 
-  private final SettingOption english;
-
-  SiteLanguage(String value, Locale locale, String label, String description, String englishDescription) {
+  SiteLanguage(String value, Locale locale, String messageId) {
     this.value = value;
     this.locale = locale;
-    this.chinese = new SettingOption(value, label, description);
-    this.english = new SettingOption(value, label, englishDescription);
+    this.messageId = messageId;
   }
 
   @Override
@@ -55,13 +51,14 @@ public enum SiteLanguage implements SettingEnumerable<String> {
   }
 
   @Override
-  public SettingOption asOption(Locale locale) {
-    return "en".equals(locale.getLanguage()) ? english : chinese;
+  public String getMessageId() {
+    return messageId;
   }
 
   public static @Nullable Locale resolve(@Nullable String value) {
     for (SiteLanguage language : values()) {
-      if (language.value.equalsIgnoreCase(value) || language.locale.getLanguage().equalsIgnoreCase(value)) {
+      if (language.value.equalsIgnoreCase(value)
+              || language.locale.getLanguage().equalsIgnoreCase(value)) {
         return language.locale;
       }
     }

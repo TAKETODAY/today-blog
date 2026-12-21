@@ -276,7 +276,6 @@ final class SettingDefinitions {
     @Override
     public void registerHints(RuntimeHints hints, @Nullable ClassLoader classLoader) {
       hints.resources().registerPattern(DEFINITIONS);
-      hints.resources().registerResourceBundle("i18n.settings.smtp-security");
       hints.reflection().registerType(SettingsDocument.class, MemberCategory.INVOKE_DECLARED_CONSTRUCTORS, MemberCategory.INVOKE_DECLARED_METHODS);
       for (Class<?> type : List.of(GroupDocument.class, EntryDocument.class, SettingValueRules.Document.class)) {
         hints.reflection().registerType(type, MemberCategory.INVOKE_DECLARED_CONSTRUCTORS,

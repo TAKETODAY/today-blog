@@ -8,6 +8,7 @@ export interface SettingGroup {
 }
 
 export interface SettingEnumOption {
+  name: string;
   value: string;
   label: string;
   description: string;

@@ -17,15 +17,22 @@
 
 package cn.taketoday.blog.setting;
 
-import java.util.Locale;
-
 import infra.lang.Enumerable;
 
 /**
+ * 可作为设置选项的枚举，为选项提供保存值和本地化消息标识。
+ *
+ * @param <T> 设置值的类型
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/20
  */
 public interface SettingEnumerable<T> extends Enumerable<T> {
 
-  SettingOption asOption(Locale locale);
+  /**
+   * 返回选项的本地化消息标识。标签直接使用该标识查询，说明使用该标识加上 {@code .description} 后缀查询。
+   * 例如，标识为 {@code smtp.security.none} 时，说明的消息键为 {@code smtp.security.none.description}。
+   *
+   * @return 独立于枚举常量名和保存值的消息标识
+   */
+  String getMessageId();
 }
