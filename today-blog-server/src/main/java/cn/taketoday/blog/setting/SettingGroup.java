@@ -17,21 +17,31 @@
 
 package cn.taketoday.blog.setting;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import java.util.List;
+
 /**
- * 设置项按命名空间分组后的摘要。分组及其设置项数量在启动时确定，
- * 不随运行时的设置更新而变化。
+ * 启动时加载的设置分组，包含按声明顺序排列的设置定义。
+ * 对外序列化时只提供分组摘要。
  *
  * @param id 分组标识，即设置键中第一个点号前的命名空间；{@code "."} 表示无命名空间
- * @param count 分组内的设置项数量
- * @param name 分组显示名称；未定义时使用分组标识
- * @param description 分组描述；未定义时为空字符串
+ * @param name 分组显示名称
+ * @param description 分组描述
+ * @param entries 不可修改的设置定义列表
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/15
  */
-public record SettingGroup(String id, int count, String name, String description) {
+public record SettingGroup(String id, String name, String description, @JsonIgnore List<SettingDefinition> entries) {
 
-  public SettingGroup withCount(int count) {
-    return new SettingGroup(id, count, name, description);
+  public SettingGroup {
+    entries = List.copyOf(entries);
+  }
+
+  @JsonProperty("count")
+  public int count() {
+    return entries.size();
   }
 
 }

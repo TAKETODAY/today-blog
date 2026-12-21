@@ -208,9 +208,10 @@ public class SettingService implements SettingValueProvider {
     if (!StringUtils.hasText(group)) {
       return keys;
     }
-    var declared = definitions.entries().stream().map(SettingDefinition::name);
-    var legacy = keys.filter(key -> definitions.find(key) == null);
-    return Stream.concat(declared, legacy).filter(key -> group.equals(SettingDefinitions.settingGroup(key)));
+    var declared = definitions.entries(group).stream().map(SettingDefinition::name);
+    var legacy = keys.filter(key -> group.equals(SettingDefinitions.settingGroup(key)))
+            .filter(key -> definitions.find(key) == null);
+    return Stream.concat(declared, legacy);
   }
 
   /**

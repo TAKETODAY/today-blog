@@ -53,6 +53,8 @@ class SettingDefinitionsTests {
     assertThat(definitions.find("maintenance.upgrade.backupTimeoutSeconds"))
             .extracting(SettingDefinition::defaultValue).isEqualTo("600");
     assertThat(definitions.groups()).extracting(SettingGroup::id).contains("site", "maintenance");
+    assertThat(definitions.entries("maintenance")).extracting(SettingDefinition::name)
+            .contains("maintenance.upgrade.backupTimeoutSeconds").doesNotContain("site.timezone");
   }
 
   @Test
@@ -75,6 +77,9 @@ class SettingDefinitionsTests {
                 "name": "站点",
                 "description": "站点设置"
               },
+              "mail": {"entries": [
+                {"id": "mail.from", "name": "发件人", "valueType": "string", "defaultValue": ""}
+              ]},
               "$schema": "settings.schema.json"
             }
             """);
@@ -87,7 +92,11 @@ class SettingDefinitionsTests {
     SettingDefinitions definitions = load(first, second);
 
     assertThat(definitions.entries()).extracting(SettingDefinition::name)
+            .containsExactly("site.cache.rate", "site.Enabled", "mail.from", "site.token");
+    assertThat(definitions.entries("site")).extracting(SettingDefinition::name)
             .containsExactly("site.cache.rate", "site.Enabled", "site.token");
+    assertThat(definitions.entries("SITE")).isEmpty();
+    assertThat(definitions.entries("unknown")).isEmpty();
     assertThat(definitions.find("site.cache.rate"))
             .extracting(SettingDefinition::defaultValue, SettingDefinition::label)
             .containsExactly("0.1234567890123456789010", "缓存比率");
@@ -96,7 +105,13 @@ class SettingDefinitionsTests {
     assertThat(definitions.find("site.enabled")).isNull();
     assertThat(definitions.findDeclared("SITE.ENABLED")).isSameAs(enabled);
     assertThat(definitions.findSecret("SITE.TOKEN")).extracting(SettingDefinition::label).isEqualTo("令牌");
-    assertThat(definitions.groups()).containsExactly(new SettingGroup("site", 3, "站点", "站点设置"));
+    assertThat(definitions.groups()).extracting(SettingGroup::id).containsExactly("site", "mail");
+    assertThat(definitions.groups()).first().satisfies(group -> {
+      assertThat(group.name()).isEqualTo("站点");
+      assertThat(group.description()).isEqualTo("站点设置");
+      assertThat(group.count()).isEqualTo(3);
+      assertThat(group.entries()).isSameAs(definitions.entries("site"));
+    });
   }
 
   @Test

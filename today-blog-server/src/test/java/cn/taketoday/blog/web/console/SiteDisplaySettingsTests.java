@@ -92,6 +92,7 @@ class SiteDisplaySettingsTests {
     groups.extractingPath("$[?(@.id == 'mail')].description")
             .isEqualTo(List.of("配置站点发信使用的 SMTP 服务。"));
     groups.extractingPath("$[*].group").isEqualTo(List.of());
+    groups.extractingPath("$[*].entries").isEqualTo(List.of());
     mvc.get().uri("/api/console/settings?group=comment&name=timezone").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
   }

@@ -28,7 +28,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,7 +66,9 @@ final class SettingDefinitions {
 
   private final List<SettingDefinition> entries;
 
-  private final List<SettingGroup> settingGroups;
+  private final List<SettingGroup> groups;
+
+  private final Map<String, SettingGroup> groupsById;
 
   SettingDefinitions(PatternResourceLoader resourceLoader) {
     try {
@@ -99,7 +100,8 @@ final class SettingDefinitions {
       }
 
       this.entries = List.copyOf(entries);
-      this.settingGroups = List.copyOf(groups.values());
+      this.groups = List.copyOf(groups.values());
+      this.groupsById = Map.copyOf(groups);
     }
     catch (IOException ex) {
       throw new UncheckedIOException("Cannot load " + DEFINITIONS, ex);
@@ -107,10 +109,21 @@ final class SettingDefinitions {
   }
 
   public List<SettingGroup> groups() {
-    return settingGroups;
+    return groups;
   }
 
-  public Collection<SettingDefinition> entries() {
+  /**
+   * 按声明顺序返回指定分组的设置定义。
+   *
+   * @param group 分组键，区分大小写
+   * @return 不可修改的定义列表；分组不存在时返回空列表
+   */
+  public List<SettingDefinition> entries(String group) {
+    SettingGroup definition = groupsById.get(group);
+    return definition == null ? List.of() : definition.entries();
+  }
+
+  public List<SettingDefinition> entries() {
     return entries;
   }
 
@@ -142,19 +155,19 @@ final class SettingDefinitions {
     for (var entry : document.groups.entrySet()) {
       String group = entry.getKey();
       GroupDocument definition = entry.getValue();
-      List<EntryDocument> groupEntries = definition.entries();
-      for (EntryDocument setting : groupEntries) {
-        entries.add(mergeDefinition(group, setting, resource));
+      SettingGroup previous = groups.get(group);
+      var groupEntries = new ArrayList<SettingDefinition>();
+      if (previous != null) {
+        groupEntries.addAll(previous.entries());
       }
-
-      SettingGroup settingGroup = groups.get(group);
-      if (settingGroup == null) {
-        settingGroup = new SettingGroup(group, groupEntries.size(), definition.name(), definition.description());
+      for (EntryDocument setting : definition.entries()) {
+        SettingDefinition merged = mergeDefinition(group, setting, resource);
+        entries.add(merged);
+        groupEntries.add(merged);
       }
-      else {
-        settingGroup = settingGroup.withCount(settingGroup.count() + groupEntries.size());
-      }
-      groups.put(group, settingGroup);
+      String name = previous == null ? definition.name() : previous.name();
+      String description = previous == null ? definition.description() : previous.description();
+      groups.put(group, new SettingGroup(group, name, description, groupEntries));
     }
   }
 
