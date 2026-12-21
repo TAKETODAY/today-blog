@@ -295,7 +295,7 @@ const ConfigManagement: React.FC = () => {
     savingRef.current = true;
     setSaving(true);
     try {
-      await restoreDefaultSetting({ name: id, currentValue: value ?? null, defaultValue: defaultValue ?? null });
+      await restoreDefaultSetting({ id, currentValue: value ?? null, defaultValue: defaultValue ?? null });
       if (defaultValue != null && (id === SITE_LOCALE || id === SITE_TIME_ZONE)) {
         applySiteSettings({ [id]: defaultValue });
       }

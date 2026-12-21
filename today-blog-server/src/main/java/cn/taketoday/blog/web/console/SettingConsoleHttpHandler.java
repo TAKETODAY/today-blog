@@ -88,15 +88,15 @@ class SettingConsoleHttpHandler {
   }
 
   @PUT
-  @Logging(title = "更新系统设置", content = "更新: #{#setting.name}")
+  @Logging(title = "更新系统设置", content = "更新: #{#setting.id}")
   public void update(@RequestBody SettingUpdate setting) {
-    String name = setting.name();
+    String id = setting.id();
     String value = setting.value();
-    if (name == null || value == null) {
+    if (id == null || value == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
-    ConsoleSettingAccess.requireGeneralSetting(name);
-    settingService.update(name, value);
+    ConsoleSettingAccess.requireGeneralSetting(id);
+    settingService.update(id, value);
   }
 
   @PUT(path = "/batch", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -111,21 +111,21 @@ class SettingConsoleHttpHandler {
   }
 
   @PUT("/default")
-  @Logging(title = "恢复系统设置默认值", content = "恢复: #{#setting.name}")
+  @Logging(title = "恢复系统设置默认值", content = "恢复: #{#setting.id}")
   public void restoreDefault(@RequestBody SettingRestore setting) {
-    String name = setting.name();
-    if (name == null) {
+    String id = setting.id();
+    if (id == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
-    ConsoleSettingAccess.requireGeneralSetting(name);
-    settingService.restoreDefault(name, setting.currentValue(), setting.defaultValue());
+    ConsoleSettingAccess.requireGeneralSetting(id);
+    settingService.restoreDefault(id, setting.currentValue(), setting.defaultValue());
   }
 
   @JsonIgnoreProperties(ignoreUnknown = true)
-  record SettingUpdate(@Nullable String name, @Nullable String value) {
+  record SettingUpdate(@Nullable String id, @Nullable String value) {
   }
 
-  record SettingRestore(@Nullable String name,
+  record SettingRestore(@Nullable String id,
           @JsonProperty(required = true) @Nullable String currentValue,
           @JsonProperty(required = true) @Nullable String defaultValue) {
   }

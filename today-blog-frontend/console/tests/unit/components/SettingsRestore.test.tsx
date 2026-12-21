@@ -124,7 +124,7 @@ describe('Restore a setting to its default', () => {
 
     await click('恢复默认', container);
     await click('确认恢复', document.querySelector('[role="dialog"]')!);
-    expect(restoreDefaultSetting).toHaveBeenCalledWith({ name: 'site.timezone', currentValue: 'Asia/Tokyo', defaultValue: 'Asia/Shanghai' });
+    expect(restoreDefaultSetting).toHaveBeenCalledWith({ id: 'site.timezone', currentValue: 'Asia/Tokyo', defaultValue: 'Asia/Shanghai' });
     expect(applySiteSettings).toHaveBeenCalledWith({ 'site.timezone': 'Asia/Shanghai' });
     expect(container.textContent).toContain('Asia/Shanghai');
     expect(findButton('恢复默认', container.querySelector('[data-setting="site.timezone"]')!)?.disabled).toBe(true);

@@ -146,7 +146,7 @@ class SiteDisplaySettingsTests {
     String original = settings.getSettingValue(SITE_LOCALE);
     mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
             .content("""
-                    {"name":"site.locale","value":"fr-FR","valueType":"enum","allowedValues":["fr-FR"]}
+                    {"id":"site.locale","value":"fr-FR","valueType":"enum","allowedValues":["fr-FR"]}
                     """).assertThat().hasStatus(400);
     assertThat(settings.getSettingValue(SITE_LOCALE)).isEqualTo(original);
   }
@@ -254,10 +254,23 @@ class SiteDisplaySettingsTests {
   }
 
   @Test
+  void requiresSettingIdForWrites() {
+    String current = settings.getSettingValue(SITE_TIME_ZONE);
+    mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                    {"name":"site.timezone","value":"%s"}
+                    """.formatted(current)).assertThat().hasStatus(400);
+    mvc.put().uri("/api/console/settings/default").contentType(MediaType.APPLICATION_JSON)
+            .content("""
+                    {"name":"site.timezone","currentValue":"%s","defaultValue":"Asia/Shanghai"}
+                    """.formatted(current)).assertThat().hasStatus(400);
+  }
+
+  @Test
   void rejectsRestoringSecretsDedicatedSettingsAndUnknownKeysThroughGeneralSettings() {
-    for (String name : List.of("mail.smtp.password", "auth.passkey.enabled", "frontend.cache.presets",
+    for (String id : List.of("mail.smtp.password", "auth.passkey.enabled", "frontend.cache.presets",
             "maintenance.upgrade.healthTimeoutSeconds", "unknown.setting")) {
-      restoreDefault(name, "ignored", "ignored").assertThat().hasStatus(400);
+      restoreDefault(id, "ignored", "ignored").assertThat().hasStatus(400);
     }
   }
 
@@ -288,8 +301,8 @@ class SiteDisplaySettingsTests {
     }
   }
 
-  private MockMvcTester.MockMvcRequestBuilder update(String name, String value) {
-    return update(name, value, "site");
+  private MockMvcTester.MockMvcRequestBuilder update(String id, String value) {
+    return update(id, value, "site");
   }
 
   private MockMvcTester.MockMvcRequestBuilder updateBatch(Map<String, String> changes) {
@@ -297,19 +310,19 @@ class SiteDisplaySettingsTests {
             .content(ObjectUtils.getSharedMapper().writeValueAsString(changes));
   }
 
-  private MockMvcTester.MockMvcRequestBuilder restoreDefault(String name, String currentValue, String defaultValue) {
+  private MockMvcTester.MockMvcRequestBuilder restoreDefault(String id, String currentValue, String defaultValue) {
     return mvc.put().uri("/api/console/settings/default").contentType(MediaType.APPLICATION_JSON)
             .content("""
-                    {"name":"%s", "currentValue":"%s", "defaultValue":"%s"}
-                    """.formatted(name, currentValue, defaultValue));
+                    {"id":"%s", "currentValue":"%s", "defaultValue":"%s"}
+                    """.formatted(id, currentValue, defaultValue));
   }
 
-  private MockMvcTester.MockMvcRequestBuilder update(String name, String value, String locale) {
+  private MockMvcTester.MockMvcRequestBuilder update(String id, String value, String locale) {
     return mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
             .header(BlogLocaleResolver.LOCALE_HEADER, locale)
             .content("""
-                    {"name":"%s", "value":"%s"}
-                    """.formatted(name, value));
+                    {"id":"%s", "value":"%s"}
+                    """.formatted(id, value));
   }
 
   private void assertLanguage(String expected, String selected, String browser) {

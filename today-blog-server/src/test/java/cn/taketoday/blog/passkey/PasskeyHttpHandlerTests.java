@@ -155,9 +155,9 @@ class PasskeyHttpHandlerTests {
             .content("{\"name\":\"settings-boundary\",\"scopes\":[\"article:read\"]}").exchange();
     String apiKey = JsonMapper.builder().build().readTree(key.getResponse().getContentAsByteArray()).path("value").asString();
     mvc.get().uri(BASE + "/settings").header("X-API-Key", apiKey).assertThat().hasStatus(404);
-    for (String name : SETTING_NAMES) {
+    for (String id : SETTING_NAMES) {
       mvc.put().uri("/api/console/settings").header(HEADER_AUTHENTICATION_INFO, owner)
-              .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"%s\",\"value\":\"\"}".formatted(name))
+              .contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"%s\",\"value\":\"\"}".formatted(id))
               .assertThat().hasStatus(400);
     }
 

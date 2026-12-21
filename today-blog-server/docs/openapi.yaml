@@ -1691,7 +1691,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Setting'
+              $ref: '#/components/schemas/SettingUpdate'
       responses:
         '200':
           description: 更新成功
@@ -1701,6 +1701,31 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+
+  /api/console/settings/default:
+    put:
+      tags:
+        - 后台-设置
+      summary: 恢复系统设置默认值
+      security:
+        - BloggerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingRestore'
+      responses:
+        '200':
+          description: 恢复成功
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: 预览中的当前值或默认值已变化
 
   /api/console/settings/items:
     get:
@@ -2642,10 +2667,14 @@ components:
     Setting:
       type: object
       description: 系统设置项
+      required: [id]
       properties:
+        id:
+          type: string
+          description: 完整设置键，例如 `site.timezone`
         name:
           type: string
-          description: 设置项名称（同时作为唯一标识）
+          description: 设置项显示名称，例如“站点时区”
         value:
           type: string
           nullable: true
@@ -2687,6 +2716,33 @@ components:
                 type: string
               description:
                 type: string
+
+    SettingUpdate:
+      type: object
+      required: [id, value]
+      properties:
+        id:
+          type: string
+          description: 完整设置键，例如 `site.timezone`
+        value:
+          type: string
+          description: 新设置值
+
+    SettingRestore:
+      type: object
+      required: [id, currentValue, defaultValue]
+      properties:
+        id:
+          type: string
+          description: 完整设置键，例如 `site.timezone`
+        currentValue:
+          type: string
+          nullable: true
+          description: 确认恢复时所见的当前值
+        defaultValue:
+          type: string
+          nullable: true
+          description: 确认恢复时所见的默认值
 
     SettingGroup:
       type: object

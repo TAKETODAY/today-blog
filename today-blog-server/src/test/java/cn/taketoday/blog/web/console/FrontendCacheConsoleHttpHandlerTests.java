@@ -69,7 +69,7 @@ class FrontendCacheConsoleHttpHandlerTests {
       assertThat(persisted).hasSize(4).containsEntry("console.index", "no-store").containsEntry("upload", "1h");
       mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
               .content("""
-                      {"name":"frontend.cache.presets","value":"{}","open":true}
+                      {"id":"frontend.cache.presets","value":"{}","open":true}
                       """).assertThat().hasStatus(400);
 
       update("""
