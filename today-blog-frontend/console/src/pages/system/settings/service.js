@@ -35,21 +35,46 @@ export async function restoreDefaultSetting(setting) {
   await http.put('/api/console/settings/default', setting, { errorPresentation: 'local' });
 }
 
+const secretSettingsUrl = '/api/console/settings/secret';
+
+async function secretConfirmation(url, body, password, config) {
+  if (password !== undefined) {
+    return { password };
+  }
+  const result = await http.post(`${url}/options`, body, config);
+  if (result.status === 204) {
+    return null;
+  }
+  return { assertion: JSON.stringify(await getPasskeyAssertion(result.data, config.signal)) };
+}
+
 export async function updateSettingsWithSecrets(batch, password) {
-  const url = '/api/console/settings/secret';
   const config = {
     errorPresentation: 'local',
     headers: { 'X-Today-Blog-Secret-Write': '1' },
   };
-  if (password !== undefined) {
-    await http.put(url, { batch, password }, config);
-    return true;
-  }
-  const result = await http.post(`${url}/options`, { batch }, config);
-  if (result.status === 204) {
+  const confirmation = await secretConfirmation(secretSettingsUrl, { batch }, password, config);
+  if (!confirmation) {
     return false;
   }
-  const assertion = JSON.stringify(await getPasskeyAssertion(result.data));
-  await http.put(url, { batch, assertion }, config);
+  await http.put(secretSettingsUrl, { batch, ...confirmation }, config);
   return true;
+}
+
+export async function revealSettingValue(id, password, signal) {
+  const url = `${secretSettingsUrl}/reveal`;
+  const config = {
+    errorPresentation: 'local',
+    headers: { 'X-Today-Blog-Secret-Read': '1' },
+    signal,
+  };
+  const confirmation = await secretConfirmation(url, { id }, password, config);
+  if (!confirmation) {
+    return null;
+  }
+  const { data } = await http.post(url, { id, ...confirmation }, config);
+  if (data?.value !== null && typeof data?.value !== 'string') {
+    throw new Error('Invalid secret setting response');
+  }
+  return { value: data.value };
 }

@@ -4,7 +4,8 @@ import { passkeyStatus, supportsPasskeys } from '@/services/passkeys';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
 interface Props {
-  saving: boolean;
+  busy: boolean;
+  revealName?: string;
   onConfirm: (password: string) => void;
   onConfirmWithPasskey: () => void;
   onCancel: () => void;
@@ -17,12 +18,15 @@ interface Confirmation {
 
 const methodOptionStyle: React.CSSProperties = { flex: 1, textAlign: 'center' };
 
-export default function ConfirmSettingChanges({ saving, onConfirm, onConfirmWithPasskey, onCancel }: Props) {
+export default function ConfirmSecretSetting({ busy, revealName, onConfirm, onConfirmWithPasskey, onCancel }: Props) {
   const [form] = Form.useForm<Confirmation>();
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const method = Form.useWatch('method', form);
   const passkeySelected = passkeyAvailable && method === 'passkey';
+  const revealing = revealName !== undefined;
   const t = useSiteTranslation();
+  const passwordAction = revealing ? 'settings.secret.revealWithPassword' : 'settings.secret.saveWithPassword';
+  const passkeyAction = revealing ? 'settings.secret.revealWithPasskey' : 'settings.secret.saveWithPasskey';
 
   useEffect(() => {
     if (!supportsPasskeys()) {
@@ -42,7 +46,7 @@ export default function ConfirmSettingChanges({ saving, onConfirm, onConfirmWith
   }, []);
 
   const confirm = ({ method, password }: Confirmation) => {
-    if (saving) {
+    if (busy) {
       return;
     }
     if (method === 'passkey' && passkeyAvailable) {
@@ -55,17 +59,17 @@ export default function ConfirmSettingChanges({ saving, onConfirm, onConfirmWith
   };
 
   return (
-    <Modal open width={440} title={t('settings.secret.confirmChanges')}
-      okText={t(passkeySelected ? 'settings.secret.saveWithPasskey' : 'settings.secret.saveWithPassword')}
+    <Modal open width={440} title={revealing ? t('settings.secret.confirmReveal', { name: revealName }) : t('settings.secret.confirmChanges')}
+      okText={t(passkeySelected ? passkeyAction : passwordAction)}
       cancelText={t('settings.cancel')} onOk={() => form.submit()} onCancel={onCancel}
-      confirmLoading={saving} cancelButtonProps={{ disabled: saving }} closable={!saving}
-      keyboard={!saving} maskClosable={false}>
-      <Form form={form} initialValues={{ method: 'password' }} layout="vertical" disabled={saving} onFinish={confirm}>
+      confirmLoading={busy} cancelButtonProps={{ disabled: busy }} closable={!busy}
+      keyboard={!busy} maskClosable={false}>
+      <Form form={form} initialValues={{ method: 'password' }} layout="vertical" disabled={busy} onFinish={confirm}>
         {passkeyAvailable && (
           <div role="radiogroup" aria-label={t('settings.secret.verificationMethod')}>
             <Form.Item name="method" style={{ marginBottom: 16 }}>
               <Radio.Group name="settings-confirmation-method" buttonStyle="solid"
-                style={{ display: 'flex' }} disabled={saving}>
+                style={{ display: 'flex' }} disabled={busy}>
                 <Radio.Button value="password" style={methodOptionStyle}>{t('settings.secret.passwordMethod')}</Radio.Button>
                 <Radio.Button value="passkey" style={methodOptionStyle}>Passkey</Radio.Button>
               </Radio.Group>

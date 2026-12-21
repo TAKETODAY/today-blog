@@ -1,7 +1,8 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import Settings from '@/pages/system/settings';
-import { queryGroups, querySettings, restoreDefaultSetting } from '@/pages/system/settings/service';
+import { queryGroups, querySettings, restoreDefaultSetting, revealSettingValue } from '@/pages/system/settings/service';
+import { passkeyStatus, supportsPasskeys } from '@/services/passkeys';
 import { applySiteSettings } from '@/utils/site-display';
 import { showHttpErrorMessage } from '@/utils/error-handler';
 
@@ -29,13 +30,13 @@ jest.mock('@ant-design/pro-table', () => {
   };
 });
 jest.mock('@/pages/system/settings/service', () => ({
-  queryGroups: jest.fn(), querySettings: jest.fn(), restoreDefaultSetting: jest.fn(),
+  queryGroups: jest.fn(), querySettings: jest.fn(), restoreDefaultSetting: jest.fn(), revealSettingValue: jest.fn(),
 }));
-jest.mock('@/services/passkeys', () => ({}));
+jest.mock('@/services/passkeys', () => ({ supportsPasskeys: jest.fn(), passkeyStatus: jest.fn() }));
 jest.mock('@/utils/site-display', () => ({ applySiteSettings: jest.fn() }));
 jest.mock('@/utils/error-handler', () => ({ showHttpErrorMessage: jest.fn() }));
 
-describe('Restore a setting to its default', () => {
+describe('System setting actions', () => {
   const previous = globalThis.IS_REACT_ACT_ENVIRONMENT;
   const matchMedia = window.matchMedia;
   let container: HTMLDivElement;
@@ -44,6 +45,7 @@ describe('Restore a setting to its default', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    jest.mocked(supportsPasskeys).mockReturnValue(false);
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     Object.defineProperty(window, 'matchMedia', {
       configurable: true,
@@ -62,7 +64,8 @@ describe('Restore a setting to its default', () => {
         ],
       },
       { id: 'legacy', value: 'existing', valueType: 'string', hasDefault: false },
-      { id: 'mail.smtp.password', valueType: 'string', secret: true, hasDefault: false },
+      { id: 'mail.smtp.password', name: 'SMTP 密码', valueType: 'string', secret: true, configured: true, hasDefault: false },
+      { id: 'unconfigured.secret', valueType: 'string', secret: true, configured: false, hasDefault: false },
       { id: 'auth.passkey.enabled', value: 'true', valueType: 'bool', hasDefault: true, defaultValue: 'false' },
     ] }));
     jest.mocked(restoreDefaultSetting).mockImplementation(async () => {
@@ -138,5 +141,56 @@ describe('Restore a setting to its default', () => {
     expect(showHttpErrorMessage).toHaveBeenCalledWith(error, '无法恢复默认值，请重试');
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('当前值Asia/Tokyo');
     expect(container.textContent).toContain('Asia/Tokyo');
+  });
+
+  it('reveals a configured secret after password confirmation and requires confirmation again after closing', async () => {
+    const row = container.querySelector('[data-setting="mail.smtp.password"]')!;
+    const unconfigured = container.querySelector('[data-setting="unconfigured.secret"]')!;
+    expect(findButton('查看', unconfigured)).toBeUndefined();
+    expect(findButton('查看', container.querySelector('[data-setting="site.timezone"]')!)).toBeUndefined();
+    jest.mocked(revealSettingValue).mockResolvedValue({ value: 'saved-secret-fixture' });
+
+    await click('查看', row);
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('SMTP 密码');
+    expect(document.body.textContent).not.toContain('saved-secret-fixture');
+    await click('使用密码查看', dialog);
+    expect(revealSettingValue).not.toHaveBeenCalled();
+
+    const password = dialog.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(password, 'current-password');
+      password.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await click('使用密码查看', dialog);
+    expect(revealSettingValue).toHaveBeenCalledWith('mail.smtp.password', 'current-password', expect.any(AbortSignal));
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('saved-secret-fixture');
+    expect(row.textContent).not.toContain('saved-secret-fixture');
+
+    await click('关闭', document.querySelector('[role="dialog"]')!);
+    expect(document.body.textContent).not.toContain('saved-secret-fixture');
+    await click('查看', row);
+    expect(document.querySelector('[role="dialog"] input[autocomplete="current-password"]')).not.toBeNull();
+    await click('取消', document.querySelector('[role="dialog"]')!);
+    expect(revealSettingValue).toHaveBeenCalledTimes(1);
+  });
+
+  it('reveals a secret using Passkey without a password', async () => {
+    jest.mocked(supportsPasskeys).mockReturnValue(true);
+    jest.mocked(passkeyStatus).mockResolvedValue({ enabled: true, loginAvailable: true });
+    jest.mocked(revealSettingValue).mockResolvedValue({ value: 'passkey-secret-fixture' });
+
+    await click('查看', container.querySelector('[data-setting="mail.smtp.password"]')!);
+    const dialog = document.querySelector('[role="dialog"]')!;
+    await act(async () => {
+      dialog.querySelector<HTMLInputElement>('input[type="radio"][value="passkey"]')!.click();
+    });
+    expect(dialog.querySelector('input[autocomplete="current-password"]')).toBeNull();
+    expect(revealSettingValue).not.toHaveBeenCalled();
+    await click('使用Passkey查看', dialog);
+    expect(revealSettingValue).toHaveBeenCalledWith('mail.smtp.password', undefined, expect.any(AbortSignal));
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('passkey-secret-fixture');
+    await click('关闭', document.querySelector('[role="dialog"]')!);
+    expect(document.body.textContent).not.toContain('passkey-secret-fixture');
   });
 });

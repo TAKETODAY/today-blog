@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-layout';
 import { Alert, Button, Descriptions, Grid, Input, message, Modal, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
-import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
+import { CheckOutlined, CloseOutlined, EditOutlined, EyeOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
 import { queryGroups, querySettings, restoreDefaultSetting, updateSettings, updateSettingsWithSecrets } from './service';
 import type { SettingDraft } from './SettingEditForm';
 import SettingEditForm, { serializeSettingValue, validateSettingValue } from './SettingEditForm';
-import ConfirmSettingChanges from './ConfirmSettingChanges';
+import ConfirmSecretSetting from './ConfirmSecretSetting';
+import RevealSettingValue from './RevealSettingValue';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
 import { SettingGroup, SettingItem } from './types';
 import { applySiteSettings } from '@/utils/site-display';
@@ -70,6 +71,7 @@ const ConfigManagement: React.FC = () => {
   const [draftErrors, setDraftErrors] = useState(new Map<string, string>());
   const [pendingBatch, setPendingBatch] = useState<SettingsBatch | null>(null);
   const [restorePreview, setRestorePreview] = useState<SettingItem | null>(null);
+  const [revealSetting, setRevealSetting] = useState<SettingItem | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const [groups, setGroups] = useState<SettingGroup[]>([]);
@@ -87,7 +89,11 @@ const ConfigManagement: React.FC = () => {
     && !groups.some(item => item.id === requestedGroup);
   const group = (!invalidGroup && requestedGroup) || defaultGroup;
 
-  const actionsDisabled = saving || !!restorePreview || !!pendingBatch;
+  const actionsDisabled = saving || !!restorePreview || !!pendingBatch || !!revealSetting;
+
+  useEffect(() => {
+    setRevealSetting(null);
+  }, [pathname, search, hash, name]);
 
   const selectGroup = useCallback((nextGroup: string, replace = false) => {
     const params = new URLSearchParams(search);
@@ -408,7 +414,13 @@ const ConfigManagement: React.FC = () => {
             onChange={next => updateDraft(record.id, next)}/>;
         }
         if (record.secret) {
-          return <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>;
+          return <Space size={8}>
+            <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>
+            {record.configured && (
+              <Button type="link" size="small" icon={<EyeOutlined/>} disabled={actionsDisabled}
+                onClick={() => setRevealSetting(record)}>{t('settings.secret.reveal')}</Button>
+            )}
+          </Space>;
         }
 
         if (record.value) {
@@ -586,13 +598,15 @@ const ConfigManagement: React.FC = () => {
         </Descriptions>}
       </Modal>
       {pendingBatch &&
-        <ConfirmSettingChanges saving={saving} onConfirm={password => void saveBatch(pendingBatch, password)}
+        <ConfirmSecretSetting busy={saving} onConfirm={password => void saveBatch(pendingBatch, password)}
           onConfirmWithPasskey={() => void saveBatch(pendingBatch)}
           onCancel={() => {
             if (!savingRef.current) {
               setPendingBatch(null);
             }
           }}/>}
+      {revealSetting && <RevealSettingValue key={revealSetting.id} setting={revealSetting}
+        onClose={() => setRevealSetting(null)}/>}
 
     </PageContainer>
   );

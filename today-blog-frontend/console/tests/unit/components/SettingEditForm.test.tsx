@@ -1,6 +1,6 @@
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import ConfirmSettingChanges from '@/pages/system/settings/ConfirmSettingChanges';
+import ConfirmSecretSetting from '@/pages/system/settings/ConfirmSecretSetting';
 import SettingEditForm, { validateSettingValue } from '@/pages/system/settings/SettingEditForm';
 import { passkeyStatus, supportsPasskeys } from '@/services/passkeys';
 type SettingDraft = import('@/pages/system/settings/SettingEditForm').SettingDraft;
@@ -110,7 +110,7 @@ describe('SettingEditForm', () => {
 
   it('requires the current password before confirming sensitive draft changes, then clears it', async () => {
     await act(async () => {
-      root.render(<ConfirmSettingChanges saving={false} onConfirm={onConfirm}
+      root.render(<ConfirmSecretSetting busy={false} onConfirm={onConfirm}
         onConfirmWithPasskey={onConfirmWithPasskey} onCancel={onCancel}/>);
     });
     const dialog = document.querySelector('[role="dialog"]')!;
@@ -134,7 +134,7 @@ describe('SettingEditForm', () => {
     jest.mocked(supportsPasskeys).mockReturnValue(true);
     jest.mocked(passkeyStatus).mockResolvedValue({ enabled: true, loginAvailable: true });
     await act(async () => {
-      root.render(<ConfirmSettingChanges saving={false} onConfirm={onConfirm}
+      root.render(<ConfirmSecretSetting busy={false} onConfirm={onConfirm}
         onConfirmWithPasskey={onConfirmWithPasskey} onCancel={onCancel}/>);
     });
 

@@ -17,14 +17,19 @@
 
 package cn.taketoday.blog.passkey;
 
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.net.ServerSocket;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.Signature;
@@ -45,14 +50,21 @@ import cn.taketoday.blog.mail.MailStatus;
 import cn.taketoday.blog.model.Blogger;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.BloggerService;
+import cn.taketoday.blog.setting.SecretSettingsCipher;
+import cn.taketoday.blog.setting.SettingEntity;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.util.PasswordEncoder;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
+import infra.http.HttpHeaders;
 import infra.http.MediaType;
 import infra.persistence.EntityManager;
 import infra.session.Session;
 import infra.session.SessionRepository;
+import infra.test.annotation.DirtiesContext;
+import infra.test.context.DynamicPropertyRegistry;
+import infra.test.context.DynamicPropertySource;
+import infra.test.context.transaction.AfterTransaction;
 import infra.test.web.mock.assertj.MockMvcTester;
 import infra.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -72,6 +84,7 @@ import static org.mockito.Mockito.when;
  * @since 4.0 2026/12/08
  */
 @WebAPITest
+@DirtiesContext
 @Transactional
 class PasskeyHttpHandlerTests {
 
@@ -79,8 +92,42 @@ class PasskeyHttpHandlerTests {
 
   private static final String ORIGIN = "http://localhost:8080";
 
+  private static final String SECRET_SETTING = "mail.smtp.password";
+
+  private static final String REVEAL_ENDPOINT = "/api/console/settings/secret/reveal";
+
   private static final List<String> SETTING_NAMES = List.of(
           PasskeySettings.ENABLED, PasskeySettings.RELYING_PARTY_ID, PasskeySettings.ORIGINS, PasskeySettings.REVISION);
+
+  @TempDir
+  static Path testDirectory;
+
+  private static Path secretKeyFile;
+
+  private static int databasePort;
+
+  @BeforeAll
+  static void prepareFixtures() throws Exception {
+    try (var socket = new ServerSocket(0)) {
+      databasePort = socket.getLocalPort();
+    }
+    secretKeyFile = testDirectory.toRealPath().resolve("settings.keys");
+    Files.createFile(secretKeyFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+    Files.writeString(secretKeyFile, "active=test\nkey.test=" + Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[32]) + "\n");
+  }
+
+  @DynamicPropertySource
+  static void testProperties(DynamicPropertyRegistry registry) {
+    registry.add("settings.secret.key-file", () -> secretKeyFile.toString());
+    // 单独的密钥配置会创建独立的应用上下文，数据库也须使用独立的端口和目录。
+    registry.add("mariadb4j.port", () -> databasePort);
+    // macOS 上默认临时目录可能使 Unix 套接字路径超长。
+    registry.add("mariadb4j.socket", () -> "/tmp/blog-passkey-" + databasePort + ".sock");
+    registry.add("mariadb4j.base-dir", () -> testDirectory.resolve("db").toString());
+    registry.add("mariadb4j.data-dir", () -> testDirectory.resolve("db-data").toString());
+    registry.add("mariadb4j.tmp-dir", () -> testDirectory.resolve("db-tmp").toString());
+    registry.add("datasource.url", () -> "jdbc:mysql://localhost:" + databasePort + "/today?useSSL=false&serverTimezone=UTC");
+  }
 
   @Autowired
   MockMvcTester mvc;
@@ -126,7 +173,7 @@ class PasskeyHttpHandlerTests {
     bloggerId = blogger.getId();
   }
 
-  @AfterEach
+  @AfterTransaction
   void restoreSettings() {
     var nonNullSettings = new HashMap<String, String>();
     originalSettings.forEach((name, value) -> {
@@ -486,6 +533,103 @@ class PasskeyHttpHandlerTests {
   private MockMvcTester.MockMvcRequestBuilder secretOptions(String endpoint, String session, String body) {
     return mvc.post().uri(endpoint + "/options").header("Origin", ORIGIN).header("X-Today-Blog-Secret-Write", "1")
             .header(HEADER_AUTHENTICATION_INFO, session).contentType(MediaType.APPLICATION_JSON).content(body);
+  }
+
+  @Test
+  void revealsSavedSecretOnlyAfterPasswordConfirmation() {
+    String session = bloggerSession("secret-reveal-password");
+    String saved = "smtp-reveal-fixture";
+    entities.updateById(new SettingEntity(SECRET_SETTING, SecretSettingsCipher.load(secretKeyFile).encrypt(SECRET_SETTING, saved)));
+
+    secretReveal("", session, "{\"id\":\"mail.smtp.password\"}", "192.0.2.1").assertThat().hasStatus(400);
+    secretReveal("", session, """
+            {"id":"mail.smtp.password","password":"backup password","assertion":"{}"}
+            """, "192.0.2.1").assertThat().hasStatus(400);
+    secretReveal("", session, """
+            {"id":"mail.smtp.password","password":"wrong password"}
+            """, "192.0.2.1").assertThat().hasStatus(400);
+
+    secretReveal("", session, """
+            {"id":"mail.smtp.password","password":"backup password"}
+            """, "192.0.2.1").assertThat().hasStatusOk().hasHeader(HttpHeaders.CACHE_CONTROL, "no-store")
+            .bodyJson().extractingPath("$.value").isEqualTo(saved);
+    secretReveal("", session, "{\"id\":\"mail.smtp.password\"}", "192.0.2.1").assertThat().hasStatus(400);
+
+    mvc.get().uri("/api/console/settings?name=mail.smtp.password").header(HEADER_AUTHENTICATION_INFO, session)
+            .assertThat().hasStatusOk().bodyJson().doesNotHavePath("$[0].value");
+    assertThat(entities.findById(SettingEntity.class, SECRET_SETTING).getValue()).startsWith("enc:v1:test:");
+  }
+
+  @Test
+  void rejectsUntrustedAndUnauthorizedSecretRevealRequests() {
+    String session = bloggerSession("secret-reveal-boundary");
+    String body = "{\"id\":\"mail.smtp.password\",\"password\":\"backup password\"}";
+    secretReveal("", "anonymous-secret-reveal", body, "192.0.2.2").assertThat().hasStatus(401);
+    secretReveal("", session, body, "192.0.2.2")
+            .with((request, context) -> request.removeHeader("X-Today-Blog-Secret-Read"))
+            .assertThat().hasStatus(400);
+    secretReveal("", session, body, "192.0.2.2").header("Sec-Fetch-Site", "cross-site").assertThat().hasStatus(400);
+    secretReveal("", session, "{\"id\":\"site.name\",\"password\":\"backup password\"}", "192.0.2.2")
+            .assertThat().hasStatus(400);
+
+    var key = mvc.post().uri("/api/console/api-keys").header(HEADER_AUTHENTICATION_INFO, session)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"secret-reveal-boundary\",\"scopes\":[\"article:read\"]}").exchange();
+    assertThat(key).hasStatus(201);
+    String token = JsonMapper.builder().build().readTree(key.getResponse().getContentAsByteArray()).path("value").asString();
+    secretReveal("", session, body, "192.0.2.2").header("X-API-Key", token).assertThat().hasStatus(403);
+    secretReveal("/options", session, "{\"id\":\"mail.smtp.password\"}", "192.0.2.2")
+            .header("X-API-Key", token).assertThat().hasStatus(403);
+    secretReveal("/options", session, "{\"id\":\"mail.smtp.password\"}", "192.0.2.2")
+            .header("Sec-Fetch-Site", "cross-site").assertThat().hasStatus(400);
+  }
+
+  @Test
+  void bindsPasskeyConfirmationToOneSecretReveal() throws Exception {
+    var generator = KeyPairGenerator.getInstance("EC");
+    generator.initialize(new ECGenParameterSpec("secp256r1"));
+    var keyPair = generator.generateKeyPair();
+    var point = ((ECPublicKey) keyPair.getPublic()).getW();
+    byte[] publicKey = HexFormat.of().parseHex("a5010203262001215820%064x225820%064x"
+            .formatted(point.getAffineX(), point.getAffineY()));
+    byte[] credentialId = { 3, 7, 13 };
+    byte[] handle = bloggers.getOrCreatePasskeyAccountId();
+    credentials.insert("Reveal key", new PasskeyRepository.Credential(credentialId, publicKey, 3, false, false));
+    String session = bloggerSession("secret-reveal-passkey");
+    String saved = "passkey-reveal-fixture";
+    entities.updateById(new SettingEntity(SECRET_SETTING, SecretSettingsCipher.load(secretKeyFile).encrypt(SECRET_SETTING, saved)));
+    String endpoint = "/api/console/settings/secret";
+    String clear = "{\"name\":\"mail.smtp.password\",\"action\":\"clear\"}";
+    String reveal = "{\"id\":\"mail.smtp.password\"}";
+    var mapper = JsonMapper.builder().build();
+
+    var options = secretOptions(endpoint, session, clear).exchange();
+    assertThat(options).hasStatusOk();
+    String assertion = assertion(options.getResponse().getContentAsByteArray(), keyPair, credentialId, handle, 4);
+    secretReveal("", session, mapper.writeValueAsString(Map.of("id", SECRET_SETTING, "assertion", assertion)), "192.0.2.3")
+            .assertThat().hasStatus(401);
+
+    options = secretReveal("/options", session, reveal, "192.0.2.3").exchange();
+    assertThat(options).hasStatusOk().hasHeader(HttpHeaders.CACHE_CONTROL, "no-store")
+            .bodyJson().extractingPath("$.publicKey.userVerification").isEqualTo("required");
+    assertion = assertion(options.getResponse().getContentAsByteArray(), keyPair, credentialId, handle, 4);
+    secretUpdate(endpoint, session, mapper.writeValueAsString(Map.of("name", SECRET_SETTING, "action", "clear", "assertion", assertion)))
+            .with((request, context) -> request.setRemoteAddr("192.0.2.3")).assertThat().hasStatus(401);
+
+    options = secretReveal("/options", session, reveal, "192.0.2.3").exchange();
+    assertThat(options).hasStatusOk();
+    assertion = assertion(options.getResponse().getContentAsByteArray(), keyPair, credentialId, handle, 4);
+    String confirmed = mapper.writeValueAsString(Map.of("id", SECRET_SETTING, "assertion", assertion));
+    secretReveal("", session, confirmed, "192.0.2.3").assertThat().hasStatusOk()
+            .hasHeader(HttpHeaders.CACHE_CONTROL, "no-store").bodyJson().extractingPath("$.value").isEqualTo(saved);
+    secretReveal("", session, confirmed, "192.0.2.3").assertThat().hasStatus(401);
+    assertThat(settingService.getSettingValue(SECRET_SETTING)).isEqualTo(saved);
+  }
+
+  private MockMvcTester.MockMvcRequestBuilder secretReveal(String suffix, String session, String body, String remoteAddress) {
+    return mvc.post().uri(REVEAL_ENDPOINT + suffix).header("Origin", ORIGIN).header("X-Today-Blog-Secret-Read", "1")
+            .header(HEADER_AUTHENTICATION_INFO, session).contentType(MediaType.APPLICATION_JSON).content(body)
+            .with((request, context) -> request.setRemoteAddr(remoteAddress));
   }
 
   private MockMvcTester.MockMvcRequestBuilder secretUpdate(String endpoint, String session, String body) {

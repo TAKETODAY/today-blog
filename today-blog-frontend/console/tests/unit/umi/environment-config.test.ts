@@ -15,6 +15,8 @@ describe('development proxy', () => {
   it.each([
     '/api/console/settings/secret/options',
     '/api/console/settings/secret',
+    '/api/console/settings/secret/reveal/options',
+    '/api/console/settings/secret/reveal',
   ])('preserves the browser Origin for %s', path => {
     const route = Object.entries(proxy.dev).find(([prefix]) => path.startsWith(prefix));
     expect(route?.[1].changeOrigin).toBe(false);

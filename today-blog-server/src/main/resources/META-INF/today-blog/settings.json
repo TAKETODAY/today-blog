@@ -123,7 +123,7 @@
         "secret": true,
         "defaultValue": null,
         "valueType": "string",
-        "description": "SMTP 密码或邮箱授权码。已保存的值不会回显。"
+        "description": "SMTP 密码或邮箱授权码。已保存的值默认隐藏，查看时需要重新验证身份。"
       },
       {
         "id": "mail.from",

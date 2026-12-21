@@ -44,8 +44,9 @@ export async function signInWithPasskey(http) {
   return (await http.post(`${base}/login`, await getPasskeyAssertion(result.data))).data;
 }
 
-export async function getPasskeyAssertion({ publicKey: options }) {
+export async function getPasskeyAssertion({ publicKey: options }, signal = undefined) {
   const credential = await navigator.credentials.get({
+    ...(signal ? { signal } : {}),
     publicKey: {
       ...options,
       challenge: decode(options.challenge),

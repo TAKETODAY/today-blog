@@ -219,7 +219,7 @@ systemd 模式由 `today-blog.service` 以 `today` 身份运行 API，异常退�
 
 ### 敏感设置密钥
 
-`secret: true` 的设置以 AES-GCM 密文保存。后台只显示设置状态；设置、替换或清除时需要当前博主密码或 Passkey。此机制保护单独泄露的数据库或备份；持有应用进程权限或解密密钥的一方仍能读取凭据。
+`secret: true` 的设置以 AES-GCM 密文保存。后台列表默认只显示设置状态；查看、设置、替换或清除时需要当前博主密码或 Passkey。查看仅返回指定设置项的已保存值，关闭查看弹窗后需要重新验证身份；Passkey 挑战仅用于对应的查看或修改操作，响应禁止缓存。此机制保护单独泄露的数据库或备份；持有应用进程权限或解密密钥的一方仍能读取凭据。
 
 每个站点使用独立的 32 字节随机密钥（无填充 Base64URL）。默认文件为 `/etc/today-blog/settings.keys`，包含 `active=<密钥 ID>` 和一行或多行 `key.<密钥 ID>=<密钥>`。密钥 ID 不得重复使用。systemd 推荐通过 `LoadCredential=settings.keys:/etc/today-blog/settings.keys` 交给服务（源文件 root 所有、`0600`）；直接读取时仅授权 API 运行组读取（`0640`）。API 和 CLI 可用 `TODAY_BLOG_SETTINGS_KEY_FILE` 指定规范的绝对路径。共享数据库的实例使用同一组密钥。
 
