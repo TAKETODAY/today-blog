@@ -26,7 +26,11 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 import cn.taketoday.blog.config.BlogLocaleResolver;
+import infra.aot.hint.RuntimeHints;
+import infra.aot.hint.RuntimeHintsRegistrar;
+import infra.context.annotation.ImportRuntimeHints;
 import infra.context.support.ResourceBundleMessageSource;
+import infra.core.io.PathMatchingPatternResourceLoader;
 import infra.core.io.PatternResourceLoader;
 import infra.http.HttpHeaders;
 import infra.http.HttpStatusCode;
@@ -48,6 +52,7 @@ import lombok.CustomLog;
  */
 @CustomLog
 @Component
+@ImportRuntimeHints(ProblemResponses.Hints.class)
 public final class ProblemResponses {
 
   private static final String MESSAGE_DIRECTORY = "i18n/problems/";
@@ -55,7 +60,8 @@ public final class ProblemResponses {
   private final ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
 
   public ProblemResponses(PatternResourceLoader patternResourceLoader) {
-    messages.setBasenames(discoverMessageBasenames(patternResourceLoader).toArray(String[]::new));
+    messages.setBasenames(discoverMessageBasenames(patternResourceLoader).stream()
+            .map(ProblemResponses::resourceBundleName).toArray(String[]::new));
     messages.setDefaultCharset(StandardCharsets.UTF_8);
     messages.setDefaultLocale(Locale.CHINESE);
   }
@@ -99,6 +105,10 @@ public final class ProblemResponses {
       index = url.indexOf(directoryMarker, index + 1);
     }
     throw new IllegalStateException("Cannot determine problem message basename: " + url);
+  }
+
+  private static String resourceBundleName(String basename) {
+    return basename.replace('/', '.');
   }
 
   private static Locale getLocale(ServerHttpExchange request) {
@@ -175,6 +185,18 @@ public final class ProblemResponses {
     request.setHeader(HttpHeaders.CONTENT_LANGUAGE, getLocale(request).toLanguageTag());
     request.addHeader(HttpHeaders.VARY, HttpHeaders.ACCEPT_LANGUAGE);
     request.addHeader(HttpHeaders.VARY, BlogLocaleResolver.LOCALE_HEADER);
+  }
+
+  static class Hints implements RuntimeHintsRegistrar {
+
+    @Override
+    public void registerHints(RuntimeHints hints, @Nullable ClassLoader classLoader) {
+      var resources = hints.resources();
+      resources.registerPattern(MESSAGE_DIRECTORY + "**");
+      for (String basename : discoverMessageBasenames(new PathMatchingPatternResourceLoader(classLoader))) {
+        resources.registerResourceBundle(resourceBundleName(basename));
+      }
+    }
   }
 
 }

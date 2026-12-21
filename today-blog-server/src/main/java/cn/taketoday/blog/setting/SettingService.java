@@ -423,7 +423,7 @@ public class SettingService implements SettingValueProvider {
   }
 
   private Snapshot initializeSettings() {
-    var stored = readSettingsForUpdate();
+    Map<String, SettingEntity> stored = readSettingsForUpdate();
     for (SettingEntity setting : List.copyOf(stored.values())) {
       String name = setting.getName();
       SettingDefinition definition = definitions.findDeclared(name);

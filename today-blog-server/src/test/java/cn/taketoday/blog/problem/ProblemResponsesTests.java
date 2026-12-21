@@ -39,6 +39,8 @@ import java.util.jar.JarOutputStream;
 import cn.taketoday.blog.config.BlogLocaleResolver;
 import cn.taketoday.blog.maintenance.MaintenanceProblems;
 import cn.taketoday.blog.util.ObjectUtils;
+import infra.aot.hint.RuntimeHints;
+import infra.aot.hint.predicate.RuntimeHintsPredicates;
 import infra.beans.factory.annotation.Autowired;
 import infra.context.ApplicationContext;
 import infra.test.context.junit.jupiter.JUnitConfig;
@@ -260,6 +262,13 @@ class ProblemResponsesTests {
     try (var loader = new URLClassLoader(new URL[] { classes.toUri().toURL(), jar.toUri().toURL() }, null)) {
       assertThat(ProblemResponses.discoverMessageBasenames(new PathMatchingPatternResourceLoader(loader)))
               .containsExactly("i18n/problems/custom/i18n/problems/nested/messages", "i18n/problems/plugin/messages");
+
+      var hints = new RuntimeHints();
+      new ProblemResponses.Hints().registerHints(hints, loader);
+      var resources = RuntimeHintsPredicates.resource();
+      assertThat(resources.forBundle("i18n.problems.custom.i18n.problems.nested.messages")).accepts(hints);
+      assertThat(resources.forBundle("i18n.problems.plugin.messages")).accepts(hints);
+      assertThat(resources.forResource("i18n/problems/custom/i18n/problems/nested/messages_en.properties")).accepts(hints);
     }
   }
 
