@@ -113,9 +113,11 @@ class SettingServiceTests {
             .containsEntry("maintenance.upgrade.backupTimeoutSeconds", "600")
             .containsEntry("legacy", "保留").containsEntry("site.name", "")
             .containsEntry("site.description", null).doesNotContainKeys("SITE.LOCALE", "site._description");
-    assertThat(service.listSettings("locale", "site")).singleElement().satisfies(setting -> {
-      assertThat(setting.description()).isEqualTo("站点默认语言（zh-CN 或 en-US）");
-      assertThat(setting.valueType()).isEqualTo(SettingValueType.enumeration);
+    assertThat(service.searchSettings("site.locale")).singleElement().satisfies(setting -> {
+      assertThat(setting.definition()).isNotNull().satisfies(definition -> {
+        assertThat(definition.description()).isEqualTo("站点默认语言（zh-CN 或 en-US）");
+        assertThat(definition.valueType()).isEqualTo(SettingValueType.enumeration);
+      });
     });
     assertThat(service.getSettingValue("site.timezone")).isEqualTo("Asia/Shanghai");
     var definitions = SettingDefinitions.forDefaults();
@@ -128,7 +130,7 @@ class SettingServiceTests {
     assertThat(entities.findById(SettingEntity.class, "SITE.LOCALE")).isNull();
     assertThat(entities.findById(SettingEntity.class, "mail.smtp.password").getValue()).isNull();
     assertThat(service.publicSettings()).containsEntry("comment.check", "false").doesNotContainKey("legacy");
-    assertThat(service.listSettings(null, ".")).extracting(SettingView::name).containsExactly("legacy");
+    assertThat(service.listSettingsByGroup(".")).extracting(SettingEntry::name).containsExactly("legacy");
     service.update(Map.of("site.locale", "zh-CN"));
     assertThat(entities.findById(SettingEntity.class, "site.locale").getValue()).isEqualTo("zh-CN");
     assertThat(startService().getSettingsMap()).isEqualTo(service.getSettingsMap());
@@ -203,9 +205,11 @@ class SettingServiceTests {
     var restored = startService();
     assertThat(restored.getSettingsMap()).doesNotContainKey("mail.smtp.password");
     assertThat(restored.publicSettings()).doesNotContainKeys("mail.smtp.host", "mail.smtp.username", "mail.smtp.password");
-    assertThat(restored.settings()).filteredOn(setting -> "mail.smtp.password".equals(setting.name()))
-            .singleElement().satisfies(setting -> {
-              assertThat(setting.open()).isFalse();
+    assertThat(restored.searchSettings("mail.smtp.password")).singleElement().satisfies(setting -> {
+              assertThat(setting.definition()).isNotNull().satisfies(definition -> {
+                assertThat(definition.secret()).isTrue();
+                assertThat(definition.open()).isFalse();
+              });
               assertThat(setting.value()).isNull();
               assertThat(setting.configured()).isTrue();
             });
@@ -267,12 +271,11 @@ class SettingServiceTests {
     assertThat(restored.settingGroups()).hasSize(7).allSatisfy(group -> {
       assertThat(group.name()).isNotBlank().isNotEqualTo(group.id());
       assertThat(group.description()).isNotBlank();
-      assertThat(group.count()).isEqualTo((int) restored.settings().stream()
+      assertThat(group.count()).isEqualTo((int) restored.searchSettings(null).stream()
               .filter(setting -> SettingDefinitions.settingGroup(setting.name()).equals(group.id())).count());
     });
 
-    assertThat(restored.listSettings("TIMEZONE", "site")).extracting(SettingView::name).containsExactly("site.timezone");
-    assertThat(restored.listSettings("TIMEZONE", "comment")).isEmpty();
+    assertThat(restored.searchSettings("SITE.TIMEZONE")).extracting(SettingEntry::name).containsExactly("site.timezone");
   }
 
   @Test
@@ -284,12 +287,11 @@ class SettingServiceTests {
             "mail.smtp.writetimeout", "mail.smtp.timeout", "mail.enable", "mail.aaa", "mail.zzz");
     var smtpKeys = mailKeys.stream().filter(key -> key.startsWith("mail.smtp.")).toList();
 
-    assertThat(service.listSettings(null, "mail")).extracting(SettingView::name).containsExactlyElementsOf(mailKeys);
+    assertThat(service.listSettingsByGroup("mail")).extracting(SettingEntry::name).containsExactlyElementsOf(mailKeys);
 
     service.update(Map.of("mail.smtp.port", "587", "mail.aaa", "updated"));
-    assertThat(service.listSettings(null, "mail")).extracting(SettingView::name).containsExactlyElementsOf(mailKeys);
-    assertThat(service.listSettings("SMTP", "mail")).extracting(SettingView::name).containsExactlyElementsOf(smtpKeys);
-    assertThat(service.listSettings("SMTP", null)).extracting(SettingView::name)
+    assertThat(service.listSettingsByGroup("mail")).extracting(SettingEntry::name).containsExactlyElementsOf(mailKeys);
+    assertThat(service.searchSettings("SMTP")).extracting(SettingEntry::name)
             .containsExactlyElementsOf(smtpKeys.stream().sorted().toList());
   }
 
@@ -302,6 +304,6 @@ class SettingServiceTests {
     when(environment.getProperty("settings.secret.key-file")).thenReturn(keyFile);
     ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     return new SettingService(beans, environment, publisher, entities, transactions,
-            List.of(new MailSettingPolicy(), new SiteDisplaySettingPolicy()), SettingMessageSourceConfiguration.settingMessageSource());
+            List.of(new MailSettingPolicy(), new SiteDisplaySettingPolicy()));
   }
 }

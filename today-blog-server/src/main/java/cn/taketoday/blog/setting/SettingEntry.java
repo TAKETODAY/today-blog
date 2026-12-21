@@ -12,20 +12,22 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program. If not, see [https://www.gnu.org/licenses/]
+ * along with this program.  If not, see [https://www.gnu.org/licenses/]
  */
 
 package cn.taketoday.blog.setting;
 
+import org.jspecify.annotations.Nullable;
+
 /**
- * 设置枚举返回给前端的选项。
+ * 从设置快照读取的条目。
  *
- * @param name 枚举常量的声明名
- * @param value 选项值
- * @param label 选项标签
- * @param description 选项说明
+ * @param name 设置键
+ * @param value 当前值；未设置或属于敏感设置时为 {@code null}
+ * @param definition 设置定义；未声明的历史设置为 {@code null}
+ * @param configured 是否为已配置的敏感设置
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
- * @since 4.0 2026/12/20
+ * @since 4.0 2026/12/21
  */
-public record SettingOption(String name, String value, String label, String description) {
+public record SettingEntry(String name, @Nullable String value, @Nullable SettingDefinition definition, boolean configured) {
 }

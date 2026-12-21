@@ -40,9 +40,7 @@ import cn.taketoday.blog.service.Queries;
 import infra.beans.BeanMetadata;
 import infra.beans.BeanProperty;
 import infra.beans.factory.BeanFactory;
-import infra.beans.factory.annotation.Qualifier;
 import infra.context.ApplicationEventPublisher;
-import infra.context.MessageSource;
 import infra.context.annotation.ImportRuntimeHints;
 import infra.core.env.ConfigurableEnvironment;
 import infra.lang.Unmodifiable;
@@ -53,7 +51,7 @@ import infra.stereotype.Service;
 import infra.transaction.PlatformTransactionManager;
 import infra.transaction.TransactionDefinition;
 import infra.transaction.support.TransactionTemplate;
-import infra.util.StringUtils;
+import infra.util.Assert;
 
 /**
  * 管理博客设置，启动时补齐设置记录，并在更新提交后刷新缓存和配置绑定。
@@ -93,8 +91,6 @@ public class SettingService implements SettingValueProvider {
 
   private final ApplicationEventPublisher eventPublisher;
 
-  private final MessageSource messages;
-
   private final SettingsCache settingsCache = new SettingsCache();
 
   private volatile Snapshot snapshot;
@@ -108,18 +104,15 @@ public class SettingService implements SettingValueProvider {
    * @param entityManager 用于读取和保存数据库中的设置
    * @param transactionManager 用于独立提交设置更新的事务管理器
    * @param policies 设置值及跨设置项约束的校验策略
-   * @param messages 设置选项的消息源
    */
   public SettingService(BeanFactory beanFactory, ConfigurableEnvironment environment, ApplicationEventPublisher eventPublisher,
-          EntityManager entityManager, PlatformTransactionManager transactionManager, List<SettingPolicy> policies,
-          @Qualifier(SettingMessageSourceConfiguration.BEAN_NAME) MessageSource messages) {
+          EntityManager entityManager, PlatformTransactionManager transactionManager, List<SettingPolicy> policies) {
     this.beanFactory = beanFactory;
     this.environment = environment;
     // 密钥文件路径仅从部署配置读取。
     this.keyFile = environment.getProperty("settings.secret.key-file");
     this.policies = List.copyOf(policies);
     this.eventPublisher = eventPublisher;
-    this.messages = messages;
     this.entityManager = entityManager;
     this.transaction = new TransactionTemplate(transactionManager);
     // 配置独立提交，避免外层业务回滚后内存仍保留未提交的设置。
@@ -174,44 +167,37 @@ public class SettingService implements SettingValueProvider {
   }
 
   /**
-   * 查询设置项，使用简体中文显示枚举选项。
+   * 查询指定分组的全部设置。敏感设置只提供是否已配置的状态。
    *
-   * @param name 设置键或显示名称的搜索词，不区分大小写；{@code null} 或空字符串表示不限
-   * @param group 分组键；{@code null} 或空字符串表示全部分组，{@code "."} 表示无命名空间的设置
-   * @return 不可修改的设置项列表，排序规则见 {@link #listSettings(String, String, Locale)}
-   * @see #listSettings(String, String, Locale)
+   * @param group 分组键；{@code "."} 表示无命名空间的设置
+   * @return 不可修改的列表，先按声明顺序列出已声明的设置，再按键名列出历史设置
    */
-  public List<SettingView> listSettings(@Nullable String name, @Nullable String group) {
-    return listSettings(name, group, Locale.SIMPLIFIED_CHINESE);
-  }
-
-  /**
-   * 按分组和搜索词查询设置项。敏感设置仅提供是否已设置的状态，不返回已保存的值。
-   *
-   * @param name 按设置键或显示名称进行不区分大小写的子串匹配；{@code null} 或空字符串表示不限
-   * @param group 分组键；{@code null} 或空字符串表示全部分组，{@code "."} 表示无命名空间的设置
-   * @param locale 枚举选项名称和说明使用的语言区域
-   * @return 不可修改的设置项列表。指定分组时按组内声明顺序排列，未声明的设置项按设置键排在末尾；
-   * 未指定分组时按设置键排序。无匹配项时返回空列表
-   */
-  public List<SettingView> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
-    String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
+  public List<SettingEntry> listSettingsByGroup(String group) {
+    Assert.notNull(group, "group is required");
     Snapshot current = snapshot;
-    return orderedSettingKeys(current, group)
-            .filter(key -> matchesSetting(key, search))
-            .map(key -> settingView(key, current, locale))
+    var declared = definitions.entries(group).stream().map(SettingDefinition::name);
+    var legacy = current.values().keySet().stream()
+            .filter(key -> group.equals(SettingDefinitions.settingGroup(key)))
+            .filter(key -> definitions.find(key) == null);
+    return Stream.concat(declared, legacy)
+            .map(key -> settingEntry(key, current))
             .toList();
   }
 
-  private Stream<String> orderedSettingKeys(Snapshot current, @Nullable String group) {
+  /**
+   * 跨分组搜索设置。敏感设置只提供是否已配置的状态。
+   *
+   * @param name 按设置键或显示名称进行不区分大小写的子串匹配；{@code null} 或空字符串表示不限
+   * @return 按键名排序的不可修改列表
+   */
+  public List<SettingEntry> searchSettings(@Nullable String name) {
+    Snapshot current = snapshot;
     var keys = current.values().keySet().stream();
-    if (!StringUtils.hasText(group)) {
-      return keys;
+    if (name != null && !name.isEmpty()) {
+      String search = name.toLowerCase(Locale.ROOT);
+      keys = keys.filter(key -> matchesSetting(key, search));
     }
-    var declared = definitions.entries(group).stream().map(SettingDefinition::name);
-    var legacy = keys.filter(key -> group.equals(SettingDefinitions.settingGroup(key)))
-            .filter(key -> definitions.find(key) == null);
-    return Stream.concat(declared, legacy);
+    return keys.map(key -> settingEntry(key, current)).toList();
   }
 
   /**
@@ -222,16 +208,6 @@ public class SettingService implements SettingValueProvider {
   @Unmodifiable
   public Map<String, String> publicSettings() {
     return settingsCache.publicSettingsMap;
-  }
-
-  /**
-   * 列出所有分组的设置项，使用简体中文显示枚举选项。
-   *
-   * @return 按设置键排序的不可修改列表
-   * @since 3.3
-   */
-  public List<SettingView> settings() {
-    return listSettings(null, null);
   }
 
   /**
@@ -531,26 +507,10 @@ public class SettingService implements SettingValueProvider {
     return definition != null && definition.open() && !definition.secret();
   }
 
-  private SettingView settingView(String name, Snapshot current, Locale locale) {
+  private SettingEntry settingEntry(String name, Snapshot current) {
     SettingDefinition definition = definitions.find(name);
-    String value = current.get(name);
-    if (definition == null) {
-      return new SettingView(name, value, false, false, null, null, null, SettingValueType.string,
-              List.of(), null, List.of(), false, null);
-    }
-    String enumType = definition.enumType();
-    List<SettingOption> options = enumType == null ? List.of()
-            : SettingEnumType.choices(enumType).stream().map(choice -> settingOption(choice, locale)).toList();
-    return new SettingView(name, value, isPublic(definition), definition.secret(),
-            definition.secret() ? current.configured(name) : null, definition.label(), definition.description(), definition.valueType(),
-            definition.rules().allowedValues(), enumType, options,
-            !definition.secret(), definition.secret() ? null : definition.defaultValue());
-  }
-
-  private SettingOption settingOption(SettingEnumerable<String> enumerable, Locale locale) {
-    String messageId = enumerable.getMessageId();
-    return new SettingOption(enumerable.name(), enumerable.getValue(), messages.getMessage(messageId, null, locale),
-            messages.getMessage(messageId + ".description", null, locale));
+    boolean secret = definition != null && definition.secret();
+    return new SettingEntry(name, secret ? null : current.get(name), definition, secret && current.configured(name));
   }
 
   private void onUpdate() {

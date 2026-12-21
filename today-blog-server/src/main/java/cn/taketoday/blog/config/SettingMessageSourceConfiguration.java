@@ -15,7 +15,7 @@
  * along with this program.  If not, see [https://www.gnu.org/licenses/]
  */
 
-package cn.taketoday.blog.setting;
+package cn.taketoday.blog.config;
 
 import org.jspecify.annotations.Nullable;
 
@@ -37,9 +37,12 @@ import infra.stereotype.Component;
  */
 @Configuration(proxyBeanMethods = false)
 @ImportRuntimeHints(SettingMessageSourceConfiguration.Hints.class)
-class SettingMessageSourceConfiguration {
+public class SettingMessageSourceConfiguration {
 
-  static final String BEAN_NAME = "settingMessageSource";
+  /**
+   * 设置选项消息源的 Bean 名称。
+   */
+  public static final String BEAN_NAME = "settingMessageSource";
 
   private static final String BASENAME = "i18n.settings.options";
 

@@ -24,7 +24,7 @@ import cn.taketoday.blog.config.BlogConfig;
 import cn.taketoday.blog.config.BlogLocaleResolver;
 import cn.taketoday.blog.config.CommentConfig;
 import cn.taketoday.blog.setting.SettingService;
-import cn.taketoday.blog.setting.SettingView;
+import cn.taketoday.blog.setting.SettingEntry;
 import cn.taketoday.blog.util.ObjectUtils;
 import cn.taketoday.blog.web.WebAPITest;
 import infra.beans.factory.annotation.Autowired;
@@ -84,8 +84,7 @@ class SiteDisplaySettingsTests {
 
   @Test
   void returnsGroupMetadataFromDefinitions() {
-    int siteCount = (int) settings.settings().stream()
-            .filter(setting -> setting.name().startsWith("site.")).count();
+    int siteCount = settings.listSettingsByGroup("site").size();
     assertThat(siteCount).isGreaterThan(1);
     var groups = mvc.get().uri("/api/console/settings/groups").assertThat().hasStatusOk().bodyJson();
     groups.extractingPath("$[?(@.id == 'site')].count").isEqualTo(List.of(siteCount));
@@ -93,14 +92,12 @@ class SiteDisplaySettingsTests {
             .isEqualTo(List.of("配置站点发信使用的 SMTP 服务。"));
     groups.extractingPath("$[*].group").isEqualTo(List.of());
     groups.extractingPath("$[*].entries").isEqualTo(List.of());
-    mvc.get().uri("/api/console/settings?group=comment&name=timezone").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
   }
 
   @Test
   void listsCompleteGroupAndSearchesAcrossGroups() {
-    List<String> siteNames = settings.listSettings(null, "site").stream().map(SettingView::name).toList();
-    mvc.get().uri("/api/console/settings?group=site&size=1&page=2").assertThat().hasStatusOk()
+    List<String> siteNames = settings.listSettingsByGroup("site").stream().map(SettingEntry::name).toList();
+    mvc.get().uri("/api/console/settings?group=site&name=timezone&size=1&page=2").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[*].name").isEqualTo(siteNames);
 
     var matches = mvc.get().uri("/api/console/settings?name=TIME").assertThat().hasStatusOk().bodyJson();
@@ -111,13 +108,13 @@ class SiteDisplaySettingsTests {
             .assertThat().hasStatusOk().bodyJson();
     byLabel.extractingPath("$[*].name").isEqualTo(List.of("comment.check"));
     byLabel.extractingPath("$[0].label").isEqualTo("评论审核");
-    mvc.get().uri("/api/console/settings?group=missing").assertThat().hasStatusOk()
+    mvc.get().uri("/api/console/settings?group=missing&name=timezone").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
   }
 
   @Test
   void exposesDeclaredEnumOptionsAndRejectsClientOverrides() {
-    var locale = mvc.get().uri("/api/console/settings?group=site&name=locale")
+    var locale = mvc.get().uri("/api/console/settings?name=site.locale")
             .header(BlogLocaleResolver.LOCALE_HEADER, "en-US")
             .assertThat().hasStatusOk().bodyJson();
     locale.extractingPath("$[0].valueType").isEqualTo("enum");
@@ -129,7 +126,7 @@ class SiteDisplaySettingsTests {
     locale.extractingPath("$[0].description").isEqualTo("站点默认语言（zh-CN 或 en-US）");
     locale.doesNotHavePath("$[0].updateAt");
 
-    var security = mvc.get().uri("/api/console/settings?group=mail&name=smtp.security")
+    var security = mvc.get().uri("/api/console/settings?name=mail.smtp.security")
             .header(BlogLocaleResolver.LOCALE_HEADER, "en-US")
             .assertThat().hasStatusOk().bodyJson();
     security.extractingPath("$[0].valueType").isEqualTo("enum");
@@ -141,7 +138,7 @@ class SiteDisplaySettingsTests {
     security.extractingPath("$[0].enumOptions[2].description")
             .isEqualTo("Connect to the SMTP server without encryption.");
 
-    mvc.get().uri("/api/console/settings?group=mail&name=smtp.security")
+    mvc.get().uri("/api/console/settings?name=mail.smtp.security")
             .header(BlogLocaleResolver.LOCALE_HEADER, "zh-CN").assertThat().hasStatusOk()
             .bodyJson().extractingPath("$[0].enumOptions[2].label").isEqualTo("不加密");
 
@@ -218,7 +215,7 @@ class SiteDisplaySettingsTests {
   @Test
   void ordinarySettingsEndpointsCannotWriteOrExposeSecrets() {
     update("mail.smtp.password", "blocked").assertThat().hasStatus(400);
-    var password = mvc.get().uri("/api/console/settings?group=mail&name=smtp.password").assertThat().hasStatusOk().bodyJson();
+    var password = mvc.get().uri("/api/console/settings?name=mail.smtp.password").assertThat().hasStatusOk().bodyJson();
     password.doesNotHavePath("$[0].value");
     password.doesNotHavePath("$[0].defaultValue");
     password.extractingPath("$[0].hasDefault").isEqualTo(false);
@@ -234,7 +231,7 @@ class SiteDisplaySettingsTests {
     String original = settings.getSettingValue(SITE_TIME_ZONE);
     try {
       update(SITE_TIME_ZONE, "UTC").assertThat().hasStatusOk();
-      var preview = mvc.get().uri("/api/console/settings?group=site&name=timezone")
+      var preview = mvc.get().uri("/api/console/settings?name=site.timezone")
               .assertThat().hasStatusOk().bodyJson();
       preview.extractingPath("$[0].value").isEqualTo("UTC");
       preview.extractingPath("$[0].defaultValue").isEqualTo("Asia/Shanghai");

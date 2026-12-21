@@ -37,7 +37,14 @@ public final class SettingEnumType {
   private SettingEnumType() {
   }
 
-  static List<? extends SettingEnumerable<String>> choices(String type) {
+  /**
+   * 按枚举声明顺序返回指定类型的选项。
+   *
+   * @param type 设置定义中的枚举类型
+   * @return 不可修改的选项列表
+   * @throws IllegalArgumentException 如果枚举类型未注册
+   */
+  public static List<? extends SettingEnumerable<String>> choices(String type) {
     List<? extends SettingEnumerable<String>> choices = TYPES.get(type);
     if (choices == null) {
       throw new IllegalArgumentException("Unknown setting enumType: " + type);

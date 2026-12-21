@@ -19,6 +19,8 @@ package cn.taketoday.blog.setting;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+
 /**
  * 模块声明的设置项定义，包含默认值和元数据。
  *
@@ -28,4 +30,13 @@ import org.jspecify.annotations.Nullable;
 public record SettingDefinition(String name, @Nullable String defaultValue, boolean open, boolean secret,
         @Nullable String label, @Nullable String description, SettingValueType valueType,
         SettingValueRules rules, @Nullable String enumType) {
+
+  /**
+   * 返回设置允许的值；未声明允许值时返回空列表。
+   *
+   * @return 允许值列表
+   */
+  public List<String> allowedValues() {
+    return rules.allowedValues();
+  }
 }
