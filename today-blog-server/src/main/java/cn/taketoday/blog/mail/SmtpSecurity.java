@@ -19,36 +19,41 @@ package cn.taketoday.blog.mail;
 
 import org.jspecify.annotations.Nullable;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 import cn.taketoday.blog.setting.SettingEnumerable;
 import cn.taketoday.blog.setting.SettingOption;
+import infra.context.support.ResourceBundleMessageSource;
+import infra.lang.Enumerable;
+import infra.util.Assert;
 
 /**
  * 站点发信使用的 SMTP 加密方式。
- *
  *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/15
  */
 public enum SmtpSecurity implements SettingEnumerable<String> {
 
-  SSL("ssl", "SSL/TLS", "SSL/TLS", "从连接开始即使用 TLS 加密。", "Use TLS from the start of the connection."),
+  SSL("ssl"),
 
-  STARTTLS("starttls", "STARTTLS", "STARTTLS", "建立连接后必须升级为 TLS。", "Require the connection to upgrade to TLS."),
+  STARTTLS("starttls"),
 
-  NONE("none", "不加密", "No encryption", "以明文连接 SMTP 服务器。", "Connect to the SMTP server without encryption.");
+  NONE("none");
+
+  private static final ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+
+  static {
+    messages.setBasename("i18n.settings.smtp-security");
+    messages.setDefaultCharset(StandardCharsets.UTF_8);
+    messages.setFallbackToSystemLocale(false);
+  }
 
   private final String value;
 
-  private final SettingOption chinese;
-
-  private final SettingOption english;
-
-  SmtpSecurity(String value, String label, String englishLabel, String description, String englishDescription) {
+  SmtpSecurity(String value) {
     this.value = value;
-    this.chinese = new SettingOption(value, label, description);
-    this.english = new SettingOption(value, englishLabel, englishDescription);
   }
 
   @Override
@@ -58,15 +63,15 @@ public enum SmtpSecurity implements SettingEnumerable<String> {
 
   @Override
   public SettingOption asOption(Locale locale) {
-    return "en".equals(locale.getLanguage()) ? english : chinese;
+    return new SettingOption(value,
+            messages.getMessage(value + ".label", null, locale),
+            messages.getMessage(value + ".description", null, locale));
   }
 
   static SmtpSecurity fromValue(@Nullable String value) {
-    for (SmtpSecurity security : values()) {
-      if (security.value.equals(value)) {
-        return security;
-      }
-    }
-    throw new IllegalStateException("Unsupported SMTP encryption setting");
+    SmtpSecurity smtpSecurity = Enumerable.of(SmtpSecurity.class, value);
+    Assert.state(smtpSecurity != null, "Unsupported SMTP encryption setting");
+    return smtpSecurity;
   }
+
 }

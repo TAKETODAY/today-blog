@@ -86,7 +86,7 @@
 
 ## 消息与国际化
 
-- 消息按领域放在 `today-blog-server/src/main/resources/problems/<领域>/`，不再集中在 `i18n/errors`。
+- 问题消息按领域放在 `today-blog-server/src/main/resources/i18n/problems/<领域>/`。
 - 每个领域的默认简体中文文件为 `messages.properties`，英文文件为 `messages_en.properties`。
 - 所有资源显式按 UTF-8 加载，正文直接使用完整 `code` 作为键，标题使用 `code.title`。
   这只影响资源键，HTTP 响应仍使用 `title` 和 `detail` 字段。
@@ -100,22 +100,23 @@
 
 | 目录（相对于 `src/main/resources/`） | 维护内容 |
 | --- | --- |
-| `problems/common/` | 通用请求、认证、资源与系统错误 |
-| `problems/article/` | 文章与文章访问密码 |
-| `problems/user/` | 用户资料、密码与账号状态 |
-| `problems/content/` | 分类、标签、评论、附件与邮件重试 |
-| `problems/maintenance/` | 维护状态与在线升级 |
-| `problems/backup/` | 备份问题 |
-| `problems/validation/` | 字段校验消息 |
+| `i18n/problems/common/` | 通用请求、认证、资源与系统错误 |
+| `i18n/problems/article/` | 文章与文章访问密码 |
+| `i18n/problems/user/` | 用户资料、密码与账号状态 |
+| `i18n/problems/content/` | 分类、标签、评论、附件与邮件重试 |
+| `i18n/problems/maintenance/` | 维护状态与在线升级 |
+| `i18n/problems/backup/` | 备份问题 |
+| `i18n/problems/passkey/` | 通行密钥 |
+| `i18n/problems/validation/` | 字段校验消息 |
 
 文件内保留完整消息键，例如 `maintenance.upgrade.package.not_found`。
 目录按领域职责组织，不要求与错误码每一级子域一一对应。
-`ProblemResponses` 在启动时直接扫描 `classpath*:problems/**/messages.properties`，
+`ProblemResponses` 在启动时直接扫描 `classpath*:i18n/problems/**/messages.properties`，
 自动提取 basename，按名称排序后统一加载并按完整键查找；支持目录及 JAR 中的资源和多级领域目录。
 业务代码不需要知道资源路径，也不根据错误码动态推导文件位置。
 新增领域目录只需同时提供中英文文件；扫描只在初始化时执行，不支持运行时热发现。
 扫描失败、没有发现默认消息文件或不同类路径位置使用相同 basename 时启动失败，避免静默覆盖。
-JAR 应保留 `problems/` 目录条目；Native Image 还需在构建时包含消息资源与资源包，不能假定 JVM 扫描测试代表原生镜像已验证。
+JAR 应保留 `i18n/problems/` 目录条目；Native Image 还需在构建时包含消息资源与资源包，不能假定 JVM 扫描测试代表原生镜像已验证。
 不同领域之间不得重复定义消息键，同一文件内也不得重复，以免依赖加载顺序覆盖文案。
 
 ## 使用方法
@@ -179,14 +180,14 @@ throw new ProblemException(problem, "email");
 throw new ProblemException(CommonProblems.PAGE_SIZE_EXCEEDED, 100);
 ```
 
-中文资源 `problems/common/messages.properties`：
+中文资源 `i18n/problems/common/messages.properties`：
 
 ```properties
 request.page_size_exceeded.title=分页大小超出限制
 request.page_size_exceeded=每页大小不能超过 {0}。
 ```
 
-英文资源 `problems/common/messages_en.properties`：
+英文资源 `i18n/problems/common/messages_en.properties`：
 
 ```properties
 request.page_size_exceeded.title=Page size limit exceeded
@@ -224,7 +225,7 @@ public String email;
 ```
 
 对应的 `validation.email.required` 和 `validation.email.invalid` 必须在
-`problems/validation/messages.properties` 和 `messages_en.properties` 中定义。
+`i18n/problems/validation/messages.properties` 和 `messages_en.properties` 中定义。
 请求触发校验失败后，顶层错误码为 `request.validation_failed`，
 具体字段信息位于 `errors` 数组，不包含被拒绝的输入值。
 

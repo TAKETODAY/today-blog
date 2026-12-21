@@ -217,10 +217,10 @@ class ProblemResponsesTests {
 
   @Test
   void discoversEveryDomainResource() throws Exception {
-    Path root = Path.of(ProblemResponsesTests.class.getResource("/problems").toURI());
+    Path root = Path.of(ProblemResponsesTests.class.getResource("/i18n/problems").toURI());
     try (var paths = Files.walk(root)) {
       var basenames = paths.filter(path -> path.getFileName().toString().equals("messages.properties"))
-              .map(path -> "problems/" + root.relativize(path).toString().replace('\\', '/'))
+              .map(path -> "i18n/problems/" + root.relativize(path).toString().replace('\\', '/'))
               .map(path -> path.substring(0, path.length() - ".properties".length()))
               .toList();
       assertThat(ProblemResponses.discoverMessageBasenames(new PathMatchingPatternResourceLoader()))
@@ -242,14 +242,14 @@ class ProblemResponsesTests {
 
   @Test
   void discoversNestedDirectoriesAndJarResources(@TempDir Path directory) throws Exception {
-    Path classes = directory.resolve("problems/classes");
-    Path nested = classes.resolve("problems/custom/problems/nested/messages.properties");
+    Path classes = directory.resolve("i18n/problems/classes");
+    Path nested = classes.resolve("i18n/problems/custom/i18n/problems/nested/messages.properties");
     Files.createDirectories(nested.getParent());
     Files.writeString(nested, "custom.title=Custom");
     Files.writeString(nested.resolveSibling("messages_en.properties"), "custom.title=English");
-    Path jar = directory.resolve("problems/messages.jar");
+    Path jar = directory.resolve("i18n/problems/messages.jar");
     try (var output = new JarOutputStream(Files.newOutputStream(jar))) {
-      for (String entry : new String[] { "problems/", "problems/plugin/", "problems/plugin/messages.properties" }) {
+      for (String entry : List.of("i18n/", "i18n/problems/", "i18n/problems/plugin/", "i18n/problems/plugin/messages.properties")) {
         output.putNextEntry(new JarEntry(entry));
         if (entry.endsWith(".properties")) {
           output.write("plugin.title=Plugin".getBytes(StandardCharsets.UTF_8));
@@ -259,7 +259,7 @@ class ProblemResponsesTests {
     }
     try (var loader = new URLClassLoader(new URL[] { classes.toUri().toURL(), jar.toUri().toURL() }, null)) {
       assertThat(ProblemResponses.discoverMessageBasenames(new PathMatchingPatternResourceLoader(loader)))
-              .containsExactly("problems/custom/problems/nested/messages", "problems/plugin/messages");
+              .containsExactly("i18n/problems/custom/i18n/problems/nested/messages", "i18n/problems/plugin/messages");
     }
   }
 
@@ -277,14 +277,14 @@ class ProblemResponsesTests {
     Path first = directory.resolve("first");
     Path second = directory.resolve("second");
     for (Path root : new Path[] { first, second }) {
-      Path message = root.resolve("problems/shared/messages.properties");
+      Path message = root.resolve("i18n/problems/shared/messages.properties");
       Files.createDirectories(message.getParent());
       Files.writeString(message, "shared.title=Shared");
     }
     try (var loader = new URLClassLoader(new URL[] { first.toUri().toURL(), second.toUri().toURL() }, null)) {
       assertThatThrownBy(() -> ProblemResponses.discoverMessageBasenames(new PathMatchingPatternResourceLoader(loader)))
               .isInstanceOf(IllegalStateException.class)
-              .hasMessageContaining("Duplicate problem message basename: problems/shared/messages");
+              .hasMessageContaining("Duplicate problem message basename: i18n/problems/shared/messages");
     }
   }
 

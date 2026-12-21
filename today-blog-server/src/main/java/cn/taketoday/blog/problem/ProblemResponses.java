@@ -50,6 +50,8 @@ import lombok.CustomLog;
 @Component
 public final class ProblemResponses {
 
+  private static final String MESSAGE_DIRECTORY = "i18n/problems/";
+
   private final ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
 
   public ProblemResponses(PatternResourceLoader patternResourceLoader) {
@@ -64,7 +66,7 @@ public final class ProblemResponses {
   static List<String> discoverMessageBasenames(PatternResourceLoader loader) {
     TreeSet<String> basenames = new TreeSet<>();
     try {
-      for (var resource : loader.getResources("classpath*:problems/**/messages.properties")) {
+      for (var resource : loader.getResources("classpath*:" + MESSAGE_DIRECTORY + "**/messages.properties")) {
         String url = resource.getURL().toExternalForm();
         String basename = messageBasename(loader, url);
         if (!basenames.add(basename)) {
@@ -76,16 +78,17 @@ public final class ProblemResponses {
       throw new IllegalStateException("Cannot discover problem messages", ex);
     }
     if (basenames.isEmpty()) {
-      throw new IllegalStateException("No problem messages found under classpath*:problems/");
+      throw new IllegalStateException("No problem messages found under classpath*:" + MESSAGE_DIRECTORY);
     }
     return List.copyOf(basenames);
   }
 
   /**
-   * 通过类路径精确查找确认相对路径，避免物理目录中的同名 problems 路径干扰。
+   * 通过类路径精确查找确认相对路径，避免物理目录中的同名路径干扰。
    */
   private static String messageBasename(PatternResourceLoader loader, String url) throws IOException {
-    int index = url.indexOf("/problems/");
+    String directoryMarker = "/" + MESSAGE_DIRECTORY;
+    int index = url.indexOf(directoryMarker);
     while (index >= 0) {
       String path = url.substring(index + 1);
       for (var candidate : loader.getResources("classpath*:" + path)) {
@@ -93,7 +96,7 @@ public final class ProblemResponses {
           return path.substring(0, path.length() - ".properties".length());
         }
       }
-      index = url.indexOf("/problems/", index + 1);
+      index = url.indexOf(directoryMarker, index + 1);
     }
     throw new IllegalStateException("Cannot determine problem message basename: " + url);
   }
