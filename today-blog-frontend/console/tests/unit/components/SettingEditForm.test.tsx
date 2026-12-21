@@ -110,10 +110,10 @@ describe('SettingEditForm', () => {
     await save();
     expect(onConfirm).toHaveBeenCalledWith('current-password');
     expect(password.value).toBe('');
-    expect(dialog.textContent).not.toContain('使用 Passkey 保存');
+    expect(dialog.querySelector('[role="radiogroup"]')).toBeNull();
   });
 
-  it('confirms with an available Passkey without requiring a password', async () => {
+  it('submits only the selected verification method and clears the password when switching', async () => {
     jest.mocked(supportsPasskeys).mockReturnValue(true);
     jest.mocked(passkeyStatus).mockResolvedValue({ enabled: true, loginAvailable: true });
     await act(async () => {
@@ -122,14 +122,38 @@ describe('SettingEditForm', () => {
     });
 
     const dialog = document.querySelector('[role="dialog"]')!;
-    const button = Array.from(dialog.querySelectorAll('button'))
-      .find(item => item.textContent === '使用 Passkey 保存');
-    expect(button).toBeDefined();
+    const passwordInput = 'input[autocomplete="current-password"]';
+    const passwordMethod = dialog.querySelector<HTMLInputElement>('input[type="radio"][value="password"]')!;
+    const passkeyMethod = dialog.querySelector<HTMLInputElement>('input[type="radio"][value="passkey"]')!;
+    const save = dialog.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!;
+    expect(passwordMethod.checked).toBe(true);
+    expect(save.textContent).toBe('使用密码保存');
+    await inputValue(dialog.querySelector<HTMLInputElement>(passwordInput)!, 'discarded-password');
     await act(async () => {
-      button!.click();
+      passkeyMethod.click();
+    });
+
+    expect(passkeyMethod.checked).toBe(true);
+    expect(passwordMethod.checked).toBe(false);
+    expect(dialog.querySelector(passwordInput)).toBeNull();
+    expect(save.textContent).toBe('使用 Passkey 保存');
+    await act(async () => {
+      save.click();
     });
 
     expect(onConfirmWithPasskey).toHaveBeenCalledTimes(1);
     expect(onConfirm).not.toHaveBeenCalled();
+
+    await act(async () => {
+      passwordMethod.click();
+    });
+    const password = dialog.querySelector<HTMLInputElement>(passwordInput)!;
+    expect(password.value).toBe('');
+    await inputValue(password, 'current-password');
+    await act(async () => {
+      save.click();
+    });
+    expect(onConfirm).toHaveBeenCalledWith('current-password');
+    expect(onConfirmWithPasskey).toHaveBeenCalledTimes(1);
   });
 });

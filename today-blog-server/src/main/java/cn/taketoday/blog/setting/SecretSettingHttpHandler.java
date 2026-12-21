@@ -99,7 +99,7 @@ class SecretSettingHttpHandler {
       passkeys.confirmPassword(session, form.password());
     }
     else {
-      passkeys.confirmPasskey(session, origin(request), purpose(changes), form.assertion());
+      passkeys.assertPasskeyValid(session, origin(request), purpose(changes), form.assertion());
     }
     settings.updateWithSecrets(changes.values(), changes.secrets());
     log.info("博主更新设置，敏感设置键: {}，普通设置键: {}", changes.secrets().keySet(), changes.values().keySet());

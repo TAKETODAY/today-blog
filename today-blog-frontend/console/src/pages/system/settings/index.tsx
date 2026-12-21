@@ -208,8 +208,9 @@ const ConfigManagement: React.FC = () => {
     }
     savingRef.current = true;
     setSaving(true);
+    const hasSecrets = Object.keys(batch.secrets).length > 0;
     try {
-      if (Object.keys(batch.secrets).length) {
+      if (hasSecrets) {
         const saved = await updateSettingsWithSecrets(batch, password);
         if (!saved) {
           message.error(t('settings.secret.passkeyUnavailable'));
@@ -230,7 +231,12 @@ const ConfigManagement: React.FC = () => {
       await reload();
     }
     catch (error) {
-      showHttpErrorMessage(error, t('settings.saveFailed'));
+      if (hasSecrets && password === undefined && error?.response?.data?.code === 'auth.invalid_credentials') {
+        message.error(t('settings.secret.passkeyVerificationFailed'));
+      }
+      else {
+        showHttpErrorMessage(error, t('settings.saveFailed'));
+      }
     }
     finally {
       savingRef.current = false;

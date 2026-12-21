@@ -12,6 +12,11 @@ export default {
       // Umi also rewrites the Origin header with changeOrigin enabled.
       changeOrigin: false,
     },
+    '/api/console/settings/secret': {
+      target: 'http://localhost:8080/',
+      // Both steps must preserve the Origin signed by the browser.
+      changeOrigin: false,
+    },
     '/api/': {
       target: 'http://localhost:8080/',
       changeOrigin: true,

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Form, Input, Modal } from 'antd';
+import { Form, Input, Modal, Radio, Typography } from 'antd';
 import { passkeyStatus, supportsPasskeys } from '@/services/passkeys';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
@@ -10,9 +10,18 @@ interface Props {
   onCancel: () => void;
 }
 
+interface Confirmation {
+  method?: 'password' | 'passkey';
+  password?: string;
+}
+
+const methodOptionStyle: React.CSSProperties = { flex: 1, textAlign: 'center' };
+
 export default function ConfirmSettingChanges({ saving, onConfirm, onConfirmWithPasskey, onCancel }: Props) {
-  const [form] = Form.useForm<{ password: string }>();
+  const [form] = Form.useForm<Confirmation>();
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
+  const method = Form.useWatch('method', form);
+  const passkeySelected = passkeyAvailable && method === 'passkey';
   const t = useSiteTranslation();
 
   useEffect(() => {
@@ -32,38 +41,48 @@ export default function ConfirmSettingChanges({ saving, onConfirm, onConfirmWith
     };
   }, []);
 
-  const confirm = ({ password }: { password: string }) => {
+  const confirm = ({ method, password }: Confirmation) => {
     if (saving) {
       return;
     }
-    form.setFieldsValue({ password: '' });
-    onConfirm(password);
-  };
-
-  const confirmWithPasskey = () => {
-    if (saving || !passkeyAvailable) {
-      return;
+    if (method === 'passkey' && passkeyAvailable) {
+      onConfirmWithPasskey();
     }
-    form.setFieldsValue({ password: '' });
-    onConfirmWithPasskey();
+    else if (password) {
+      form.setFieldsValue({ password: '' });
+      onConfirm(password);
+    }
   };
 
   return (
-    <Modal open title={t('settings.secret.confirmChanges')} okText={t('settings.secret.saveWithPassword')}
+    <Modal open width={440} title={t('settings.secret.confirmChanges')}
+      okText={t(passkeySelected ? 'settings.secret.saveWithPasskey' : 'settings.secret.saveWithPassword')}
       cancelText={t('settings.cancel')} onOk={() => form.submit()} onCancel={onCancel}
       confirmLoading={saving} cancelButtonProps={{ disabled: saving }} closable={!saving}
       keyboard={!saving} maskClosable={false}>
-      <Form form={form} layout="vertical" disabled={saving} onFinish={confirm}>
-        <Form.Item name="password" label={t('settings.secret.password')}
-          rules={[{ required: true, whitespace: true, message: t('settings.enterAValue') }]}>
-          <Input.Password autoFocus autoComplete="current-password" visibilityToggle={false}/>
-        </Form.Item>
+      <Form form={form} initialValues={{ method: 'password' }} layout="vertical" disabled={saving} onFinish={confirm}>
+        {passkeyAvailable && (
+          <div role="radiogroup" aria-label={t('settings.secret.verificationMethod')}>
+            <Form.Item name="method" style={{ marginBottom: 16 }}>
+              <Radio.Group name="settings-confirmation-method" buttonStyle="solid"
+                style={{ display: 'flex' }} disabled={saving}>
+                <Radio.Button value="password" style={methodOptionStyle}>{t('settings.secret.passwordMethod')}</Radio.Button>
+                <Radio.Button value="passkey" style={methodOptionStyle}>Passkey</Radio.Button>
+              </Radio.Group>
+            </Form.Item>
+          </div>
+        )}
+        {passkeySelected ? (
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            {t('settings.secret.passkeyHint')}
+          </Typography.Paragraph>
+        ) : (
+          <Form.Item name="password" label={t('settings.secret.password')} preserve={false} style={{ marginBottom: 0 }}
+            rules={[{ required: true, whitespace: true, message: t('settings.enterAValue') }]}>
+            <Input.Password autoFocus={!passkeyAvailable} autoComplete="current-password" visibilityToggle={false}/>
+          </Form.Item>
+        )}
       </Form>
-      {passkeyAvailable && (
-        <Button block htmlType="button" disabled={saving} onClick={confirmWithPasskey}>
-          {t('settings.secret.saveWithPasskey')}
-        </Button>
-      )}
     </Modal>
   );
 }

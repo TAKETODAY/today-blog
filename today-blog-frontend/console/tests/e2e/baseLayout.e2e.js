@@ -1,6 +1,8 @@
 const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:8000';
 const bloggerSession = { name: 'E2E Blogger', email: 'blogger@example.test', avatar: null, introduce: null };
+const SECRET_SETTINGS = '/api/console/settings/secret';
 let authenticated;
+let passkeyAvailable;
 let pageErrors;
 let unexpectedApi;
 let dashboardArticles;
@@ -9,6 +11,7 @@ let settingUpdates;
 
 beforeEach(async () => {
   authenticated = true;
+  passkeyAvailable = false;
   pageErrors = [];
   unexpectedApi = [];
   dashboardArticles = [];
@@ -26,7 +29,9 @@ beforeEach(async () => {
       if (url.pathname === '/api/settings') {
         data = { 'site.copyright': 'E2E Copyright' };
       }
-      else if (url.pathname === '/api/auth/passkeys/status') data = { enabled: false };
+      else if (url.pathname === '/api/auth/passkeys/status') {
+        data = { enabled: passkeyAvailable, loginAvailable: passkeyAvailable };
+      }
       else if (url.pathname === '/api/auth/passkeys/settings' && request.method() === 'GET') {
         data = { enabled: false, rpId: '', origins: '' };
       }
@@ -54,9 +59,18 @@ beforeEach(async () => {
       else if (url.pathname === '/api/console/settings/groups') {
         data = [{ id: 'site', count: 2 }, { id: 'comment', count: 1 }, { id: 'mail', count: 2 }];
       }
-      else if (request.method() === 'PUT' && ['/api/console/settings', '/api/console/settings/batch',
-        '/api/console/settings/secret'].includes(url.pathname)) {
-        settingUpdates.push({ path: url.pathname, body: JSON.parse(request.postData()) });
+      else if (request.method() === 'POST' && url.pathname === `${SECRET_SETTINGS}/options` && passkeyAvailable) {
+        data = { publicKey: { challenge: 'AQ' } };
+      }
+      else if (request.method() === 'PUT' && ['/api/console/settings', '/api/console/settings/batch', SECRET_SETTINGS].includes(url.pathname)) {
+        const body = JSON.parse(request.postData());
+        settingUpdates.push({ path: url.pathname, body });
+        if (url.pathname === SECRET_SETTINGS && body.assertion) {
+          return request.respond({
+            status: 401, contentType: 'application/problem+json',
+            body: JSON.stringify({ status: 401, code: 'auth.invalid_credentials' }),
+          });
+        }
         return request.respond({ status: 204 });
       }
       else if (url.pathname === '/api/console/settings') {
@@ -161,9 +175,24 @@ test('edits multiple rows and saves changes across groups in one request', async
   }]);
 });
 
-test('submits ordinary and sensitive changes together after identity confirmation', async () => {
+test.each([
+  ['password', false],
+  ['password after a failed Passkey attempt', true],
+])('submits ordinary and sensitive changes together using %s', async (_method, tryPasskey) => {
   const confirmationValue = 'fixture confirmation value';
+  passkeyAvailable = tryPasskey;
   await open('/system/settings?group=mail');
+  if (tryPasskey) {
+    await page.evaluate(() => {
+      navigator.credentials.get = async () => {
+        const buffer = new Uint8Array([1]).buffer;
+        return {
+          id: 'AQ', type: 'public-key', getClientExtensionResults: () => ({}),
+          response: { clientDataJSON: buffer, authenticatorData: buffer, signature: buffer, userHandle: null },
+        };
+      };
+    });
+  }
   await clickSettingAction('mail.smtp.host', '编辑');
   await changeSettingText('mail.smtp.host', 'smtp.example.test');
   await clickSettingAction('mail.smtp.password', '编辑');
@@ -177,22 +206,36 @@ test('submits ordinary and sensitive changes together after identity confirmatio
   await page.type('input[autocomplete="new-password"]', 'smtp-test-value');
 
   await saveAllSettings();
-  const confirmation = 'input[autocomplete="current-password"]';
+  const dialog = '[role="dialog"]';
+  const confirmation = `${dialog} input[autocomplete="current-password"]`;
+  const confirm = `${dialog} .ant-modal-footer .ant-btn-primary`;
   await page.waitForSelector(confirmation, { visible: true });
+  await page.waitForFunction(selector => {
+    const modal = document.querySelector(selector);
+    return modal && modal.getAnimations({ subtree: true }).length === 0;
+  }, {}, dialog);
   expect(settingUpdates).toEqual([]);
+  const batch = {
+    changes: { 'mail.smtp.host': 'smtp.example.test' },
+    secrets: { 'mail.smtp.password': { action: 'replace', value: 'smtp-test-value' } },
+  };
+  if (tryPasskey) {
+    const passkey = await page.waitForXPath('//*[@role="radiogroup"]//label[normalize-space(.)="Passkey"]');
+    await passkey.click();
+    await page.waitForSelector(confirmation, { hidden: true });
+    await page.click(confirm);
+    await page.waitForFunction(() => document.body.textContent.includes('Passkey 验证未通过，请重试或改用当前密码。'));
+    expect(settingUpdates).toEqual([{ path: SECRET_SETTINGS, body: { batch, assertion: expect.any(String) } }]);
+
+    const password = await page.waitForXPath('//*[@role="radiogroup"]//label[normalize-space(.)="密码"]');
+    await password.click();
+    await page.waitForSelector(confirmation, { visible: true });
+  }
   await page.type(confirmation, confirmationValue);
-  await saveAllSettings();
-  await page.waitForSelector(confirmation, { hidden: true });
-  expect(settingUpdates).toEqual([{
-    path: '/api/console/settings/secret',
-    body: {
-      batch: {
-        changes: { 'mail.smtp.host': 'smtp.example.test' },
-        secrets: { 'mail.smtp.password': { action: 'replace', value: 'smtp-test-value' } },
-      },
-      password: confirmationValue,
-    },
-  }]);
+  await page.click(confirm);
+  await page.waitForSelector(dialog, { hidden: true });
+  expect(settingUpdates).toHaveLength(tryPasskey ? 2 : 1);
+  expect(settingUpdates.at(-1)).toEqual({ path: SECRET_SETTINGS, body: { batch, password: confirmationValue } });
 });
 
 test('article list renders and changes table density without deprecated React and Ant Design APIs', async () => {

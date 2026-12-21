@@ -178,7 +178,7 @@ public class PasskeyService {
     return finishAssertion(assertions, session, origin, json, "");
   }
 
-  public void confirmPasskey(Session session, String origin, String purpose, String json) {
+  public void assertPasskeyValid(Session session, String origin, String purpose, String json) {
     requireBlogger(session);
     finishAssertion(confirmations, session, origin, json, purpose);
   }
