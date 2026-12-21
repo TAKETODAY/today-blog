@@ -152,8 +152,8 @@ class SettingConsoleHttpHandler {
       String enumType = definition.enumType();
       List<SettingOption> options = enumType == null ? List.of()
               : SettingEnumType.choices(enumType).stream().map(choice -> settingOption(choice, locale, messages)).toList();
-      return new SettingView(entry.name(), entry.value(), definition.open() && !secret, secret,
-              secret ? entry.configured() : null, definition.label(), definition.description(), definition.valueType(),
+      return new SettingView(entry.name(), entry.value(), definition.isPublic() && !secret, secret,
+              secret ? entry.configured() : null, definition.name(), definition.description(), definition.valueType(),
               definition.allowedValues(), enumType, options, !secret, secret ? null : definition.defaultValue());
     }
 

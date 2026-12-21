@@ -24,11 +24,14 @@ import java.util.List;
 /**
  * 模块声明的设置项定义，包含默认值和元数据。
  *
+ * @param id 设置键，对应配置文件中的 {@code id}
+ * @param name 设置显示名称，对应配置文件中的 {@code name}
+ * @param isPublic 是否公开，对应配置文件中的 {@code public}
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/09
  */
-public record SettingDefinition(String name, @Nullable String defaultValue, boolean open, boolean secret,
-        @Nullable String label, @Nullable String description, SettingValueType valueType,
+public record SettingDefinition(String id, @Nullable String defaultValue, boolean isPublic, boolean secret,
+        @Nullable String name, @Nullable String description, SettingValueType valueType,
         SettingValueRules rules, @Nullable String enumType) {
 
   /**

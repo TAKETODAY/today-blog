@@ -127,18 +127,18 @@ final class SettingDefinitions {
     return entries;
   }
 
-  public @Nullable SettingDefinition find(String name) {
-    SettingDefinition definition = findDeclared(name);
-    return definition != null && name.equals(definition.name()) ? definition : null;
+  public @Nullable SettingDefinition find(String id) {
+    SettingDefinition definition = findDeclared(id);
+    return definition != null && id.equals(definition.id()) ? definition : null;
   }
 
-  public @Nullable SettingDefinition findSecret(String name) {
-    SettingDefinition definition = findDeclared(name);
+  public @Nullable SettingDefinition findSecret(String id) {
+    SettingDefinition definition = findDeclared(id);
     return definition != null && definition.secret() ? definition : null;
   }
 
-  public @Nullable SettingDefinition findDeclared(String name) {
-    return declaredDefinitions.get(name);
+  public @Nullable SettingDefinition findDeclared(String id) {
+    return declaredDefinitions.get(id);
   }
 
   static String settingGroup(String name) {
@@ -189,14 +189,14 @@ final class SettingDefinitions {
     if (rawDefault == null) {
       throw new IllegalArgumentException("Missing defaultValue: " + id + " in " + resource);
     }
-    if (entry.secret && (entry.open || !rawDefault.isNull())) {
+    if (entry.secret && (entry.isPublic || !rawDefault.isNull())) {
       throw new IllegalArgumentException("Secret setting cannot be public or have a non-null default: " + id + " in " + resource);
     }
     if (entry.valueType == null) {
       throw new IllegalArgumentException("Invalid valueType: " + id + " in " + resource);
     }
-    String displayName = entry.name;
-    if (StringUtils.isBlank(displayName)) {
+    String name = entry.name;
+    if (StringUtils.isBlank(name)) {
       throw new IllegalArgumentException("Invalid display name: " + id + " in " + resource);
     }
     try {
@@ -209,7 +209,7 @@ final class SettingDefinitions {
       if (!entry.secret) {
         rules.validate(id, type, defaultValue);
       }
-      var definition = new SettingDefinition(id, defaultValue, entry.open, entry.secret, displayName,
+      var definition = new SettingDefinition(id, defaultValue, entry.isPublic, entry.secret, name,
               scalar(entry.description), type, rules, entry.enumType);
       declaredDefinitions.put(id, definition);
       return definition;
@@ -272,7 +272,7 @@ final class SettingDefinitions {
     public @Nullable JsonNode description;
 
     @JsonSetter(value = "public", nulls = Nulls.FAIL)
-    public boolean open;
+    public boolean isPublic;
 
     @JsonSetter(nulls = Nulls.FAIL)
     public boolean secret;

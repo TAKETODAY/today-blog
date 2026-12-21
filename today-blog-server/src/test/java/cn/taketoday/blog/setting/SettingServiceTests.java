@@ -123,7 +123,7 @@ class SettingServiceTests {
     var definitions = SettingDefinitions.forDefaults();
     assertThat(entities.find(SettingEntity.class)).extracting(SettingEntity::getName)
             .contains("legacy")
-            .containsAll(definitions.entries().stream().map(SettingDefinition::name).toList())
+            .containsAll(definitions.entries().stream().map(SettingDefinition::id).toList())
             .hasSize(definitions.entries().size() + 1);
     assertThat(entities.findById(SettingEntity.class, "site.timezone").getValue()).isEqualTo("Asia/Shanghai");
     assertThat(entities.findById(SettingEntity.class, "site.locale").getValue()).isEqualTo("en-US");
@@ -208,7 +208,7 @@ class SettingServiceTests {
     assertThat(restored.searchSettings("mail.smtp.password")).singleElement().satisfies(setting -> {
               assertThat(setting.definition()).isNotNull().satisfies(definition -> {
                 assertThat(definition.secret()).isTrue();
-                assertThat(definition.open()).isFalse();
+                assertThat(definition.isPublic()).isFalse();
               });
               assertThat(setting.value()).isNull();
               assertThat(setting.configured()).isTrue();

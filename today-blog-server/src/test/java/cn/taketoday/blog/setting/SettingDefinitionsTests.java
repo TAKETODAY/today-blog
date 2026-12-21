@@ -53,7 +53,7 @@ class SettingDefinitionsTests {
     assertThat(definitions.find("maintenance.upgrade.backupTimeoutSeconds"))
             .extracting(SettingDefinition::defaultValue).isEqualTo("600");
     assertThat(definitions.groups()).extracting(SettingGroup::id).contains("site", "maintenance");
-    assertThat(definitions.entries("maintenance")).extracting(SettingDefinition::name)
+    assertThat(definitions.entries("maintenance")).extracting(SettingDefinition::id)
             .contains("maintenance.upgrade.backupTimeoutSeconds").doesNotContain("site.timezone");
   }
 
@@ -91,20 +91,20 @@ class SettingDefinitionsTests {
 
     SettingDefinitions definitions = load(first, second);
 
-    assertThat(definitions.entries()).extracting(SettingDefinition::name)
+    assertThat(definitions.entries()).extracting(SettingDefinition::id)
             .containsExactly("site.cache.rate", "site.Enabled", "mail.from", "site.token");
-    assertThat(definitions.entries("site")).extracting(SettingDefinition::name)
+    assertThat(definitions.entries("site")).extracting(SettingDefinition::id)
             .containsExactly("site.cache.rate", "site.Enabled", "site.token");
     assertThat(definitions.entries("SITE")).isEmpty();
     assertThat(definitions.entries("unknown")).isEmpty();
     assertThat(definitions.find("site.cache.rate"))
-            .extracting(SettingDefinition::defaultValue, SettingDefinition::label)
+            .extracting(SettingDefinition::defaultValue, SettingDefinition::name)
             .containsExactly("0.1234567890123456789010", "缓存比率");
     var enabled = definitions.find("site.Enabled");
-    assertThat(enabled).extracting(SettingDefinition::open).isEqualTo(true);
+    assertThat(enabled).extracting(SettingDefinition::isPublic).isEqualTo(true);
     assertThat(definitions.find("site.enabled")).isNull();
     assertThat(definitions.findDeclared("SITE.ENABLED")).isSameAs(enabled);
-    assertThat(definitions.findSecret("SITE.TOKEN")).extracting(SettingDefinition::label).isEqualTo("令牌");
+    assertThat(definitions.findSecret("SITE.TOKEN")).extracting(SettingDefinition::name).isEqualTo("令牌");
     assertThat(definitions.groups()).extracting(SettingGroup::id).containsExactly("site", "mail");
     assertThat(definitions.groups()).first().satisfies(group -> {
       assertThat(group.name()).isEqualTo("站点");

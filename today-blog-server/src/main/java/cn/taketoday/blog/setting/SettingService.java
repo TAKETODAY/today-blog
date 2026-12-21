@@ -118,7 +118,7 @@ public class SettingService implements SettingValueProvider {
     // 配置独立提交，避免外层业务回滚后内存仍保留未提交的设置。
     transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     for (SettingDefinition definition : definitions.entries()) {
-      validateValue(definition.name(), definition.defaultValue());
+      validateValue(definition.id(), definition.defaultValue());
     }
     this.snapshot = transaction.execute(status -> initializeSettings());
     onUpdate();
@@ -175,7 +175,7 @@ public class SettingService implements SettingValueProvider {
   public List<SettingEntry> listSettingsByGroup(String group) {
     Assert.notNull(group, "group is required");
     Snapshot current = snapshot;
-    var declared = definitions.entries(group).stream().map(SettingDefinition::name);
+    var declared = definitions.entries(group).stream().map(SettingDefinition::id);
     var legacy = current.values().keySet().stream()
             .filter(key -> group.equals(SettingDefinitions.settingGroup(key)))
             .filter(key -> definitions.find(key) == null);
@@ -299,7 +299,7 @@ public class SettingService implements SettingValueProvider {
       }
       SettingDefinition definition = definitions.findDeclared(name);
       if (definition != null) {
-        definition.rules().validate(definition.name(), definition.valueType(), value);
+        definition.rules().validate(definition.id(), definition.valueType(), value);
       }
       validateValue(name, value);
       values.put(name, value);
@@ -313,7 +313,7 @@ public class SettingService implements SettingValueProvider {
 
   SettingDefinition requireSecret(String name) {
     SettingDefinition definition = definitions.findSecret(name);
-    if (definition == null || !name.equals(definition.name())) {
+    if (definition == null || !name.equals(definition.id())) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
     return definition;
@@ -411,28 +411,28 @@ public class SettingService implements SettingValueProvider {
     for (SettingEntity setting : List.copyOf(stored.values())) {
       String name = setting.getName();
       SettingDefinition definition = definitions.findDeclared(name);
-      if (definition == null || name.equals(definition.name())) {
+      if (definition == null || name.equals(definition.id())) {
         continue;
       }
-      String declaredName = definition.name();
-      if (stored.containsKey(declaredName)) {
+      String declaredId = definition.id();
+      if (stored.containsKey(declaredId)) {
         if (definition.secret()) {
-          throw new IllegalStateException("敏感设置存在多个大小写变体: " + declaredName);
+          throw new IllegalStateException("敏感设置存在多个大小写变体: " + declaredId);
         }
         continue;
       }
-      var renamed = new SettingEntity(declaredName, setting.getValue());
+      var renamed = new SettingEntity(declaredId, setting.getValue());
       entityManager.delete(SettingEntity.class, name);
       entityManager.persist(renamed);
       stored.remove(name);
-      stored.put(declaredName, renamed);
+      stored.put(declaredId, renamed);
     }
     for (SettingDefinition definition : definitions.entries()) {
-      String name = definition.name();
-      if (!stored.containsKey(name)) {
-        var setting = new SettingEntity(name, definition.defaultValue());
+      String id = definition.id();
+      if (!stored.containsKey(id)) {
+        var setting = new SettingEntity(id, definition.defaultValue());
         entityManager.persist(setting);
-        stored.put(name, setting);
+        stored.put(id, setting);
       }
     }
     return snapshot(stored, configuredSecretKeys(stored));
@@ -453,7 +453,7 @@ public class SettingService implements SettingValueProvider {
   private Map<String, String> mergeValues(Map<String, SettingEntity> overrides) {
     var values = new TreeMap<String, String>();
     for (SettingDefinition definition : definitions.entries()) {
-      values.put(definition.name(), definition.defaultValue());
+      values.put(definition.id(), definition.defaultValue());
     }
     overrides.forEach((name, setting) -> {
       if (definitions.findSecret(name) == null) {
@@ -504,7 +504,7 @@ public class SettingService implements SettingValueProvider {
   }
 
   private static boolean isPublic(@Nullable SettingDefinition definition) {
-    return definition != null && definition.open() && !definition.secret();
+    return definition != null && definition.isPublic() && !definition.secret();
   }
 
   private SettingEntry settingEntry(String name, Snapshot current) {
@@ -523,8 +523,8 @@ public class SettingService implements SettingValueProvider {
       return true;
     }
     SettingDefinition definition = definitions.find(key);
-    String label = definition == null ? null : definition.label();
-    return label != null && label.toLowerCase(Locale.ROOT).contains(search);
+    String name = definition == null ? null : definition.name();
+    return name != null && name.toLowerCase(Locale.ROOT).contains(search);
   }
 
   // ------------------------------------------------------------------------
