@@ -67,12 +67,12 @@ export default () => {
     { title: t('mail.lastAttempt'), dataIndex: 'lastAttemptAt', render: (_, item) => format(item.lastAttemptAt), hideInSearch: true, width: 180 },
     { title: t('mail.sentAt'), dataIndex: 'sentAt', render: (_, item) => format(item.sentAt), hideInSearch: true, width: 180 },
     {
-       title: t('mail.actions'), valueType: 'option', width: 190, fixed: 'right',
-       render: (_, record) => [
-         <a key="detail" onClick={() => setSelected(record)}>{t('mail.view')}</a>,
+      title: t('mail.actions'), valueType: 'option', width: 190, fixed: 'right',
+      render: (_, record) => [
+        <a key="detail" onClick={() => setSelected(record)}>{t('mail.view')}</a>,
         record.status === 'FAILED' && (
           <Popconfirm key="retry" title={t('mail.resendThisEmail')} onConfirm={() => retry(record)}>
-           <a>{t('mail.resend')}</a>
+            <a>{t('mail.resend')}</a>
           </Popconfirm>
         ),
         <Popconfirm key="delete" title={t('mail.deleteThisEmail')} onConfirm={() => remove(record)}>
@@ -97,11 +97,11 @@ export default () => {
           return { ...result, current: result.current, pageSize: result.size };
         }}
       />
-      <Modal title={selected?.subject} visible={!!selected} footer={null} width={800}
-             onCancel={() => setSelected(undefined)}>
+      <Modal title={selected?.subject} open={!!selected} footer={null} width={800}
+        onCancel={() => setSelected(undefined)}>
         {selected?.lastError && <p style={{ whiteSpace: 'pre-wrap' }}>{t('mail.failureReasonPrefix')}{selected.lastError}</p>}
         <iframe title={t('mail.emailContent')} sandbox="" srcDoc={selected?.content}
-                style={{ width: '100%', height: 450, border: 0 }}/>
+          style={{ width: '100%', height: 450, border: 0 }}/>
       </Modal>
     </PageContainer>
   );
