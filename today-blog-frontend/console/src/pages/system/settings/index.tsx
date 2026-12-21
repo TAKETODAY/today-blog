@@ -4,8 +4,8 @@ import { Alert, Button, Descriptions, Grid, Input, message, Modal, Space, Spin, 
 import { CheckOutlined, CloseOutlined, EditOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
 import { queryGroups, querySettings, restoreDefaultSetting, updateSettings, updateSettingsWithSecrets } from './service';
-import SettingEditForm, { serializeSettingValue, validateSettingValue } from './SettingEditForm';
 import type { SettingDraft } from './SettingEditForm';
+import SettingEditForm, { serializeSettingValue, validateSettingValue } from './SettingEditForm';
 import ConfirmSettingChanges from './ConfirmSettingChanges';
 import ProTable, { ActionType, ProColumns } from '@ant-design/pro-table'
 import { SettingGroup, SettingItem } from './types';
@@ -93,7 +93,8 @@ const ConfigManagement: React.FC = () => {
     const params = new URLSearchParams(search);
     if (nextGroup === defaultGroup) {
       params.delete('group');
-    } else {
+    }
+    else {
       params.set('group', nextGroup);
     }
     const queryString = params.toString();
@@ -104,7 +105,8 @@ const ConfigManagement: React.FC = () => {
     const location = { pathname, search: nextSearch, hash };
     if (replace) {
       history.replace(location);
-    } else {
+    }
+    else {
       history.push(location);
     }
   }, [defaultGroup, pathname, search, hash]);
@@ -157,10 +159,12 @@ const ConfigManagement: React.FC = () => {
 
   const tabList = groups.map(item => ({
     key: item.id,
-    tab: <Space size={6}>
-      {groupTitle(item.id)}
-      <Typography.Text type="secondary">{item.count}</Typography.Text>
-    </Space>,
+    tab: (
+      <Space size={6}>
+        {groupTitle(item.id)}
+        <Typography.Text type="secondary">{item.count}</Typography.Text>
+      </Space>
+    ),
   }));
 
   const reload = useCallback(async () => {
@@ -320,14 +324,15 @@ const ConfigManagement: React.FC = () => {
     return label && label !== value ? `${label} (${value})` : value;
   };
 
-  const preview = restorePreview && compareValues(
-    formatPreviewValue(restorePreview, restorePreview.value),
-    formatPreviewValue(restorePreview, restorePreview.defaultValue),
-    Boolean(restorePreview.value && restorePreview.defaultValue)
-      && (restorePreview.valueType === 'string' || restorePreview.valueType === 'number'),
-  );
-  const previewStyle: React.CSSProperties = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
+  const preview = restorePreview
+    && compareValues(
+      formatPreviewValue(restorePreview, restorePreview.value),
+      formatPreviewValue(restorePreview, restorePreview.defaultValue),
+      Boolean(restorePreview.value && restorePreview.defaultValue)
+      && (restorePreview.valueType === 'string' || restorePreview.valueType === 'number')
+    );
 
+  const previewStyle: React.CSSProperties = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' };
   const columns: SettingsColumn[] = [
     {
       fixed: md ? 'left' : undefined,
@@ -343,7 +348,7 @@ const ConfigManagement: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <Tooltip title={displayName}>
               <Typography.Text strong={!!record.label} ellipsis
-                               style={record.label ? { minWidth: 0 } : { minWidth: 0, fontFamily: 'monospace', fontSize: 13 }}>
+                style={record.label ? { minWidth: 0 } : { minWidth: 0, fontFamily: 'monospace', fontSize: 13 }}>
                 {displayName}
               </Typography.Text>
             </Tooltip>
@@ -352,8 +357,7 @@ const ConfigManagement: React.FC = () => {
             </Typography.Text>
           </div>
           {record.label &&
-            <Typography.Text type="secondary" ellipsis
-                             style={{ display: 'block', fontFamily: 'monospace', fontSize: 13 }}>
+            <Typography.Text type="secondary" ellipsis style={{ display: 'block', fontFamily: 'monospace', fontSize: 13 }}>
               {record.name}
             </Typography.Text>
           }
@@ -387,15 +391,15 @@ const ConfigManagement: React.FC = () => {
         }
         if (!record.secret && record.valueType === 'bool') {
           return <Switch checked={(draft?.value ?? record.value) === 'true'}
-                         disabled={actionsDisabled
-                           || record.name.startsWith(UPGRADE_PREFIX) || record.name === FRONTEND_CACHE_PRESETS}
-                         aria-label={record.label || record.name}
-                         checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}
-                         onChange={checked => updateDraft(record.name, { setting: draft?.setting ?? record, value: String(checked) })}/>;
+            disabled={actionsDisabled
+              || record.name.startsWith(UPGRADE_PREFIX) || record.name === FRONTEND_CACHE_PRESETS}
+            aria-label={record.label || record.name}
+            checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}
+            onChange={checked => updateDraft(record.name, { setting: draft?.setting ?? record, value: String(checked) })}/>;
         }
         if (draft) {
           return <SettingEditForm draft={draft} disabled={actionsDisabled} error={draftErrors.get(record.name)}
-                                  onChange={next => updateDraft(record.name, next)}/>;
+            onChange={next => updateDraft(record.name, next)}/>;
         }
         if (record.secret) {
           return <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>;
@@ -436,14 +440,17 @@ const ConfigManagement: React.FC = () => {
         let editAction = managedLink;
         if (!managedLink && editing) {
           editAction = <Button key="cancel" type="link" size="small" disabled={actionsDisabled}
-                               onClick={() => updateDraft(record.name)}>{t('settings.cancel')}</Button>;
+            onClick={() => updateDraft(record.name)}>{t('settings.cancel')}</Button>;
         }
         else if (!managedLink) {
-          editAction = <Button key="edit" type="link" size="small" icon={<EditOutlined/>}
-                               disabled={actionsDisabled || (!record.secret && record.valueType === 'bool')}
-                               onClick={() => updateDraft(record.name, {
-                                 setting: record, value: record.secret ? null : record.value ?? null,
-                               })}>{t('settings.edit')}</Button>;
+          editAction = (
+            <Button key="edit" type="link" size="small" icon={<EditOutlined/>}
+              disabled={actionsDisabled || (!record.secret && record.valueType === 'bool')}
+              onClick={() => updateDraft(record.name, {
+                setting: record, value: record.secret ? null : record.value ?? null,
+              })}>{t('settings.edit')}
+            </Button>
+          )
         }
 
         return <Space size={4} wrap>
@@ -451,7 +458,7 @@ const ConfigManagement: React.FC = () => {
           <Tooltip title={disabledReason}>
             <span>
               <Button type="link" size="small" disabled={actionsDisabled || editing || !!disabledReason}
-                      onClick={() => setRestorePreview(record)}>{t('settings.restoreDefault')}</Button>
+                onClick={() => setRestorePreview(record)}>{t('settings.restoreDefault')}</Button>
             </span>
           </Tooltip>
         </Space>;
@@ -467,14 +474,14 @@ const ConfigManagement: React.FC = () => {
       title: <>
         {column.title}
         <ColumnResizeHandle label={t('settings.resizeColumn', { column: column.title })} width={width}
-                            onResize={nextWidth => {
-                              setColumnWidths(widths => {
-                                if ((widths[column.key] ?? column.width) === nextWidth) {
-                                  return widths;
-                                }
-                                return { ...widths, [column.key]: nextWidth };
-                              });
-                            }}/>
+          onResize={nextWidth => {
+            setColumnWidths(widths => {
+              if ((widths[column.key] ?? column.width) === nextWidth) {
+                return widths;
+              }
+              return { ...widths, [column.key]: nextWidth };
+            });
+          }}/>
       </>,
     };
   });
@@ -483,28 +490,29 @@ const ConfigManagement: React.FC = () => {
     <PageContainer header={{
       title: t('settings.systemSettings'),
       extra: <Input.Search allowClear value={searchInput} aria-label={t('settings.search')}
-                           placeholder={t('settings.search')} onSearch={submitSearch}
-                           onChange={event => {
-                             const value = event.target.value;
-                             setSearchInput(value);
-                             if (!value) {
-                               setName('');
-                             }
-                           }} style={{ width: 240, maxWidth: '100%' }}/>,
+        placeholder={t('settings.search')} onSearch={submitSearch}
+        onChange={event => {
+          const value = event.target.value;
+          setSearchInput(value);
+          if (!value) {
+            setName('');
+          }
+        }} style={{ width: 240, maxWidth: '100%' }}/>,
     }}
-                   tabList={tabList}
-                   tabActiveKey={name ? '' : group}
-                   onTabChange={key => {
-                     submitSearch('');
-                     selectGroup(key);
-                   }}
-                   tabBarExtraContent={groupsLoading ? <Spin size="small"/> : undefined}>
-      {groupsFailed && <Alert type="error" showIcon message={t('settings.groupsLoadFailed')}
-                              style={{ marginBottom: 16 }}
-                              action={<Button size="small" onClick={loadGroups}>{t('settings.retry')}</Button>}/>}
-      <ProTable<SettingItem>
+      tabList={tabList}
+      tabActiveKey={name ? '' : group}
+      onTabChange={key => {
+        submitSearch('');
+        selectGroup(key);
+      }}
+      tabBarExtraContent={groupsLoading ? <Spin size="small"/> : undefined}>
+      {groupsFailed &&
+        <Alert type="error" showIcon message={t('settings.groupsLoadFailed')}
+          style={{ marginBottom: 16 }}
+          action={<Button size="small" onClick={loadGroups}>{t('settings.retry')}</Button>}/>
+      }
+      <ProTable<SettingItem> rowKey="name" actionRef={actionRef} request={querySettings}
         key={JSON.stringify(name ? ['search', name] : ['group', group])}
-        rowKey="name"
         headerTitle={<div>
           <Typography.Title level={5} style={{ marginBottom: 4 }}>
             {name ? t('settings.searchResults') : groupTitle(group)}
@@ -513,8 +521,6 @@ const ConfigManagement: React.FC = () => {
             {name || groupDescription}
           </Typography.Text>
         </div>}
-        actionRef={actionRef}
-        request={querySettings}
         params={name ? { name } : { group }}
         pagination={false}
         search={false}
@@ -523,22 +529,22 @@ const ConfigManagement: React.FC = () => {
             {t('settings.unsavedCount', { count: changedDrafts.length })}
           </Typography.Text>,
           <Button key="save-all" type="primary" disabled={actionsDisabled || !changedDrafts.length}
-                  htmlType="button" loading={saving && !restorePreview && !pendingBatch}
-                  onClick={handleSaveAll}>{t('settings.saveAll')}</Button>,
+            htmlType="button" loading={saving && !restorePreview && !pendingBatch}
+            onClick={handleSaveAll}>{t('settings.saveAll')}</Button>,
         ]}
         columns={resizableColumns}
         tableLayout="fixed"
         scroll={{ x: resizableColumns.reduce((total, column) => total + column.width, 0) }}
       />
       <Modal open={!!restorePreview} title={t('settings.restoreDefault')}
-             okText={t('settings.confirmRestoreDefault')} cancelText={t('settings.cancel')}
-             onOk={handleRestore} onCancel={() => {
-               if (!savingRef.current) {
-                 setRestorePreview(null);
-               }
-             }}
-             confirmLoading={saving} cancelButtonProps={{ disabled: saving }}
-             closable={!saving} keyboard={!saving} maskClosable={false}>
+        okText={t('settings.confirmRestoreDefault')} cancelText={t('settings.cancel')}
+        onOk={handleRestore} onCancel={() => {
+        if (!savingRef.current) {
+          setRestorePreview(null);
+        }
+      }}
+        confirmLoading={saving} cancelButtonProps={{ disabled: saving }}
+        closable={!saving} keyboard={!saving} maskClosable={false}>
         {restorePreview && preview && <Descriptions title={restorePreview.label || restorePreview.name} column={1} size="small" bordered>
           <Descriptions.Item label={t('settings.currentValue')}>
             <span style={previewStyle}>
@@ -556,12 +562,13 @@ const ConfigManagement: React.FC = () => {
           </Descriptions.Item>
         </Descriptions>}
       </Modal>
-      {pendingBatch && <ConfirmSettingChanges saving={saving} onConfirm={password => void saveBatch(pendingBatch, password)}
-                                            onCancel={() => {
-                                              if (!savingRef.current) {
-                                                setPendingBatch(null);
-                                              }
-                                            }}/>}
+      {pendingBatch &&
+        <ConfirmSettingChanges saving={saving} onConfirm={password => void saveBatch(pendingBatch, password)}
+          onCancel={() => {
+            if (!savingRef.current) {
+              setPendingBatch(null);
+            }
+          }}/>}
 
     </PageContainer>
   );
