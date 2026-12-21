@@ -53,6 +53,7 @@ import infra.stereotype.Service;
 import infra.transaction.PlatformTransactionManager;
 import infra.transaction.TransactionDefinition;
 import infra.transaction.support.TransactionTemplate;
+import infra.util.StringUtils;
 
 /**
  * 管理博客设置，启动时补齐设置记录，并在更新提交后刷新缓存和配置绑定。
@@ -196,14 +197,20 @@ public class SettingService implements SettingValueProvider {
   public List<SettingView> listSettings(@Nullable String name, @Nullable String group, Locale locale) {
     String search = name == null ? "" : name.toLowerCase(Locale.ROOT);
     Snapshot current = snapshot;
+    return orderedSettingKeys(current, group)
+            .filter(key -> matchesSetting(key, search))
+            .map(key -> settingView(key, current, locale))
+            .toList();
+  }
+
+  private Stream<String> orderedSettingKeys(Snapshot current, @Nullable String group) {
     var keys = current.values().keySet().stream();
-    if (group != null && !group.isEmpty()) {
-      var declared = definitions.entries().stream().map(SettingDefinition::name);
-      var legacy = keys.filter(key -> definitions.find(key) == null);
-      keys = Stream.concat(declared, legacy).filter(key -> group.equals(SettingDefinitions.settingGroup(key)));
+    if (!StringUtils.hasText(group)) {
+      return keys;
     }
-    return keys.filter(key -> matchesSetting(key, search))
-            .map(key -> settingView(key, current.values().get(key), locale, current.configured())).toList();
+    var declared = definitions.entries().stream().map(SettingDefinition::name);
+    var legacy = keys.filter(key -> definitions.find(key) == null);
+    return Stream.concat(declared, legacy).filter(key -> group.equals(SettingDefinitions.settingGroup(key)));
   }
 
   /**
@@ -280,7 +287,7 @@ public class SettingService implements SettingValueProvider {
     String declaredDefault = definition.defaultValue();
     snapshot = transaction.execute(status -> {
       var stored = readSettingsForUpdate();
-      var current = snapshot(stored, configuredSecrets(stored));
+      var current = snapshot(stored, configuredSecretKeys(stored));
       SettingEntity existing = stored.get(name);
       if (existing == null
               || !Objects.equals(currentValue, existing.getValue())
@@ -320,7 +327,7 @@ public class SettingService implements SettingValueProvider {
       validateValue(name, value);
       values.put(name, value);
     }
-    return new Snapshot(Collections.unmodifiableMap(values), current.configured());
+    return new Snapshot(Collections.unmodifiableMap(values), current.configuredSecretKeys());
   }
 
   private void writeSettings(Map<String, @Nullable String> settings) {
@@ -343,16 +350,16 @@ public class SettingService implements SettingValueProvider {
     secrets.forEach(this::validateSecretValue);
     snapshot = transaction.execute(status -> {
       var stored = readSettingsForUpdate();
-      Set<String> configured = configuredSecrets(stored);
+      Set<String> configuredSecretKeys = configuredSecretKeys(stored);
       for (var entry : secrets.entrySet()) {
         if (entry.getValue() == null) {
-          configured.remove(entry.getKey());
+          configuredSecretKeys.remove(entry.getKey());
         }
         else {
-          configured.add(entry.getKey());
+          configuredSecretKeys.add(entry.getKey());
         }
       }
-      var proposed = proposeSettings(settings, snapshot(stored, configured), false);
+      var proposed = proposeSettings(settings, snapshot(stored, configuredSecretKeys), false);
       var names = new HashSet<>(settings.keySet());
       names.addAll(secrets.keySet());
       validateChanges(names, proposed);
@@ -451,7 +458,7 @@ public class SettingService implements SettingValueProvider {
         stored.put(name, setting);
       }
     }
-    return snapshot(stored, configuredSecrets(stored));
+    return snapshot(stored, configuredSecretKeys(stored));
   }
 
   private Map<String, SettingEntity> readSettingsForUpdate() {
@@ -479,18 +486,18 @@ public class SettingService implements SettingValueProvider {
     return values;
   }
 
-  private Snapshot snapshot(Map<String, SettingEntity> overrides, Set<String> configured) {
-    return new Snapshot(Collections.unmodifiableMap(mergeValues(overrides)), Set.copyOf(configured));
+  private Snapshot snapshot(Map<String, SettingEntity> overrides, Set<String> configuredSecretKeys) {
+    return new Snapshot(Collections.unmodifiableMap(mergeValues(overrides)), Set.copyOf(configuredSecretKeys));
   }
 
-  private Set<String> configuredSecrets(Map<String, SettingEntity> overrides) {
-    var configured = new HashSet<String>();
+  private Set<String> configuredSecretKeys(Map<String, SettingEntity> overrides) {
+    var keys = new HashSet<String>();
     overrides.forEach((name, setting) -> {
       if (definitions.findSecret(name) != null && storedValue(overrides, name) != null) {
-        configured.add(name);
+        keys.add(name);
       }
     });
-    return configured;
+    return keys;
   }
 
   private static @Nullable String storedValue(Map<String, SettingEntity> overrides, String name) {
@@ -499,7 +506,7 @@ public class SettingService implements SettingValueProvider {
     return value == null || value.isEmpty() ? null : value;
   }
 
-  private record Snapshot(Map<String, String> values, Set<String> configured)
+  private record Snapshot(Map<String, String> values, Set<String> configuredSecretKeys)
           implements SettingPolicy.Values {
 
     @Override
@@ -509,7 +516,7 @@ public class SettingService implements SettingValueProvider {
 
     @Override
     public boolean configured(String name) {
-      return configured.contains(name);
+      return configuredSecretKeys.contains(name);
     }
   }
 
@@ -523,8 +530,9 @@ public class SettingService implements SettingValueProvider {
     return definition != null && definition.open() && !definition.secret();
   }
 
-  private SettingView settingView(String name, @Nullable String value, Locale locale, Set<String> configured) {
+  private SettingView settingView(String name, Snapshot current, Locale locale) {
     SettingDefinition definition = definitions.find(name);
+    String value = current.get(name);
     if (definition == null) {
       return new SettingView(name, value, false, false, null, null, null, SettingValueType.string,
               List.of(), null, List.of(), false, null);
@@ -533,7 +541,7 @@ public class SettingService implements SettingValueProvider {
     List<SettingOption> options = enumType == null ? List.of()
             : SettingEnumType.choices(enumType).stream().map(choice -> settingOption(choice, locale)).toList();
     return new SettingView(name, value, isPublic(definition), definition.secret(),
-            definition.secret() ? configured.contains(name) : null, definition.label(), definition.description(), definition.valueType(),
+            definition.secret() ? current.configured(name) : null, definition.label(), definition.description(), definition.valueType(),
             definition.rules().allowedValues(), enumType, options,
             !definition.secret(), definition.secret() ? null : definition.defaultValue());
   }
