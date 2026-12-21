@@ -22,6 +22,7 @@ import org.jspecify.annotations.Nullable;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -31,7 +32,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 import cn.taketoday.blog.BlogConstant;
 import cn.taketoday.blog.problem.CommonProblems;
@@ -167,37 +167,35 @@ public class SettingService implements SettingValueProvider {
   }
 
   /**
-   * 查询指定分组的全部设置。敏感设置只提供是否已配置的状态。
+   * 查询指定分组中已声明的设置。敏感设置只提供是否已配置的状态。
    *
    * @param group 分组键；{@code "."} 表示无命名空间的设置
-   * @return 不可修改的列表，先按声明顺序列出已声明的设置，再按键名列出历史设置
+   * @return 按声明顺序排列的不可修改列表
    */
   public List<SettingEntry> listSettingsByGroup(String group) {
     Assert.notNull(group, "group is required");
     Snapshot current = snapshot;
-    var declared = definitions.entries(group).stream().map(SettingDefinition::id);
-    var legacy = current.values().keySet().stream()
-            .filter(key -> group.equals(SettingDefinitions.settingGroup(key)))
-            .filter(key -> definitions.find(key) == null);
-    return Stream.concat(declared, legacy)
-            .map(key -> settingEntry(key, current))
+    return definitions.entries(group).stream()
+            .map(definition -> settingEntry(definition, current))
             .toList();
   }
 
   /**
-   * 跨分组搜索设置。敏感设置只提供是否已配置的状态。
+   * 跨分组搜索已声明的设置。敏感设置只提供是否已配置的状态。
    *
    * @param name 按设置键或显示名称进行不区分大小写的子串匹配；{@code null} 或空字符串表示不限
    * @return 按键名排序的不可修改列表
    */
   public List<SettingEntry> searchSettings(@Nullable String name) {
     Snapshot current = snapshot;
-    var keys = current.values().keySet().stream();
+    var candidates = definitions.entries().stream();
     if (name != null && !name.isEmpty()) {
       String search = name.toLowerCase(Locale.ROOT);
-      keys = keys.filter(key -> matchesSetting(key, search));
+      candidates = candidates.filter(definition -> matchesSetting(definition, search));
     }
-    return keys.map(key -> settingEntry(key, current)).toList();
+    return candidates.sorted(Comparator.comparing(SettingDefinition::id))
+            .map(definition -> settingEntry(definition, current))
+            .toList();
   }
 
   /**
@@ -507,9 +505,9 @@ public class SettingService implements SettingValueProvider {
     return definition != null && definition.isPublic() && !definition.secret();
   }
 
-  private SettingEntry settingEntry(String id, Snapshot current) {
-    SettingDefinition definition = definitions.find(id);
-    boolean secret = definition != null && definition.secret();
+  private static SettingEntry settingEntry(SettingDefinition definition, Snapshot current) {
+    String id = definition.id();
+    boolean secret = definition.secret();
     return new SettingEntry(id, secret ? null : current.get(id), definition, secret && current.configured(id));
   }
 
@@ -518,12 +516,11 @@ public class SettingService implements SettingValueProvider {
     eventPublisher.publishEvent(new SettingsUpdatedEvent(this));
   }
 
-  private boolean matchesSetting(String key, String search) {
-    if (key.toLowerCase(Locale.ROOT).contains(search)) {
+  private static boolean matchesSetting(SettingDefinition definition, String search) {
+    if (definition.id().toLowerCase(Locale.ROOT).contains(search)) {
       return true;
     }
-    SettingDefinition definition = definitions.find(key);
-    String name = definition == null ? null : definition.name();
+    String name = definition.name();
     return name != null && name.toLowerCase(Locale.ROOT).contains(search);
   }
 

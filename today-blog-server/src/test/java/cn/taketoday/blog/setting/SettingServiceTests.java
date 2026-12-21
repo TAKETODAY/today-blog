@@ -130,7 +130,9 @@ class SettingServiceTests {
     assertThat(entities.findById(SettingEntity.class, "SITE.LOCALE")).isNull();
     assertThat(entities.findById(SettingEntity.class, "mail.smtp.password").getValue()).isNull();
     assertThat(service.publicSettings()).containsEntry("comment.check", "false").doesNotContainKey("legacy");
-    assertThat(service.listSettingsByGroup(".")).extracting(SettingEntry::id).containsExactly("legacy");
+    assertThat(service.listSettingsByGroup(".")).isEmpty();
+    assertThat(service.searchSettings("legacy")).isEmpty();
+    assertThat(service.searchSettings(null)).extracting(SettingEntry::id).doesNotContain("legacy");
     service.update(Map.of("site.locale", "zh-CN"));
     assertThat(entities.findById(SettingEntity.class, "site.locale").getValue()).isEqualTo("zh-CN");
     assertThat(startService().getSettingsMap()).isEqualTo(service.getSettingsMap());
@@ -284,12 +286,13 @@ class SettingServiceTests {
     var service = startService();
     var mailKeys = List.of("mail.smtp.host", "mail.smtp.port", "mail.smtp.security", "mail.smtp.auth",
             "mail.smtp.username", "mail.smtp.password", "mail.from", "mail.smtp.connectiontimeout",
-            "mail.smtp.writetimeout", "mail.smtp.timeout", "mail.enable", "mail.aaa", "mail.zzz");
+            "mail.smtp.writetimeout", "mail.smtp.timeout", "mail.enable");
     var smtpKeys = mailKeys.stream().filter(key -> key.startsWith("mail.smtp.")).toList();
 
     assertThat(service.listSettingsByGroup("mail")).extracting(SettingEntry::id).containsExactlyElementsOf(mailKeys);
 
     service.update(Map.of("mail.smtp.port", "587", "mail.aaa", "updated"));
+    assertThat(service.getSettingValue("mail.aaa")).isEqualTo("updated");
     assertThat(service.listSettingsByGroup("mail")).extracting(SettingEntry::id).containsExactlyElementsOf(mailKeys);
     assertThat(service.searchSettings("SMTP")).extracting(SettingEntry::id)
             .containsExactlyElementsOf(smtpKeys.stream().sorted().toList());

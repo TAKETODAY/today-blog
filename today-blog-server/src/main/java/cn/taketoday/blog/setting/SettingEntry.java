@@ -24,10 +24,10 @@ import org.jspecify.annotations.Nullable;
  *
  * @param id 设置键
  * @param value 当前值；未设置或属于敏感设置时为 {@code null}
- * @param definition 设置定义；未声明的历史设置为 {@code null}
+ * @param definition 设置定义
  * @param configured 是否为已配置的敏感设置
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/21
  */
-public record SettingEntry(String id, @Nullable String value, @Nullable SettingDefinition definition, boolean configured) {
+public record SettingEntry(String id, @Nullable String value, SettingDefinition definition, boolean configured) {
 }
