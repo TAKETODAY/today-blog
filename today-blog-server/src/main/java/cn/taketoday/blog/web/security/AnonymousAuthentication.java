@@ -20,6 +20,9 @@ package cn.taketoday.blog.web.security;
 import org.jspecify.annotations.Nullable;
 
 /**
+ * 表示匿名请求的认证结果。
+ * <p>匿名请求没有博主主体，{@link #principal()} 始终返回 {@code null}。
+ *
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/13
  */

@@ -20,6 +20,10 @@ package cn.taketoday.blog.web.security;
 import infra.session.Session;
 
 /**
+ * 表示通过浏览器会话认证的请求。
+ *
+ * @param principal 已认证的博主主体
+ * @param session 用于认证当前请求的会话
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/13
  */
