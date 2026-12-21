@@ -2,17 +2,19 @@ import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import ConfirmSettingChanges from '@/pages/system/settings/ConfirmSettingChanges';
 import SettingEditForm, { validateSettingValue } from '@/pages/system/settings/SettingEditForm';
+import { passkeyStatus, supportsPasskeys } from '@/services/passkeys';
 type SettingDraft = import('@/pages/system/settings/SettingEditForm').SettingDraft;
 type SettingItem = import('@/pages/system/settings/types').SettingItem;
 
 jest.mock('@umijs/max', () => ({ useIntl: require('../../site-intl').getTestIntl }));
-jest.mock('@/services/passkeys', () => ({ supportsPasskeys: () => false, passkeyStatus: jest.fn() }));
+jest.mock('@/services/passkeys', () => ({ supportsPasskeys: jest.fn(), passkeyStatus: jest.fn() }));
 
 describe('SettingEditForm', () => {
   const actEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
   const matchMedia = window.matchMedia;
   const onChange = jest.fn();
   const onConfirm = jest.fn();
+  const onConfirmWithPasskey = jest.fn();
   const onCancel = jest.fn();
   let container: HTMLDivElement;
   let root = createRoot(document.createElement('div'));
@@ -25,6 +27,7 @@ describe('SettingEditForm', () => {
       value: jest.fn(() => ({ matches: false, addListener: jest.fn(), removeListener: jest.fn() })),
     });
     jest.clearAllMocks();
+    jest.mocked(supportsPasskeys).mockReturnValue(false);
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
@@ -63,8 +66,9 @@ describe('SettingEditForm', () => {
   }
 
   it('keeps the time zone draft editable after an invalid value', async () => {
-    await render({ name: 'site.timezone', value: 'Asia/Shanghai', valueType: 'string', description: null, open: true });
+    await render({ id: 'site.timezone', name: '站点时区', value: 'Asia/Shanghai', valueType: 'string', description: null, open: true });
     const input = container.querySelector<HTMLInputElement>('input')!;
+    expect(input.getAttribute('aria-label')).toBe('站点时区');
     await inputValue(input, 'invalid-zone');
     expect(container.textContent).toContain('请输入有效的 IANA 时区');
 
@@ -74,7 +78,7 @@ describe('SettingEditForm', () => {
   });
 
   it('keeps replacement secrets in the row draft and never prefills a saved value', async () => {
-    await render({ name: 'mail.smtp.password', value: null, valueType: 'string', description: null, open: false, secret: true, configured: true });
+    await render({ id: 'mail.smtp.password', value: null, valueType: 'string', description: null, open: false, secret: true, configured: true });
     await act(async () => {
       container.querySelector('[role="combobox"]')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     });
@@ -89,7 +93,8 @@ describe('SettingEditForm', () => {
 
   it('requires the current password before confirming sensitive draft changes, then clears it', async () => {
     await act(async () => {
-      root.render(<ConfirmSettingChanges saving={false} onConfirm={onConfirm} onCancel={onCancel}/>);
+      root.render(<ConfirmSettingChanges saving={false} onConfirm={onConfirm}
+        onConfirmWithPasskey={onConfirmWithPasskey} onCancel={onCancel}/>);
     });
     const dialog = document.querySelector('[role="dialog"]')!;
     const button = dialog.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')!;
@@ -105,5 +110,26 @@ describe('SettingEditForm', () => {
     await save();
     expect(onConfirm).toHaveBeenCalledWith('current-password');
     expect(password.value).toBe('');
+    expect(dialog.textContent).not.toContain('使用 Passkey 保存');
+  });
+
+  it('confirms with an available Passkey without requiring a password', async () => {
+    jest.mocked(supportsPasskeys).mockReturnValue(true);
+    jest.mocked(passkeyStatus).mockResolvedValue({ enabled: true, loginAvailable: true });
+    await act(async () => {
+      root.render(<ConfirmSettingChanges saving={false} onConfirm={onConfirm}
+        onConfirmWithPasskey={onConfirmWithPasskey} onCancel={onCancel}/>);
+    });
+
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const button = Array.from(dialog.querySelectorAll('button'))
+      .find(item => item.textContent === '使用 Passkey 保存');
+    expect(button).toBeDefined();
+    await act(async () => {
+      button!.click();
+    });
+
+    expect(onConfirmWithPasskey).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

@@ -13,7 +13,7 @@ jest.mock('@umijs/max', () => ({
 jest.mock('@ant-design/pro-layout', () => ({ PageContainer: ({ children }) => <div>{children}</div> }));
 jest.mock('@ant-design/pro-table', () => {
   const { useEffect, useImperativeHandle, useState } = require('react');
-  return ({ actionRef, columns, params, request }) => {
+  return ({ actionRef, columns, params, request, rowKey }) => {
     const [rows, setRows] = useState([]);
     const reload = async () => {
       const { data } = await request(params);
@@ -23,8 +23,8 @@ jest.mock('@ant-design/pro-table', () => {
     useEffect(() => {
       void reload();
     }, []);
-    return <div>{rows.map(row => <div key={row.name} data-setting={row.name}>
-      {columns.map(column => <div key={column.key}>{column.render?.(null, row)}</div>)}
+    return <div>{rows.map(row => <div key={row[rowKey]} data-setting={row[rowKey]}>
+      {columns.map(column => <div key={column.key} data-column={column.key}>{column.render?.(null, row)}</div>)}
     </div>)}</div>;
   };
 });
@@ -53,11 +53,17 @@ describe('Restore a setting to its default', () => {
     value = 'Asia/Tokyo';
     jest.mocked(queryGroups).mockResolvedValue([{ id: 'site', count: 2 }]);
     jest.mocked(querySettings).mockImplementation(async () => ({ success: true, data: [
-      { name: 'site.timezone', label: '站点时区', value, valueType: 'string', hasDefault: true, defaultValue: 'Asia/Shanghai' },
-      { name: 'site.locale', value: 'zh-CN', valueType: 'enum', hasDefault: true, defaultValue: 'zh-CN' },
-      { name: 'legacy', value: 'existing', valueType: 'string', hasDefault: false },
-      { name: 'mail.smtp.password', valueType: 'string', secret: true, hasDefault: false },
-      { name: 'auth.passkey.enabled', value: 'true', valueType: 'bool', hasDefault: true, defaultValue: 'false' },
+      { id: 'site.timezone', name: '站点时区', value, valueType: 'string', hasDefault: true, defaultValue: 'Asia/Shanghai' },
+      {
+        id: 'site.locale', value: 'zh-CN', valueType: 'enum', hasDefault: true, defaultValue: 'zh-CN',
+        enumOptions: [
+          { name: 'EN_US', value: 'en-US', label: '英语', description: '使用美式英语' },
+          { name: 'ZH_CN', value: 'zh-CN', label: '简体中文', description: '使用简体中文' },
+        ],
+      },
+      { id: 'legacy', value: 'existing', valueType: 'string', hasDefault: false },
+      { id: 'mail.smtp.password', valueType: 'string', secret: true, hasDefault: false },
+      { id: 'auth.passkey.enabled', value: 'true', valueType: 'bool', hasDefault: true, defaultValue: 'false' },
     ] }));
     jest.mocked(restoreDefaultSetting).mockImplementation(async () => {
       value = 'Asia/Shanghai';
@@ -91,6 +97,11 @@ describe('Restore a setting to its default', () => {
     });
   }
 
+  it('shows the matching enum option label and description in the value column', () => {
+    const cell = container.querySelector('[data-setting="site.locale"] [data-column="value"]');
+    expect(cell?.textContent).toBe('简体中文 — 使用简体中文');
+  });
+
   it('shows a disabled restore action for unchanged, undeclared, secret and dedicated settings', () => {
     for (const name of ['site.locale', 'legacy', 'mail.smtp.password', 'auth.passkey.enabled']) {
       const row = container.querySelector(`[data-setting="${name}"]`)!;
@@ -102,6 +113,7 @@ describe('Restore a setting to its default', () => {
   it('highlights the change, cancels without writing, and reads back the confirmed default', async () => {
     await click('恢复默认', container);
     const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('站点时区');
     expect(dialog?.textContent).toContain('当前值Asia/Tokyo');
     expect(dialog?.textContent).toContain('默认值Asia/Shanghai');
     expect(dialog?.querySelector('del')?.textContent).toBe('Tokyo');

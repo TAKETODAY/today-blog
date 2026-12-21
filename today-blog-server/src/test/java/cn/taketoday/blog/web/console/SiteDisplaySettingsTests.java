@@ -98,18 +98,19 @@ class SiteDisplaySettingsTests {
   void listsCompleteGroupAndSearchesAcrossGroups() {
     List<String> siteIds = settings.listSettingsByGroup("site").stream().map(SettingEntry::id).toList();
     mvc.get().uri("/api/console/settings?group=site&name=timezone&size=1&page=2").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$[*].name").isEqualTo(siteIds);
+            .bodyJson().extractingPath("$[*].id").isEqualTo(siteIds);
 
     var matches = mvc.get().uri("/api/console/settings?name=TIME").assertThat().hasStatusOk().bodyJson();
-    matches.extractingPath("$[?(@.name == 'site.timezone')].name").isEqualTo(List.of(SITE_TIME_ZONE));
-    matches.extractingPath("$[?(@.name == 'maintenance.upgrade.healthTimeoutSeconds')].name")
+    matches.extractingPath("$[?(@.id == 'site.timezone')].id").isEqualTo(List.of(SITE_TIME_ZONE));
+    matches.extractingPath("$[?(@.id == 'maintenance.upgrade.healthTimeoutSeconds')].id")
             .isEqualTo(List.of("maintenance.upgrade.healthTimeoutSeconds"));
-    var byLabel = mvc.get().uri("/api/console/settings").param("name", "评论审核")
+    var byName = mvc.get().uri("/api/console/settings").param("name", "评论审核")
             .assertThat().hasStatusOk().bodyJson();
-    byLabel.extractingPath("$[*].name").isEqualTo(List.of("comment.check"));
-    byLabel.extractingPath("$[0].label").isEqualTo("评论审核");
+    byName.extractingPath("$[*].id").isEqualTo(List.of("comment.check"));
+    byName.extractingPath("$[0].name").isEqualTo("评论审核");
+    byName.doesNotHavePath("$[0].label");
     mvc.get().uri("/api/console/settings?group=missing&name=timezone").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$[*].name").isEqualTo(List.of());
+            .bodyJson().extractingPath("$[*].id").isEqualTo(List.of());
   }
 
   @Test

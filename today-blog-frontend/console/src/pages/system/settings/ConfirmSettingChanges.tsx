@@ -1,22 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import { Form, Input, Modal, Select } from 'antd';
+import { Button, Form, Input, Modal } from 'antd';
 import { passkeyStatus, supportsPasskeys } from '@/services/passkeys';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 
 interface Props {
   saving: boolean;
-  onConfirm: (password?: string) => void;
+  onConfirm: (password: string) => void;
+  onConfirmWithPasskey: () => void;
   onCancel: () => void;
 }
 
-interface Confirmation {
-  verification: 'password' | 'passkey';
-  password?: string;
-}
-
-export default function ConfirmSettingChanges({ saving, onConfirm, onCancel }: Props) {
-  const [form] = Form.useForm<Confirmation>();
-  const verification = Form.useWatch('verification', form) ?? 'password';
+export default function ConfirmSettingChanges({ saving, onConfirm, onConfirmWithPasskey, onCancel }: Props) {
+  const [form] = Form.useForm<{ password: string }>();
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const t = useSiteTranslation();
 
@@ -37,29 +32,38 @@ export default function ConfirmSettingChanges({ saving, onConfirm, onCancel }: P
     };
   }, []);
 
-  const confirm = ({ verification, password }: Confirmation) => {
+  const confirm = ({ password }: { password: string }) => {
     if (saving) {
       return;
     }
     form.setFieldsValue({ password: '' });
-    onConfirm(verification === 'password' ? password : undefined);
+    onConfirm(password);
   };
 
-  return <Modal open title={t('settings.secret.confirmChanges')} okText={t('settings.saveAll')}
-                cancelText={t('settings.cancel')} onOk={() => form.submit()} onCancel={onCancel}
-                confirmLoading={saving} cancelButtonProps={{ disabled: saving }} closable={!saving}
-                keyboard={!saving} maskClosable={false}>
-    <Form form={form} layout="vertical" initialValues={{ verification: 'password' }} disabled={saving} onFinish={confirm}>
-      <Form.Item name="verification" label={t('settings.secret.verify')}>
-        <Select options={[
-          { value: 'password', label: t('settings.secret.password') },
-          ...(passkeyAvailable ? [{ value: 'passkey', label: 'Passkey' }] : []),
-        ]}/>
-      </Form.Item>
-      {verification === 'password' && <Form.Item name="password" label={t('settings.secret.password')} preserve={false}
-          rules={[{ required: true, message: t('settings.enterAValue') }]}>
-        <Input.Password autoFocus autoComplete="current-password" visibilityToggle={false}/>
-      </Form.Item>}
-    </Form>
-  </Modal>;
+  const confirmWithPasskey = () => {
+    if (saving || !passkeyAvailable) {
+      return;
+    }
+    form.setFieldsValue({ password: '' });
+    onConfirmWithPasskey();
+  };
+
+  return (
+    <Modal open title={t('settings.secret.confirmChanges')} okText={t('settings.secret.saveWithPassword')}
+      cancelText={t('settings.cancel')} onOk={() => form.submit()} onCancel={onCancel}
+      confirmLoading={saving} cancelButtonProps={{ disabled: saving }} closable={!saving}
+      keyboard={!saving} maskClosable={false}>
+      <Form form={form} layout="vertical" disabled={saving} onFinish={confirm}>
+        <Form.Item name="password" label={t('settings.secret.password')}
+          rules={[{ required: true, whitespace: true, message: t('settings.enterAValue') }]}>
+          <Input.Password autoFocus autoComplete="current-password" visibilityToggle={false}/>
+        </Form.Item>
+      </Form>
+      {passkeyAvailable && (
+        <Button block htmlType="button" disabled={saving} onClick={confirmWithPasskey}>
+          {t('settings.secret.saveWithPasskey')}
+        </Button>
+      )}
+    </Modal>
+  );
 }

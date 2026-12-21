@@ -22,20 +22,20 @@ const optionalSettings = new Set(['site.policeFiling', 'mail.from',
   `${SMTP_PREFIX}host`, `${SMTP_PREFIX}from`, `${SMTP_PREFIX}username`]);
 
 export function serializeSettingValue(setting: SettingItem, value: string | null) {
-  return optionalSettings.has(setting.name) ? (value ?? '').trim() : (value ?? '');
+  return optionalSettings.has(setting.id) ? (value ?? '').trim() : (value ?? '');
 }
 
 export function validateSettingValue(setting: SettingItem, value: string) {
   if (setting.valueType === 'enum' && !setting.allowedValues?.includes(value)) {
     return 'settings.selectAllowedValue';
   }
-  if (value === '' && !optionalSettings.has(setting.name)) {
+  if (value === '' && !optionalSettings.has(setting.id)) {
     return 'settings.enterAValue';
   }
   if (setting.valueType === 'number' && !Number.isFinite(Number(value))) {
     return 'settings.enterAValidNumber';
   }
-  if (setting.name === SITE_TIME_ZONE && !isTimeZone(value)) {
+  if (setting.id === SITE_TIME_ZONE && !isTimeZone(value)) {
     return 'settings.enterAValidIANATime';
   }
   return undefined;
@@ -44,7 +44,7 @@ export function validateSettingValue(setting: SettingItem, value: string) {
 export default function SettingEditForm({ draft, disabled, error, onChange }: Props) {
   const t = useSiteTranslation();
   const { setting, value, secretAction } = draft;
-  const label = setting.label || setting.name;
+  const label = setting.name || setting.id;
   const setValue = (nextValue: string | null) => onChange({ ...draft, value: nextValue });
 
   let input: React.ReactNode;
@@ -67,14 +67,14 @@ export default function SettingEditForm({ draft, disabled, error, onChange }: Pr
                     onChange={setValue} style={{ width: '100%' }} options={options ? [...options] : undefined}/>;
   }
   else if (setting.valueType === 'number') {
-    const port = setting.name === `${SMTP_PREFIX}port`;
+    const port = setting.id === `${SMTP_PREFIX}port`;
     input = <InputNumber<string> autoFocus stringMode aria-label={label} disabled={disabled} value={value}
                   onChange={setValue} style={{ width: '100%' }} placeholder={t('settings.enterANumber')}
                   min={port ? '1' : undefined} max={port ? '65535' : undefined} precision={port ? 0 : undefined}/>;
   }
   else {
     input = <Input autoFocus aria-label={label} disabled={disabled} value={value ?? ''}
-                   placeholder={setting.name === SITE_TIME_ZONE ? 'Asia/Shanghai' : t('settings.enterAValue')}
+                   placeholder={setting.id === SITE_TIME_ZONE ? 'Asia/Shanghai' : t('settings.enterAValue')}
                    onChange={event => setValue(event.target.value)}/>;
   }
 

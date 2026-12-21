@@ -62,12 +62,12 @@ beforeEach(async () => {
       else if (url.pathname === '/api/console/settings') {
         const group = url.searchParams.get('group');
         data = [
-          { name: 'site.copyright', value: 'E2E Copyright', valueType: 'string', open: true },
-          { name: 'site.name', value: 'E2E Site', valueType: 'string', open: true },
-          { name: 'comment.check', value: 'true', valueType: 'bool', open: true },
-          { name: 'mail.smtp.host', value: '', valueType: 'string', open: false },
-          { name: 'mail.smtp.password', secret: true, configured: true, valueType: 'string', open: false },
-        ].filter(setting => !group || setting.name.startsWith(`${group}.`));
+          { id: 'site.copyright', value: 'E2E Copyright', valueType: 'string', open: true },
+          { id: 'site.name', value: 'E2E Site', valueType: 'string', open: true },
+          { id: 'comment.check', value: 'true', valueType: 'bool', open: true },
+          { id: 'mail.smtp.host', value: '', valueType: 'string', open: false },
+          { id: 'mail.smtp.password', secret: true, configured: true, valueType: 'string', open: false },
+        ].filter(setting => !group || setting.id.startsWith(`${group}.`));
       }
       else if (url.pathname === '/api/console/categories') {
         data = [];

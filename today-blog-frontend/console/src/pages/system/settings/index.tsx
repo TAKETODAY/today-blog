@@ -28,7 +28,7 @@ const PASSKEY = 'auth.passkey';
 const UPGRADE_PREFIX = 'maintenance.upgrade.';
 const FRONTEND_CACHE_PRESETS = 'frontend.cache.presets';
 
-const isPasskeySetting = (name: string) => name === PASSKEY || name.startsWith(`${PASSKEY}.`);
+const isPasskeySetting = (id: string) => id === PASSKEY || id.startsWith(`${PASSKEY}.`);
 
 const compareValues = (current: string, next: string, showSharedText: boolean) => {
   if (!showSharedText) {
@@ -171,26 +171,26 @@ const ConfigManagement: React.FC = () => {
     await actionRef.current?.reload()
   }, [])
 
-  const updateDraft = (settingName: string, draft?: SettingDraft) => {
+  const updateDraft = (settingId: string, draft?: SettingDraft) => {
     if (savingRef.current) {
       return;
     }
     setDrafts(current => {
       const next = new Map(current);
       if (draft) {
-        next.set(settingName, draft);
+        next.set(settingId, draft);
       }
       else {
-        next.delete(settingName);
+        next.delete(settingId);
       }
       return next;
     });
     setDraftErrors(current => {
-      if (!current.has(settingName)) {
+      if (!current.has(settingId)) {
         return current;
       }
       const next = new Map(current);
-      next.delete(settingName);
+      next.delete(settingId);
       return next;
     });
   };
@@ -248,27 +248,27 @@ const ConfigManagement: React.FC = () => {
     for (const { setting, value, secretAction } of changedDrafts) {
       if (setting.secret) {
         if (secretAction === 'replace' && !value) {
-          errors.set(setting.name, t('settings.enterAValue'));
+          errors.set(setting.id, t('settings.enterAValue'));
         }
         else if (secretAction === 'replace' || secretAction === 'clear') {
-          secrets.set(setting.name, { action: secretAction, value: secretAction === 'replace' ? value ?? undefined : undefined });
+          secrets.set(setting.id, { action: secretAction, value: secretAction === 'replace' ? value ?? undefined : undefined });
         }
       }
       else {
         const next = serializeSettingValue(setting, value);
         const error = validateSettingValue(setting, next);
         if (error) {
-          errors.set(setting.name, t(error));
+          errors.set(setting.id, t(error));
         }
         else {
-          changes.set(setting.name, next);
+          changes.set(setting.id, next);
         }
       }
     }
     setDraftErrors(errors);
     if (errors.size) {
-      const first = changedDrafts.find(({ setting }) => errors.has(setting.name))!.setting;
-      message.error(t('settings.batchInvalid', { name: first.label || first.name, error: errors.get(first.name) }));
+      const first = changedDrafts.find(({ setting }) => errors.has(setting.id))!.setting;
+      message.error(t('settings.batchInvalid', { name: first.name || first.id, error: errors.get(first.id) }));
       return;
     }
 
@@ -285,13 +285,13 @@ const ConfigManagement: React.FC = () => {
     if (!restorePreview || savingRef.current) {
       return;
     }
-    const { name, value, defaultValue } = restorePreview;
+    const { id, value, defaultValue } = restorePreview;
     savingRef.current = true;
     setSaving(true);
     try {
-      await restoreDefaultSetting({ name, currentValue: value ?? null, defaultValue: defaultValue ?? null });
-      if (defaultValue != null && (name === SITE_LOCALE || name === SITE_TIME_ZONE)) {
-        applySiteSettings({ [name]: defaultValue });
+      await restoreDefaultSetting({ name: id, currentValue: value ?? null, defaultValue: defaultValue ?? null });
+      if (defaultValue != null && (id === SITE_LOCALE || id === SITE_TIME_ZONE)) {
+        applySiteSettings({ [id]: defaultValue });
       }
       setRestorePreview(null);
       message.success(t('settings.defaultRestored'));
@@ -341,14 +341,14 @@ const ConfigManagement: React.FC = () => {
       width: 130,
       ellipsis: true,
       render: (_, record) => {
-        const separator = record.name.indexOf('.');
-        const recordGroup = separator > 0 ? record.name.slice(0, separator) : UNGROUPED;
-        const displayName = record.label || record.name;
+        const separator = record.id?.indexOf('.');
+        const recordGroup = separator > 0 ? record.id.slice(0, separator) : UNGROUPED;
+        const displayName = record.name || record.id;
         return <>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <Tooltip title={displayName}>
-              <Typography.Text strong={!!record.label} ellipsis
-                style={record.label ? { minWidth: 0 } : { minWidth: 0, fontFamily: 'monospace', fontSize: 13 }}>
+              <Typography.Text strong={!!record.name} ellipsis
+                style={record.name ? { minWidth: 0 } : { minWidth: 0, fontFamily: 'monospace', fontSize: 13 }}>
                 {displayName}
               </Typography.Text>
             </Tooltip>
@@ -356,9 +356,9 @@ const ConfigManagement: React.FC = () => {
               {t(record.open ? 'settings.public' : 'settings.internal')}
             </Typography.Text>
           </div>
-          {record.label &&
+          {record.name &&
             <Typography.Text type="secondary" ellipsis style={{ display: 'block', fontFamily: 'monospace', fontSize: 13 }}>
-              {record.name}
+              {record.id}
             </Typography.Text>
           }
           {name &&
@@ -385,26 +385,43 @@ const ConfigManagement: React.FC = () => {
       ellipsis: true,
       hideInSearch: true,
       render: (_, record) => {
-        const draft = drafts.get(record.name);
-        if (isPasskeySetting(record.name)) {
+        const draft = drafts.get(record.id);
+        if (isPasskeySetting(record.id)) {
           return <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text>;
         }
         if (!record.secret && record.valueType === 'bool') {
           return <Switch checked={(draft?.value ?? record.value) === 'true'}
             disabled={actionsDisabled
-              || record.name.startsWith(UPGRADE_PREFIX) || record.name === FRONTEND_CACHE_PRESETS}
-            aria-label={record.label || record.name}
+              || record.id.startsWith(UPGRADE_PREFIX) || record.id === FRONTEND_CACHE_PRESETS}
+            aria-label={record.name || record.id}
             checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}
-            onChange={checked => updateDraft(record.name, { setting: draft?.setting ?? record, value: String(checked) })}/>;
+            onChange={checked => updateDraft(record.id, { setting: draft?.setting ?? record, value: String(checked) })}/>;
         }
         if (draft) {
-          return <SettingEditForm draft={draft} disabled={actionsDisabled} error={draftErrors.get(record.name)}
-            onChange={next => updateDraft(record.name, next)}/>;
+          return <SettingEditForm draft={draft} disabled={actionsDisabled} error={draftErrors.get(record.id)}
+            onChange={next => updateDraft(record.id, next)}/>;
         }
         if (record.secret) {
           return <Typography.Text type="secondary">{t(record.configured ? 'settings.secret.configured' : 'settings.secret.unset')}</Typography.Text>;
         }
-        return <span>{record.value || <Tag>N/A</Tag>}</span>;
+
+        if (record.value) {
+          if (record.valueType === 'enum') {
+            const option = record.enumOptions?.find(item => item.value === record.value);
+            if (option?.label) {
+              const description = option.description?.trim();
+              return (
+                <span title={description || undefined}>{option.label}
+                  {description && <Typography.Text type="secondary">{` — ${description}`}</Typography.Text>}
+            </span>
+              );
+            }
+          }
+          else {
+            return <span>{record.value}</span>;
+          }
+        }
+        return <Tag>N/A</Tag>;
       },
     },
     {
@@ -415,13 +432,13 @@ const ConfigManagement: React.FC = () => {
       hideInSearch: true,
       render: (_, record) => {
         let managedLink: React.ReactNode;
-        if (isPasskeySetting(record.name)) {
+        if (isPasskeySetting(record.id)) {
           managedLink = <Link to="/system/account">{t('settings.accountSettings')}</Link>;
         }
-        else if (record.name.startsWith(UPGRADE_PREFIX)) {
+        else if (record.id.startsWith(UPGRADE_PREFIX)) {
           managedLink = <Link to="/system/upgrade">{t('settings.upgradeSettings')}</Link>;
         }
-        else if (record.name === FRONTEND_CACHE_PRESETS) {
+        else if (record.id === FRONTEND_CACHE_PRESETS) {
           managedLink = <Link to="/system/frontend-cache">{t('settings.frontendCache')}</Link>;
         }
 
@@ -436,17 +453,17 @@ const ConfigManagement: React.FC = () => {
           disabledReason = t('settings.alreadyDefault');
         }
 
-        const editing = drafts.has(record.name);
+        const editing = drafts.has(record.id);
         let editAction = managedLink;
         if (!managedLink && editing) {
           editAction = <Button key="cancel" type="link" size="small" disabled={actionsDisabled}
-            onClick={() => updateDraft(record.name)}>{t('settings.cancel')}</Button>;
+            onClick={() => updateDraft(record.id)}>{t('settings.cancel')}</Button>;
         }
         else if (!managedLink) {
           editAction = (
             <Button key="edit" type="link" size="small" icon={<EditOutlined/>}
               disabled={actionsDisabled || (!record.secret && record.valueType === 'bool')}
-              onClick={() => updateDraft(record.name, {
+              onClick={() => updateDraft(record.id, {
                 setting: record, value: record.secret ? null : record.value ?? null,
               })}>{t('settings.edit')}
             </Button>
@@ -511,7 +528,7 @@ const ConfigManagement: React.FC = () => {
           style={{ marginBottom: 16 }}
           action={<Button size="small" onClick={loadGroups}>{t('settings.retry')}</Button>}/>
       }
-      <ProTable<SettingItem> rowKey="name" actionRef={actionRef} request={querySettings}
+      <ProTable<SettingItem> rowKey="id" actionRef={actionRef} request={querySettings}
         key={JSON.stringify(name ? ['search', name] : ['group', group])}
         headerTitle={<div>
           <Typography.Title level={5} style={{ marginBottom: 4 }}>
@@ -545,7 +562,7 @@ const ConfigManagement: React.FC = () => {
       }}
         confirmLoading={saving} cancelButtonProps={{ disabled: saving }}
         closable={!saving} keyboard={!saving} maskClosable={false}>
-        {restorePreview && preview && <Descriptions title={restorePreview.label || restorePreview.name} column={1} size="small" bordered>
+        {restorePreview && preview && <Descriptions title={restorePreview.name || restorePreview.id} column={1} size="small" bordered>
           <Descriptions.Item label={t('settings.currentValue')}>
             <span style={previewStyle}>
               {preview.prefix}
@@ -564,6 +581,7 @@ const ConfigManagement: React.FC = () => {
       </Modal>
       {pendingBatch &&
         <ConfirmSettingChanges saving={saving} onConfirm={password => void saveBatch(pendingBatch, password)}
+          onConfirmWithPasskey={() => void saveBatch(pendingBatch)}
           onCancel={() => {
             if (!savingRef.current) {
               setPendingBatch(null);

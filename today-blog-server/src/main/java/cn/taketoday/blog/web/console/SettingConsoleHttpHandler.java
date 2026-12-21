@@ -133,9 +133,9 @@ class SettingConsoleHttpHandler {
   /**
    * 后台配置项的有效值和显示定义。
    */
-  record SettingView(String name, @JsonInclude(Include.NON_NULL) @Nullable String value, boolean open,
+  record SettingView(String id, @JsonInclude(Include.NON_NULL) @Nullable String value, boolean open,
           boolean secret, @JsonInclude(Include.NON_NULL) @Nullable Boolean configured,
-          @JsonInclude(Include.NON_NULL) @Nullable String label,
+          @JsonInclude(Include.NON_NULL) @Nullable String name,
           @Nullable String description, SettingValueType valueType,
           @JsonInclude(Include.NON_EMPTY) List<String> allowedValues,
           @JsonInclude(Include.NON_NULL) @Nullable String enumType,
