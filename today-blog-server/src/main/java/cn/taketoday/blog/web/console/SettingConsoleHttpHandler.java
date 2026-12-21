@@ -145,14 +145,14 @@ class SettingConsoleHttpHandler {
     static SettingView from(SettingEntry entry, Locale locale, MessageSource messages) {
       SettingDefinition definition = entry.definition();
       if (definition == null) {
-        return new SettingView(entry.name(), entry.value(), false, false, null, null, null, SettingValueType.string,
+        return new SettingView(entry.id(), entry.value(), false, false, null, null, null, SettingValueType.string,
                 List.of(), null, List.of(), false, null);
       }
       boolean secret = definition.secret();
       String enumType = definition.enumType();
       List<SettingOption> options = enumType == null ? List.of()
               : SettingEnumType.choices(enumType).stream().map(choice -> settingOption(choice, locale, messages)).toList();
-      return new SettingView(entry.name(), entry.value(), definition.isPublic() && !secret, secret,
+      return new SettingView(entry.id(), entry.value(), definition.isPublic() && !secret, secret,
               secret ? entry.configured() : null, definition.name(), definition.description(), definition.valueType(),
               definition.allowedValues(), enumType, options, !secret, secret ? null : definition.defaultValue());
     }

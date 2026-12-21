@@ -507,10 +507,10 @@ public class SettingService implements SettingValueProvider {
     return definition != null && definition.isPublic() && !definition.secret();
   }
 
-  private SettingEntry settingEntry(String name, Snapshot current) {
-    SettingDefinition definition = definitions.find(name);
+  private SettingEntry settingEntry(String id, Snapshot current) {
+    SettingDefinition definition = definitions.find(id);
     boolean secret = definition != null && definition.secret();
-    return new SettingEntry(name, secret ? null : current.get(name), definition, secret && current.configured(name));
+    return new SettingEntry(id, secret ? null : current.get(id), definition, secret && current.configured(id));
   }
 
   private void onUpdate() {

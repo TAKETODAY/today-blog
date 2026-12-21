@@ -130,7 +130,7 @@ class SettingServiceTests {
     assertThat(entities.findById(SettingEntity.class, "SITE.LOCALE")).isNull();
     assertThat(entities.findById(SettingEntity.class, "mail.smtp.password").getValue()).isNull();
     assertThat(service.publicSettings()).containsEntry("comment.check", "false").doesNotContainKey("legacy");
-    assertThat(service.listSettingsByGroup(".")).extracting(SettingEntry::name).containsExactly("legacy");
+    assertThat(service.listSettingsByGroup(".")).extracting(SettingEntry::id).containsExactly("legacy");
     service.update(Map.of("site.locale", "zh-CN"));
     assertThat(entities.findById(SettingEntity.class, "site.locale").getValue()).isEqualTo("zh-CN");
     assertThat(startService().getSettingsMap()).isEqualTo(service.getSettingsMap());
@@ -272,10 +272,10 @@ class SettingServiceTests {
       assertThat(group.name()).isNotBlank().isNotEqualTo(group.id());
       assertThat(group.description()).isNotBlank();
       assertThat(group.count()).isEqualTo((int) restored.searchSettings(null).stream()
-              .filter(setting -> SettingDefinitions.settingGroup(setting.name()).equals(group.id())).count());
+              .filter(setting -> SettingDefinitions.settingGroup(setting.id()).equals(group.id())).count());
     });
 
-    assertThat(restored.searchSettings("SITE.TIMEZONE")).extracting(SettingEntry::name).containsExactly("site.timezone");
+    assertThat(restored.searchSettings("SITE.TIMEZONE")).extracting(SettingEntry::id).containsExactly("site.timezone");
   }
 
   @Test
@@ -287,11 +287,11 @@ class SettingServiceTests {
             "mail.smtp.writetimeout", "mail.smtp.timeout", "mail.enable", "mail.aaa", "mail.zzz");
     var smtpKeys = mailKeys.stream().filter(key -> key.startsWith("mail.smtp.")).toList();
 
-    assertThat(service.listSettingsByGroup("mail")).extracting(SettingEntry::name).containsExactlyElementsOf(mailKeys);
+    assertThat(service.listSettingsByGroup("mail")).extracting(SettingEntry::id).containsExactlyElementsOf(mailKeys);
 
     service.update(Map.of("mail.smtp.port", "587", "mail.aaa", "updated"));
-    assertThat(service.listSettingsByGroup("mail")).extracting(SettingEntry::name).containsExactlyElementsOf(mailKeys);
-    assertThat(service.searchSettings("SMTP")).extracting(SettingEntry::name)
+    assertThat(service.listSettingsByGroup("mail")).extracting(SettingEntry::id).containsExactlyElementsOf(mailKeys);
+    assertThat(service.searchSettings("SMTP")).extracting(SettingEntry::id)
             .containsExactlyElementsOf(smtpKeys.stream().sorted().toList());
   }
 

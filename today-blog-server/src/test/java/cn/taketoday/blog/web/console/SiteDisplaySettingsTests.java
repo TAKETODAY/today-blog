@@ -96,9 +96,9 @@ class SiteDisplaySettingsTests {
 
   @Test
   void listsCompleteGroupAndSearchesAcrossGroups() {
-    List<String> siteNames = settings.listSettingsByGroup("site").stream().map(SettingEntry::name).toList();
+    List<String> siteIds = settings.listSettingsByGroup("site").stream().map(SettingEntry::id).toList();
     mvc.get().uri("/api/console/settings?group=site&name=timezone&size=1&page=2").assertThat().hasStatusOk()
-            .bodyJson().extractingPath("$[*].name").isEqualTo(siteNames);
+            .bodyJson().extractingPath("$[*].name").isEqualTo(siteIds);
 
     var matches = mvc.get().uri("/api/console/settings?name=TIME").assertThat().hasStatusOk().bodyJson();
     matches.extractingPath("$[?(@.name == 'site.timezone')].name").isEqualTo(List.of(SITE_TIME_ZONE));
