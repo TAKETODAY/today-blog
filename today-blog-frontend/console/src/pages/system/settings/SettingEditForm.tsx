@@ -35,6 +35,23 @@ export function validateSettingValue(setting: SettingItem, value: string) {
   if (setting.valueType === 'number' && !Number.isFinite(Number(value))) {
     return 'settings.enterAValidNumber';
   }
+  if (setting.valueType === 'list' || setting.valueType === 'map') {
+    if (!value.trim()) {
+      return 'settings.enterAValue';
+    }
+    try {
+      const parsed = JSON.parse(value);
+      const valid = setting.valueType === 'list'
+        ? Array.isArray(parsed)
+        : parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+      if (!valid) {
+        return setting.valueType === 'list' ? 'settings.enterAJsonList' : 'settings.enterAJsonMap';
+      }
+    }
+    catch {
+      return 'settings.enterAValidJson';
+    }
+  }
   if (setting.id === SITE_TIME_ZONE && !isTimeZone(value)) {
     return 'settings.enterAValidIANATime';
   }
@@ -71,6 +88,12 @@ export default function SettingEditForm({ draft, disabled, error, onChange }: Pr
     input = <InputNumber<string> autoFocus stringMode aria-label={label} disabled={disabled} value={value}
                   onChange={setValue} style={{ width: '100%' }} placeholder={t('settings.enterANumber')}
                   min={port ? '1' : undefined} max={port ? '65535' : undefined} precision={port ? 0 : undefined}/>;
+  }
+  else if (setting.valueType === 'list' || setting.valueType === 'map') {
+    input = <Input.TextArea autoFocus aria-label={label} disabled={disabled} value={value ?? ''}
+                            autoSize={{ minRows: 3, maxRows: 10 }} spellCheck={false}
+                            placeholder={setting.valueType === 'list' ? '[]' : '{}'}
+                            onChange={event => setValue(event.target.value)}/>;
   }
   else {
     input = <Input autoFocus aria-label={label} disabled={disabled} value={value ?? ''}

@@ -163,6 +163,10 @@ class SettingServiceTests {
     assertThat(service.getSettingValue("frontend.cache.presets")).isEqualTo("{}");
     assertThat(service.publicSettings()).doesNotContainKey("frontend.cache.presets");
 
+    assertThatThrownBy(() -> service.update(Map.of("frontend.cache.presets", "[]")))
+            .isInstanceOf(ProblemException.class);
+    assertThatThrownBy(() -> service.update(Map.of("frontend.cache.presets", "invalid-json")))
+            .isInstanceOf(ProblemException.class);
     service.update(Map.of("frontend.cache.presets", "{\"upload\":\"1h\"}"));
     assertThat(startService().getSettingValue("frontend.cache.presets")).isEqualTo("{\"upload\":\"1h\"}");
   }

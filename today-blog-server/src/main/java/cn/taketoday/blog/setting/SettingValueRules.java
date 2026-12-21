@@ -28,6 +28,11 @@ import java.util.List;
 
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 从设置项定义加载并校验单个设置值的规则。
@@ -40,6 +45,11 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
 
   private static final SettingValueRules NONE = new SettingValueRules(false, null, null, null, List.of());
 
+  private static final JsonMapper STRUCTURED_VALUE_MAPPER = JsonMapper.builder()
+          .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
+          .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+          .build();
+
   static SettingValueRules forDefinition(@Nullable Document rules, @Nullable String enumType, SettingValueType type) {
     if (enumType != null) {
       if (type != SettingValueType.enumeration || rules != null) {
@@ -51,6 +61,13 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
     if (rules == null) {
       if (type == SettingValueType.enumeration) {
         throw new IllegalArgumentException("Enum settings require rules.allowedValues");
+      }
+      return NONE;
+    }
+    if (type == SettingValueType.list || type == SettingValueType.map) {
+      if (rules.integer != null || rules.minimum != null || rules.maximum != null
+              || rules.maxLength != null || rules.allowedValues != null) {
+        throw new IllegalArgumentException("List and map settings do not accept additional rules");
       }
       return NONE;
     }
@@ -96,6 +113,7 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
         yield new SettingValueRules(false, null, null, null, readAllowedValues(rules.allowedValues));
       }
       case bool -> throw new IllegalArgumentException("Boolean settings do not accept additional rules");
+      case list, map -> throw new IllegalArgumentException("List and map settings do not accept additional rules");
     };
   }
 
@@ -142,6 +160,9 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
         throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.value.boolean", name);
       }
     }
+    else if (type == SettingValueType.list || type == SettingValueType.map) {
+      validateStructured(name, type, value);
+    }
     else {
       BigDecimal number;
       try {
@@ -160,5 +181,26 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
         throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.value.maximum", name, maximum.toPlainString());
       }
     }
+  }
+
+  private static void validateStructured(String name, SettingValueType type, @Nullable String value) {
+    JsonNode parsed;
+    try {
+      parsed = value == null ? null : STRUCTURED_VALUE_MAPPER.readTree(value);
+    }
+    catch (JacksonException | IllegalArgumentException ex) {
+      throw invalidStructuredValue(name, type);
+    }
+    boolean valid = type == SettingValueType.list
+            ? parsed != null && parsed.isArray()
+            : parsed != null && parsed.isObject();
+    if (!valid) {
+      throw invalidStructuredValue(name, type);
+    }
+  }
+
+  private static ProblemException invalidStructuredValue(String name, SettingValueType type) {
+    String message = type == SettingValueType.list ? "setting.value.list" : "setting.value.map";
+    return ProblemException.of(CommonProblems.INVALID_REQUEST, message, name);
   }
 }

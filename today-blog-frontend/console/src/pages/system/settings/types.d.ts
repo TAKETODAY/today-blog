@@ -1,4 +1,4 @@
-export type SettingValueType = 'bool' | 'string' | 'number' | 'enum';
+export type SettingValueType = 'bool' | 'string' | 'number' | 'list' | 'map' | 'enum';
 
 export interface SettingGroup {
   id: string;

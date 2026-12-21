@@ -34,6 +34,10 @@ public enum SettingValueType {
 
   number,
 
+  list,
+
+  map,
+
   @JsonProperty("enum")
   enumeration;
 
@@ -42,6 +46,8 @@ public enum SettingValueType {
       case "bool" -> bool;
       case "string" -> string;
       case "number" -> number;
+      case "list" -> list;
+      case "map" -> map;
       case "enum" -> enumeration;
       default -> throw new IllegalArgumentException("Unknown setting value type: " + name);
     };

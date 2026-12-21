@@ -103,6 +103,28 @@
         {
           "if": { "properties": { "valueType": { "const": "bool" } } },
           "then": { "properties": { "rules": { "maxProperties": 0 } } }
+        },
+        {
+          "if": { "properties": { "valueType": { "const": "list" } } },
+          "then": { "properties": { "rules": { "maxProperties": 0 } } }
+        },
+        {
+          "if": {
+            "properties": { "valueType": { "const": "list" } },
+            "not": { "required": ["secret"], "properties": { "secret": { "const": true } } }
+          },
+          "then": { "properties": { "defaultValue": { "type": "array" } } }
+        },
+        {
+          "if": { "properties": { "valueType": { "const": "map" } } },
+          "then": { "properties": { "rules": { "maxProperties": 0 } } }
+        },
+        {
+          "if": {
+            "properties": { "valueType": { "const": "map" } },
+            "not": { "required": ["secret"], "properties": { "secret": { "const": true } } }
+          },
+          "then": { "properties": { "defaultValue": { "type": "object" } } }
         }
       ],
       "properties": {
@@ -121,9 +143,11 @@
             "string",
             "number",
             "boolean",
+            "array",
+            "object",
             "null"
           ],
-          "description": "设置项的初始值；数字和布尔值也可以用字符串表示。"
+          "description": "设置项的初始值；数字和布尔值也可以用字符串表示，list 使用数组，map 使用对象。"
         },
         "public": {
           "type": "boolean",
@@ -140,6 +164,8 @@
             "bool",
             "string",
             "number",
+            "list",
+            "map",
             "enum"
           ],
           "description": "设置值的类型。"

@@ -205,7 +205,13 @@ final class SettingDefinitions {
       if (!entry.secret && type == SettingValueType.enumeration && !rawDefault.isString()) {
         throw new IllegalArgumentException("Enum settings require a string defaultValue");
       }
-      String defaultValue = scalar(rawDefault);
+      if (!entry.secret && type == SettingValueType.list && !rawDefault.isArray()) {
+        throw new IllegalArgumentException("List settings require an array defaultValue");
+      }
+      if (!entry.secret && type == SettingValueType.map && !rawDefault.isObject()) {
+        throw new IllegalArgumentException("Map settings require an object defaultValue");
+      }
+      String defaultValue = settingValue(rawDefault, type);
       if (!entry.secret) {
         rules.validate(id, type, defaultValue);
       }
@@ -217,6 +223,16 @@ final class SettingDefinitions {
     catch (IllegalArgumentException | ProblemException ex) {
       throw new IllegalArgumentException("Invalid definition for " + id + " in " + resource, ex);
     }
+  }
+
+  private static @Nullable String settingValue(JsonNode value, SettingValueType type) {
+    if (value == null || value.isNull()) {
+      return null;
+    }
+    if (type == SettingValueType.list || type == SettingValueType.map) {
+      return value.toString();
+    }
+    return scalar(value);
   }
 
   private static @Nullable String scalar(@Nullable JsonNode value) {

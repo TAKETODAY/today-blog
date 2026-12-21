@@ -115,6 +115,61 @@ class SettingDefinitionsTests {
   }
 
   @Test
+  void supportsListAndMapDefaultValues() throws IOException {
+    URL location = resource("structured-values", """
+            {"site": {"entries": [
+              {"id": "site.navigation", "name": "导航列表", "valueType": "list",
+               "defaultValue": ["home", {"id": "archive"}]},
+              {"id": "site.labels", "name": "标签映射", "valueType": "map",
+               "defaultValue": {"home": "首页"}}
+            ]}}
+            """);
+
+    SettingDefinitions definitions = load(location);
+
+    assertThat(definitions.find("site.navigation"))
+            .satisfies(definition -> {
+              assertThat(definition).isNotNull();
+              assertThat(definition.valueType()).isEqualTo(SettingValueType.list);
+              assertThat(definition.defaultValue()).isEqualTo("[\"home\",{\"id\":\"archive\"}]");
+            });
+    assertThat(definitions.find("site.labels"))
+            .satisfies(definition -> {
+              assertThat(definition).isNotNull();
+              assertThat(definition.valueType()).isEqualTo(SettingValueType.map);
+              assertThat(definition.defaultValue()).isEqualTo("{\"home\":\"首页\"}");
+            });
+  }
+
+  @Test
+  void rejectsListDefaultsWithTheWrongTopLevelType() throws IOException {
+    URL location = resource("wrong-structured-default", """
+            {"site": {"entries": [
+              {"id": "site.navigation", "name": "导航列表", "valueType": "list",
+               "defaultValue": {}}
+            ]}}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Invalid definition for site.navigation")
+            .withStackTraceContaining("List settings require an array defaultValue");
+  }
+
+  @Test
+  void rejectsMapDefaultsWithTheWrongTopLevelType() throws IOException {
+    URL location = resource("wrong-map-default", """
+            {"site": {"entries": [
+              {"id": "site.labels", "name": "标签映射", "valueType": "map",
+               "defaultValue": []}
+            ]}}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Invalid definition for site.labels")
+            .withStackTraceContaining("Map settings require an object defaultValue");
+  }
+
+  @Test
   void rejectsDuplicateIdsIgnoringCase() throws IOException {
     URL location = resource("duplicate-id", """
             {"site": {"entries": [

@@ -77,6 +77,23 @@ describe('SettingEditForm', () => {
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ value: 'UTC' }));
   });
 
+  it('validates list and map values by their JSON top-level type', () => {
+    const setting = (valueType: 'list' | 'map'): SettingItem => ({
+      id: `site.${valueType}`,
+      value: valueType === 'list' ? '[]' : '{}',
+      valueType,
+      description: null,
+      open: true,
+    });
+
+    expect(validateSettingValue(setting('list'), '["home"]')).toBeUndefined();
+    expect(validateSettingValue(setting('list'), '{}')).toBe('settings.enterAJsonList');
+    expect(validateSettingValue(setting('list'), '{')).toBe('settings.enterAValidJson');
+    expect(validateSettingValue(setting('map'), '{"home":"首页"}')).toBeUndefined();
+    expect(validateSettingValue(setting('map'), '[]')).toBe('settings.enterAJsonMap');
+    expect(validateSettingValue(setting('map'), '[] trailing')).toBe('settings.enterAValidJson');
+  });
+
   it('keeps replacement secrets in the row draft and never prefills a saved value', async () => {
     await render({ id: 'mail.smtp.password', value: null, valueType: 'string', description: null, open: false, secret: true, configured: true });
     await act(async () => {
