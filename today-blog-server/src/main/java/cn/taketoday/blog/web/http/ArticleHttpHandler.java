@@ -17,6 +17,8 @@
 
 package cn.taketoday.blog.web.http;
 
+import com.vladsch.flexmark.html2md.converter.FlexmarkHtmlConverter;
+
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -31,6 +33,7 @@ import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ArticleProblems;
 import cn.taketoday.blog.service.ArticleService;
 import cn.taketoday.blog.service.LabelService;
+import cn.taketoday.blog.util.StringUtils;
 import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.ArticleFilterInterceptor;
@@ -61,6 +64,8 @@ import static cn.taketoday.blog.util.BlogUtils.stripAllXss;
 @Interceptor(ArticleFilterInterceptor.class)
 @RequestMapping("/api/articles")
 class ArticleHttpHandler {
+
+  private static final FlexmarkHtmlConverter HTML_TO_MARKDOWN = FlexmarkHtmlConverter.builder().build();
 
   private final LabelService labelService;
 
@@ -183,19 +188,24 @@ class ArticleHttpHandler {
   }
 
   /**
-   * 获取文章的 Markdown 原文。
+   * 获取文章的 Markdown 正文。
    *
    * <p>请求文章详情时通过 {@code Accept: text/markdown}
-   * 选择此响应格式。</p>
+   * 选择此响应格式。富文本文章从 HTML 正文转换。</p>
    *
    * @param key 文章的密码，如果有的话
    * @param uri 文章地址
-   * @return 文章的 Markdown 原文
+   * @return Markdown 原文或从 HTML 转换生成的 Markdown
    */
   @GET(path = "/{uri}", produces = "text/markdown")
-  public String markdown(@Nullable String key, @PathVariable String uri) {
+  public @Nullable String markdown(@Nullable String key, @PathVariable String uri) {
     Article article = getArticle(key, uri);
-    return article.getMarkdown();
+    String markdown = article.getMarkdown();
+    String html = article.getContent();
+    if (StringUtils.isBlank(markdown) && StringUtils.hasText(html)) {
+      return HTML_TO_MARKDOWN.convert(html);
+    }
+    return markdown;
   }
 
   private Article getArticle(@Nullable String key, String uri) {

@@ -108,6 +108,7 @@ class ArticleHttpHandlerTests {
     ArticleForm form = new ArticleForm();
     form.uri = "markdown-test";
     form.title = "Markdown test";
+    form.content = "<p>Rendered HTML</p>";
     form.markdown = "# Markdown title\n\nMarkdown content";
 
     createArticle(form);
@@ -119,6 +120,28 @@ class ArticleHttpHandlerTests {
             .expectHeader().contentType(new MediaType("text", "markdown").withCharset(StandardCharsets.UTF_8))
             .expectBody(String.class)
             .isEqualTo(form.markdown);
+  }
+
+  @Test
+  @Transactional
+  void richTextDetailAsMarkdown() {
+    ArticleForm form = new ArticleForm();
+    form.uri = "rich-text-markdown-test";
+    form.title = "Rich text Markdown test";
+    form.content = "<h3>富文本标题</h3><p><strong>正文</strong></p>";
+    form.markdown = "";
+
+    createArticle(form);
+
+    client.get().uri("/api/articles/{uri}", form.uri)
+            .accept(new MediaType("text", "markdown"))
+            .exchange()
+            .expectStatus().isOk()
+            .expectHeader().contentType(new MediaType("text", "markdown").withCharset(StandardCharsets.UTF_8))
+            .expectBody(String.class)
+            .value(markdown -> {
+              assertThat(markdown).contains("### 富文本标题", "**正文**");
+            });
   }
 
   @Test

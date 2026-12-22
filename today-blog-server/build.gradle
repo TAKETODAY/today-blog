@@ -58,6 +58,7 @@ dependencies {
   annotationProcessor 'org.projectlombok:lombok'
 
   implementation 'com.github.ben-manes.caffeine:caffeine'
+  implementation 'com.vladsch.flexmark:flexmark-html2md-converter:0.64.8'
   implementation 'com.webauthn4j:webauthn4j-core:0.32.1.RELEASE'
 
   if (frontendMode.get() == 'embedded') {
