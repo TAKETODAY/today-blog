@@ -25,16 +25,19 @@ import java.util.Set;
 
 import cn.taketoday.blog.model.Article;
 import cn.taketoday.blog.model.ArticleItem;
+import cn.taketoday.blog.model.enums.PostStatus;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.WebAPITest;
 import cn.taketoday.blog.web.console.ArticleForm;
 import infra.beans.factory.annotation.Autowired;
 import infra.core.ParameterizedTypeReference;
+import infra.http.HttpStatus;
 import infra.http.MediaType;
 import infra.test.web.mock.assertj.MockMvcTester;
 import infra.test.web.mock.client.RestTestClient;
 import infra.transaction.annotation.Transactional;
 
+import static infra.session.HeaderSessionIdResolver.HEADER_AUTHENTICATION_INFO;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -142,6 +145,62 @@ class ArticleHttpHandlerTests {
             .value(markdown -> {
               assertThat(markdown).contains("### 富文本标题", "**正文**");
             });
+  }
+
+  @Test
+  @Transactional
+  void passwordProtectedArticleDoesNotMutateCachedArticle() {
+    ArticleForm form = new ArticleForm();
+    form.uri = "password-protected-detail";
+    form.title = "Password protected detail";
+    form.status = PostStatus.PUBLISHED;
+    form.password = "article-secret";
+    form.markdown = "# Protected markdown";
+
+    createArticle(form);
+
+    String route = "/api/articles/{uri}";
+    String anonymousSession = "anonymous-article-detail";
+
+    var bloggerResponse = mvc.get().uri(route, form.uri)
+            .assertThat().hasStatusOk()
+            .bodyJson();
+    bloggerResponse.doesNotHavePath("$.password");
+
+    mvc.get().uri(route, form.uri)
+            .header(HEADER_AUTHENTICATION_INFO, anonymousSession)
+            .assertThat().hasStatus(HttpStatus.FORBIDDEN);
+
+    client.get().uri(route, form.uri)
+            .header(HEADER_AUTHENTICATION_INFO, anonymousSession)
+            .accept(new MediaType("text", "markdown"))
+            .exchange()
+            .expectStatus().isForbidden();
+
+    var publicResponse = mvc.get().uri(route + "?key={key}", form.uri, form.password)
+            .header(HEADER_AUTHENTICATION_INFO, anonymousSession)
+            .assertThat().hasStatusOk()
+            .bodyJson();
+    publicResponse.doesNotHavePath("$.password");
+    publicResponse.extractingPath("$.markdown").isEqualTo(form.markdown);
+
+    mvc.get().uri(route, form.uri)
+            .header(HEADER_AUTHENTICATION_INFO, anonymousSession)
+            .assertThat().hasStatus(HttpStatus.FORBIDDEN);
+
+    client.get().uri(route + "?key={key}", form.uri, form.password)
+            .header(HEADER_AUTHENTICATION_INFO, anonymousSession)
+            .accept(new MediaType("text", "markdown"))
+            .exchange()
+            .expectStatus().isOk()
+            .expectBody(String.class)
+            .isEqualTo(form.markdown);
+
+    client.get().uri(route, form.uri)
+            .header(HEADER_AUTHENTICATION_INFO, anonymousSession)
+            .accept(new MediaType("text", "markdown"))
+            .exchange()
+            .expectStatus().isForbidden();
   }
 
   @Test

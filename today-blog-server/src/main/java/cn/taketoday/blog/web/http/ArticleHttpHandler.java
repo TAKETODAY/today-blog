@@ -21,6 +21,7 @@ import com.vladsch.flexmark.html2md.converter.FlexmarkHtmlConverter;
 
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -180,11 +181,11 @@ class ArticleHttpHandler {
    *
    * @param key 文章的密码，如果有的话
    * @param uri 文章地址
-   * @return {@link Article}
+   * @return 文章详情
    */
   @GET("/{uri}")
-  public Article detail(@Nullable String key, @PathVariable String uri) {
-    return getArticle(key, uri);
+  public ArticleDetailView detail(@Nullable String key, @PathVariable String uri) {
+    return ArticleDetailView.of(getArticle(key, uri));
   }
 
   /**
@@ -237,8 +238,6 @@ class ArticleHttpHandler {
         throw ArticleProblems.PASSWORD_INVALID.toException();
       }
     }
-    // 重置
-    article.setPassword(null);
     return article;
   }
 
@@ -248,6 +247,21 @@ class ArticleHttpHandler {
       uri = uri.substring(0, idx);
     }
     return uri;
+  }
+
+  /**
+   * 文章详情的公开响应，只包含允许对外输出的字段。
+   */
+  public record ArticleDetailView(Long id, String cover, String title, Integer pv, PostStatus status,
+          Instant pinnedAt, String summary, String content, String markdown, String uri,
+          String category, String copyright, Set<Label> labels, Instant createAt, Instant updateAt) {
+
+    static ArticleDetailView of(Article article) {
+      return new ArticleDetailView(article.getId(), article.getCover(), article.getTitle(),
+              article.getPv(), article.getStatus(), article.getPinnedAt(), article.getSummary(),
+              article.getContent(), article.getMarkdown(), article.getUri(), article.getCategory(),
+              article.getCopyright(), article.getLabels(), article.getCreateAt(), article.getUpdateAt());
+    }
   }
 
 }
