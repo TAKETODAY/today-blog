@@ -24,7 +24,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.net.ServerSocket;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -104,13 +103,8 @@ class PasskeyHttpHandlerTests {
 
   private static Path secretKeyFile;
 
-  private static int databasePort;
-
   @BeforeAll
   static void prepareFixtures() throws Exception {
-    try (var socket = new ServerSocket(0)) {
-      databasePort = socket.getLocalPort();
-    }
     secretKeyFile = testDirectory.toRealPath().resolve("settings.keys");
     Files.createFile(secretKeyFile, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
     Files.writeString(secretKeyFile, "active=test\nkey.test=" + Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[32]) + "\n");
@@ -119,14 +113,6 @@ class PasskeyHttpHandlerTests {
   @DynamicPropertySource
   static void testProperties(DynamicPropertyRegistry registry) {
     registry.add("settings.secret.key-file", () -> secretKeyFile.toString());
-    // 单独的密钥配置会创建独立的应用上下文，数据库也须使用独立的端口和目录。
-    registry.add("mariadb4j.port", () -> databasePort);
-    // macOS 上默认临时目录可能使 Unix 套接字路径超长。
-    registry.add("mariadb4j.socket", () -> "/tmp/blog-passkey-" + databasePort + ".sock");
-    registry.add("mariadb4j.base-dir", () -> testDirectory.resolve("db").toString());
-    registry.add("mariadb4j.data-dir", () -> testDirectory.resolve("db-data").toString());
-    registry.add("mariadb4j.tmp-dir", () -> testDirectory.resolve("db-tmp").toString());
-    registry.add("datasource.url", () -> "jdbc:mysql://localhost:" + databasePort + "/today?useSSL=false&serverTimezone=UTC");
   }
 
   @Autowired

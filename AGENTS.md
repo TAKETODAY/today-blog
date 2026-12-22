@@ -123,7 +123,7 @@
 
 ## 后端测试注意事项
 
-- 测试使用 **MariaDB4j**（内嵌 MariaDB，端口 3307）， **不是 H2**。需有 `infra-mariadb4j` 依赖。
+- 测试使用 **MariaDB4j**（内嵌 MariaDB），由 `@WebAPITest` 为每个应用上下文分配独立端口和数据目录。需有 `infra-mariadb4j` 依赖。
 - 测试元注解 `@WebAPITest`（位于 `cn.taketoday.blog.web`）组合了 `@AutoLogin`、`@AutoConfigureMockMvc`、`@AutoConfigureRestTestClient`、
   `@ActiveProfiles("test")`、`@InfraTest`。建议写 API 测试时直接用 `@WebAPITest`。
 - 测试自动登录：`SessionConfig` 在测试环境中自动创建带 Blogger 的会话，通过 `HeaderSessionIdResolver` 注入 header key。

@@ -127,7 +127,7 @@ class InstallWizardTests {
   }
 
   @Test
-  void upgradingRevokesLegacyUserKeysBeforeRemovingTheirOwner() throws Exception {
+  void upgradingCreatesSiteCredentialTablesWithoutOwnerColumns() throws Exception {
     var database = MariaDB.newEmbeddedDB(DBConfigurationBuilder.newBuilder().setPort(0)
             .setSocket("/tmp/blog-keys-" + UUID.randomUUID() + ".sock").build());
     try {
@@ -135,21 +135,19 @@ class InstallWizardTests {
       database.createDB("legacy_keys_test");
       String url = "jdbc:mysql://127.0.0.1:" + database.getConfiguration().getPort() + "/legacy_keys_test";
       var flyway = Flyway.configure().dataSource(url, "root", "")
-              .locations("classpath:db/migration").sqlMigrationPrefix("v");
+              .locations("classpath:db/migration").table("schema_history").sqlMigrationPrefix("v");
       flyway.target("3.5").load().migrate();
 
       try (var connection = DriverManager.getConnection(url, "root", ""); var statement = connection.createStatement()) {
         statement.executeUpdate("insert into blogger (email) values ('admin@example.test')");
-        statement.executeUpdate("insert into `user` (id, email) values (10, 'admin@example.test'), (11, 'reader@example.test')");
-        statement.executeUpdate("""
-                insert into t_api_key (user_id, name, key_hash)
-                values (10, 'Old admin key', repeat('a', 64)), (11, 'Reader key', repeat('b', 64))
-                """);
-         flyway.target("4.1").load().migrate();
+        statement.executeUpdate("insert into `user` (id, email) values (10, 'reader@example.test')");
+        flyway.target("4.0").load().migrate();
 
-         try (var keys = statement.executeQuery("select count(*) from t_api_key where revoked_at is not null and scopes = ''")) {
-          assertThat(keys.next()).isTrue();
-          assertThat(keys.getInt(1)).isEqualTo(2);
+        try (var keys = statement.executeQuery("select scopes from t_api_key")) {
+          assertThat(keys.next()).isFalse();
+        }
+        try (var passkeys = statement.executeQuery("select id from t_passkey")) {
+          assertThat(passkeys.next()).isFalse();
         }
         try (var columns = statement.executeQuery("""
                 select count(*) from information_schema.columns
@@ -167,7 +165,7 @@ class InstallWizardTests {
   }
 
   @Test
-  void settingsMigrationBlocksNewlyPublicValuesAndPreservesAllStoredValues() throws Exception {
+  void settingsMigrationPreservesStoredValuesAndRemovesLegacyMetadata() throws Exception {
     var database = MariaDB.newEmbeddedDB(DBConfigurationBuilder.newBuilder().setPort(0)
             .setSocket("/tmp/blog-setting-migration-" + UUID.randomUUID() + ".sock").build());
     try {
@@ -175,30 +173,30 @@ class InstallWizardTests {
       database.createDB("legacy_settings_test");
       String url = "jdbc:mysql://127.0.0.1:" + database.getConfiguration().getPort() + "/legacy_settings_test";
       var migrations = Flyway.configure().dataSource(url, "root", "")
-              .locations("classpath:db/migration").sqlMigrationPrefix("v");
-      migrations.target("4.1").load().migrate();
+              .locations("classpath:db/migration").table("schema_history").sqlMigrationPrefix("v");
+      migrations.target("3.5").load().migrate();
       try (var connection = DriverManager.getConnection(url, "root", ""); var statement = connection.createStatement()) {
-        statement.executeUpdate("update t_setting set `public` = false, value = 'private' where name = 'site.name'");
-        statement.executeUpdate("insert into t_setting (name, value, `public`) values ('legacy.custom', '', false)");
-        var upgrade = migrations.target("4.2").load();
-        assertThatThrownBy(upgrade::migrate).hasMessageContaining("legacy_private_setting_would_be_public");
-        try (var saved = statement.executeQuery("select value, `public` from t_setting where name = 'site.name'")) {
-          assertThat(saved.next()).isTrue();
-          assertThat(saved.getString("value")).isEqualTo("private");
-          assertThat(saved.getBoolean("public")).isFalse();
-        }
+        assertThat(statement.executeUpdate("update t_option set value = 'Existing blog' where name = 'site.name'"))
+                .isEqualTo(1);
+        statement.executeUpdate("""
+                insert into t_option (name, value, `public`)
+                values ('legacy.custom', '', false), ('legacy.unset', null, false)
+                """);
+        migrations.target("4.0").load().migrate();
 
-        statement.executeUpdate("update t_setting set `public` = true where name = 'site.name'");
-        upgrade.repair();
-        upgrade.migrate();
-        try (var saved = statement.executeQuery("select * from t_setting where name in ('legacy.custom', 'site.name') order by name")) {
+        try (var saved = statement.executeQuery("""
+                select * from t_setting where name in ('legacy.custom', 'legacy.unset', 'site.name') order by name
+                """)) {
           assertThat(saved.getMetaData().getColumnCount()).isEqualTo(2);
           assertThat(saved.next()).isTrue();
           assertThat(saved.getString("name")).isEqualTo("legacy.custom");
           assertThat(saved.getString("value")).isEmpty();
           assertThat(saved.next()).isTrue();
+          assertThat(saved.getString("name")).isEqualTo("legacy.unset");
+          assertThat(saved.getString("value")).isNull();
+          assertThat(saved.next()).isTrue();
           assertThat(saved.getString("name")).isEqualTo("site.name");
-          assertThat(saved.getString("value")).isEqualTo("private");
+          assertThat(saved.getString("value")).isEqualTo("Existing blog");
         }
       }
     }

@@ -31,7 +31,7 @@ import infra.stereotype.Component;
 @Component
 public class IpLocationService implements DisposableBean {
 
-  private static final IpSearcher ipSearcher = IpSearcher.forDefaultResourceLocation();
+  private final IpSearcher ipSearcher = IpSearcher.forDefaultResourceLocation();
 
   public @Nullable IpLocation lookup(String ip) {
     var ipLocation = ipSearcher.find(ip);

@@ -17,9 +17,8 @@
 
 package cn.taketoday.blog.service;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-
-import cn.taketoday.blog.model.IpLocation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,17 +27,25 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 3.2 2024/11/14 23:00
  */
 class IpLocationServiceTests {
-  final IpLocationService service = new IpLocationService();
+
+  private final IpLocationService service = new IpLocationService();
+
+  @AfterEach
+  void closeService() {
+    service.destroy();
+  }
 
   @Test
   void lookup() {
-    System.out.println(service.lookup("8.8.8.8"));
-    System.out.println(service.lookup("1.1.1.1"));
-    System.out.println(service.lookup("2606:4700:3032::6815:480a"));
+    assertThat(service.lookup("8.8.8.8")).isNotNull();
+  }
 
-    IpLocation location = service.lookup("8.8.8.8");
-    assertThat(location).isNotNull();
+  @Test
+  void closingOneServiceDoesNotAffectAnother() {
+    var other = new IpLocationService();
+    other.destroy();
 
+    assertThat(service.lookup("8.8.8.8")).isNotNull();
   }
 
 }
