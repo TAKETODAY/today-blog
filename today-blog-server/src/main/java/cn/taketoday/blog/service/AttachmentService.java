@@ -33,10 +33,9 @@ import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.util.FileUtils;
 import cn.taketoday.blog.util.OssOperations;
 import cn.taketoday.blog.util.StringUtils;
-import cn.taketoday.blog.web.Pageable;
-import cn.taketoday.blog.web.Pagination;
 import infra.persistence.EntityManager;
 import infra.persistence.Page;
+import infra.persistence.Pageable;
 import infra.stereotype.Service;
 import infra.transaction.annotation.Transactional;
 import infra.transaction.support.TransactionOperations;
@@ -91,8 +90,8 @@ public class AttachmentService {
     return entityManager.count(Attachment.class).intValue();
   }
 
-  public Pagination<Attachment> filter(AttachmentForm form, Pageable pageable) {
-    return Pagination.from(entityManager.page(Attachment.class, form, pageable));
+  public Page<Attachment> filter(AttachmentForm form, Pageable pageable) {
+    return entityManager.page(Attachment.class, form, pageable);
   }
 
   public void updateById(Attachment model) {

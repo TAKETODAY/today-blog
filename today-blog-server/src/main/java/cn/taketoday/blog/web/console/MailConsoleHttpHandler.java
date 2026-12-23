@@ -7,6 +7,7 @@ import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.http.HttpStatus;
+import infra.persistence.Page;
 import infra.web.annotation.DELETE;
 import infra.web.annotation.GET;
 import infra.web.annotation.POST;
@@ -26,7 +27,8 @@ class MailConsoleHttpHandler {
 
   @GET
   public Pagination<Mail> list(MailConditionForm form, Pageable pageable) {
-    return mailQueueService.pagination(form, pageable);
+    Page<Mail> page = mailQueueService.pagination(form, pageable);
+    return Pagination.from(page);
   }
 
   @POST("/{id}/retry")

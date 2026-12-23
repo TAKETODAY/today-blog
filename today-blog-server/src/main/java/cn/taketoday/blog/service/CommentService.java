@@ -31,12 +31,12 @@ import cn.taketoday.blog.model.CommentItem;
 import cn.taketoday.blog.model.enums.CommentStatus;
 import cn.taketoday.blog.model.form.CommentConditionForm;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.web.Pageable;
-import cn.taketoday.blog.web.Pagination;
 import infra.beans.aot.RegisterBeanMetadata;
 import infra.cache.annotation.CacheConfig;
 import infra.context.ApplicationEventPublisher;
 import infra.persistence.EntityManager;
+import infra.persistence.Page;
+import infra.persistence.Pageable;
 import infra.persistence.annotation.OrderByClause;
 import infra.stereotype.Service;
 import infra.transaction.annotation.Transactional;
@@ -172,8 +172,8 @@ public class CommentService {
     }
   }
 
-  public Pagination<Comment> pagination(CommentConditionForm form, Pageable pageable) {
-    return Pagination.from(entityManager.page(Comment.class, form, pageable));
+  public Page<Comment> pagination(CommentConditionForm form, Pageable pageable) {
+    return entityManager.page(Comment.class, form, pageable);
   }
 
   @RegisterBeanMetadata

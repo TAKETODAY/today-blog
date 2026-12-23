@@ -35,6 +35,7 @@ import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import cn.taketoday.blog.web.security.APIKeyAuthentication;
 import cn.taketoday.blog.web.security.Authentication;
 import infra.http.HttpStatus;
+import infra.persistence.Page;
 import infra.web.annotation.DELETE;
 import infra.web.annotation.GET;
 import infra.web.annotation.POST;
@@ -84,7 +85,8 @@ class AttachmentHttpHandler {
   @GET
   @AllowsApiKey(ATTACHMENT_READ)
   public Pagination<Attachment> filter(AttachmentForm form, Pageable pageable) {
-    return attachmentService.filter(form, pageable);
+    Page<Attachment> page = attachmentService.filter(form, pageable);
+    return Pagination.from(page);
   }
 
   /**

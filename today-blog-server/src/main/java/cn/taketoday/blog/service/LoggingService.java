@@ -21,9 +21,9 @@ import java.util.List;
 
 import cn.taketoday.blog.log.LoggingPersister;
 import cn.taketoday.blog.model.OperationLogging;
-import cn.taketoday.blog.web.Pageable;
-import cn.taketoday.blog.web.Pagination;
 import infra.persistence.EntityManager;
+import infra.persistence.Page;
+import infra.persistence.Pageable;
 import infra.stereotype.Service;
 import infra.transaction.annotation.Transactional;
 
@@ -78,8 +78,8 @@ public class LoggingService implements LoggingPersister {
     return entityManager.find(OperationLogging.class);
   }
 
-  public Pagination<OperationLogging> pagination(Pageable pageable) {
-    return Pagination.from(entityManager.page(OperationLogging.class, pageable));
+  public Page<OperationLogging> pagination(Pageable pageable) {
+    return entityManager.page(OperationLogging.class, pageable);
   }
 
   private static int pageNow(Pageable pageable) {

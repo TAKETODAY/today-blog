@@ -31,6 +31,7 @@ import cn.taketoday.blog.web.Pageable;
 import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.http.HttpStatus;
+import infra.persistence.Page;
 import infra.util.ObjectUtils;
 import infra.web.annotation.DELETE;
 import infra.web.annotation.GET;
@@ -59,7 +60,8 @@ class LoggingConsoleHttpHandler {
 
   @GET
   public Pagination<OperationLogging> get(final Pageable pageable) {
-    return loggerService.pagination(pageable);
+    Page<OperationLogging> page = loggerService.pagination(pageable);
+    return Pagination.from(page);
   }
 
   @DELETE

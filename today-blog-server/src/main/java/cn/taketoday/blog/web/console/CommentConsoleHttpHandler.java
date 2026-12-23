@@ -32,6 +32,7 @@ import cn.taketoday.blog.web.interceptor.AllowsApiKey;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import cn.taketoday.blog.web.security.APIKeyAuthentication;
 import cn.taketoday.blog.web.security.Authentication;
+import infra.persistence.Page;
 import infra.web.annotation.DELETE;
 import infra.web.annotation.GET;
 import infra.web.annotation.PUT;
@@ -63,15 +64,14 @@ class CommentConsoleHttpHandler {
   @GET
   @AllowsApiKey(COMMENT_READ)
   public Pagination<?> listComments(CommentConditionForm form, Pageable pageable, Authentication authentication) {
-    if (!(authentication instanceof APIKeyAuthentication)) {
-      return commentService.pagination(form, pageable);
+    if (authentication instanceof APIKeyAuthentication) {
+      if (form.getEmail() != null || form.getCommenterSite() != null) {
+        throw new ProblemException(CommonProblems.ACCESS_DENIED);
+      }
+      Page<Comment> page = commentService.pagination(form, pageable);
+      return Pagination.from(page.mapRows(ModerationComment::from));
     }
-    if (form.getEmail() != null || form.getCommenterSite() != null) {
-      throw new ProblemException(CommonProblems.ACCESS_DENIED);
-    }
-    Pagination<Comment> page = commentService.pagination(form, pageable);
-    return new Pagination<>(page.getPages(), page.getTotal(), page.getSize(), page.getCurrent(),
-            page.getData().stream().map(ModerationComment::from).toList());
+    return Pagination.from(commentService.pagination(form, pageable));
   }
 
   record ModerationComment(Long id, String content, CommentStatus status, Long articleId, String articleTitle,

@@ -28,9 +28,9 @@ import cn.taketoday.blog.model.form.MailConditionForm;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.service.ContentProblems;
 import cn.taketoday.blog.util.StringUtils;
-import cn.taketoday.blog.web.Pagination;
 import infra.mail.javamail.MimeMessageHelper;
 import infra.persistence.EntityManager;
+import infra.persistence.Page;
 import infra.persistence.Pageable;
 import infra.persistence.PropertyUpdateStrategy;
 import infra.persistence.annotation.EntityRef;
@@ -125,8 +125,8 @@ public class MailQueueService {
     log.error("邮件发送失败，记录 ID: [{}]，原因: {}", mail.getId(), reason);
   }
 
-  public Pagination<Mail> pagination(MailConditionForm form, Pageable pageable) {
-    return Pagination.from(entityManager.page(Mail.class, form, pageable));
+  public Page<Mail> pagination(MailConditionForm form, Pageable pageable) {
+    return entityManager.page(Mail.class, form, pageable);
   }
 
   public void retry(long id) {
