@@ -40,6 +40,7 @@ import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.interceptor.ArticleFilterInterceptor;
 import cn.taketoday.blog.web.interceptor.RequestLimit;
 import cn.taketoday.blog.web.security.AuthenticationResolver;
+import infra.persistence.Page;
 import infra.web.HttpExchangeHolder;
 import infra.web.ServerHttpExchange;
 import infra.web.annotation.GET;
@@ -91,7 +92,7 @@ class ArticleHttpHandler {
    */
   @GET
   public Pagination<ArticleItem> homeArticles(Pageable pageable) {
-    return articleService.getHomeArticles(pageable);
+    return copyArticleItems(articleService.getHomeArticles(pageable));
   }
 
   /**
@@ -101,7 +102,7 @@ class ArticleHttpHandler {
    */
   @GET(params = "q")
   public Pagination<ArticleItem> search(@RequestParam String q, Pageable pageable) {
-    return articleService.search(stripAllXss(q), pageable);
+    return Pagination.from(articleService.search(stripAllXss(q), pageable));
   }
 
   /**
@@ -112,7 +113,7 @@ class ArticleHttpHandler {
    */
   @GET(params = "category")
   public Pagination<ArticleItem> categories(@RequestParam String category, Pageable pageable) {
-    return articleService.getArticlesByCategory(category, pageable);
+    return copyArticleItems(articleService.getArticlesByCategory(category, pageable));
   }
 
   /**
@@ -123,7 +124,11 @@ class ArticleHttpHandler {
    */
   @GET(params = "tag")
   public Pagination<ArticleItem> byTag(@RequestParam String tag, Pageable pageable) {
-    return articleService.getArticlesByTag(tag, pageable);
+    Page<ArticleItem> page = articleService.getArticlesByTag(tag, pageable);
+    if (page.getTotalRows().intValue() == 0) {
+      return Pagination.empty();
+    }
+    return Pagination.from(page);
   }
 
   /**
@@ -247,6 +252,19 @@ class ArticleHttpHandler {
       uri = uri.substring(0, idx);
     }
     return uri;
+  }
+
+  /**
+   * 复制文章列表项，避免缓存中的对象被请求拦截器修改。
+   *
+   * <p>首页和分类列表可能来自缓存，{@link ArticleFilterInterceptor} 会对匿名请求中的密码文章
+   * 脱敏。如果直接复用缓存对象，匿名请求会污染后续请求的列表数据。</p>
+   *
+   * @param page 缓存或查询得到的文章分页结果
+   * @return 与原分页信息一致、但列表项相互独立的结果
+   */
+  private static Pagination<ArticleItem> copyArticleItems(Page<ArticleItem> page) {
+    return Pagination.from(page.mapRows(ArticleItem::new));
   }
 
   /**

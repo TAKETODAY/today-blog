@@ -34,6 +34,7 @@ import cn.taketoday.blog.web.interceptor.AllowsApiKey;
 import cn.taketoday.blog.web.interceptor.RequiresBlogger;
 import infra.context.ApplicationEventPublisher;
 import infra.http.HttpStatus;
+import infra.persistence.Page;
 import infra.transaction.annotation.Transactional;
 import infra.util.StringUtils;
 import infra.web.annotation.DELETE;
@@ -78,7 +79,8 @@ class ArticleConsoleHttpHandler {
   @GET
   @AllowsApiKey(ARTICLE_READ)
   public Pagination<Article> articles(ArticleConditionForm from, Pageable pageable) {
-    return articleService.search(from, pageable);
+    Page<Article> page = articleService.search(from, pageable);
+    return Pagination.from(page);
   }
 
   /**

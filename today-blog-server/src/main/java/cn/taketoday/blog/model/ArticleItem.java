@@ -75,6 +75,19 @@ public class ArticleItem {
     this.tags = article.getLabels().stream().map(Label::getName).toList();
   }
 
+  public ArticleItem(ArticleItem source) {
+    this.id = source.id;
+    this.pv = source.pv;
+    this.uri = source.uri;
+    this.title = source.title;
+    this.cover = source.cover;
+    this.summary = source.summary;
+    this.tags = source.tags == null ? null : List.copyOf(source.tags);
+    this.createAt = source.createAt;
+    this.pinnedAt = source.pinnedAt;
+    this.pinned = source.pinned;
+  }
+
   @Override
   public boolean equals(Object o) {
     if (this == o)

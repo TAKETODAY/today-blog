@@ -17,6 +17,8 @@
 
 package cn.taketoday.blog.web.http;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -30,6 +32,7 @@ import cn.taketoday.blog.web.Pagination;
 import cn.taketoday.blog.web.WebAPITest;
 import cn.taketoday.blog.web.console.ArticleForm;
 import infra.beans.factory.annotation.Autowired;
+import infra.cache.CacheManager;
 import infra.core.ParameterizedTypeReference;
 import infra.http.HttpStatus;
 import infra.http.MediaType;
@@ -52,6 +55,12 @@ class ArticleHttpHandlerTests {
 
   @Autowired
   private RestTestClient client;
+
+  @BeforeEach
+  @AfterEach
+  void clearArticleCache(@Autowired CacheManager cacheManager) {
+    cacheManager.getCache("Articles").clear();
+  }
 
   @Test
   void uri() {
@@ -272,6 +281,79 @@ class ArticleHttpHandlerTests {
 
   @Test
   @Transactional
+  void categoryPaginationCacheIncludesPageSize() {
+    String category = "category-page-size-cache";
+    createCategoryArticle(category, "category-page-size-cache-1");
+    createCategoryArticle(category, "category-page-size-cache-2");
+
+    Pagination<ArticleItem> sizeOne = getCategoryArticles(category, 1);
+    Pagination<ArticleItem> sizeTwo = getCategoryArticles(category, 2);
+
+    assertThat(sizeOne.getSize()).isEqualTo(1);
+    assertThat(sizeOne.getData()).hasSize(1);
+    assertThat(sizeTwo.getSize()).isEqualTo(2);
+    assertThat(sizeTwo.getData()).hasSize(2);
+  }
+
+  @Test
+  @Transactional
+  void creatingPublishedArticleInvalidatesCategoryListCache() {
+    String category = "category-create-cache";
+    createCategoryArticle(category, "category-create-cache-1");
+
+    Pagination<ArticleItem> beforeCreate = getCategoryArticles(category, 10);
+    assertThat(beforeCreate.getTotal()).isEqualTo(1);
+
+    createCategoryArticle(category, "category-create-cache-2");
+
+    Pagination<ArticleItem> afterCreate = getCategoryArticles(category, 10);
+    assertThat(afterCreate.getTotal()).isEqualTo(2);
+    assertThat(afterCreate.getData()).hasSize(2);
+  }
+
+  @Test
+  @Transactional
+  void categoryListFilteringDoesNotMutateCachedItems() {
+    String category = "category-filter-cache";
+    ArticleForm form = new ArticleForm();
+    form.uri = "category-filter-cache";
+    form.title = "Protected category article";
+    form.category = category;
+    form.cover = "/uploads/category-filter-cache.png";
+    form.summary = "Original category summary";
+    form.password = "category-password";
+    createArticle(form);
+
+    Pagination<ArticleItem> bloggerResponse = getCategoryArticles(category, 10);
+    assertThat(bloggerResponse.getData()).singleElement().satisfies(item -> {
+      assertThat(item.cover).isEqualTo(form.cover);
+      assertThat(item.summary).isEqualTo(form.summary);
+    });
+
+    String anonymousSession = "anonymous-category-list";
+    mvc.get().uri("/api/articles")
+            .queryParam("category", category)
+            .queryParam("page", "1")
+            .queryParam("size", "10")
+            .header(HEADER_AUTHENTICATION_INFO, anonymousSession)
+            .assertThat()
+            .hasStatusOk()
+            .bodyJson()
+            .convertTo(new ParameterizedTypeReference<Pagination<ArticleItem>>() { })
+            .satisfies(pagination -> assertThat(pagination.getData()).singleElement().satisfies(item -> {
+              assertThat(item.cover).isNull();
+              assertThat(item.summary).isEqualTo("需要密码才能查看");
+            }));
+
+    Pagination<ArticleItem> bloggerResponseAgain = getCategoryArticles(category, 10);
+    assertThat(bloggerResponseAgain.getData()).singleElement().satisfies(item -> {
+      assertThat(item.cover).isEqualTo(form.cover);
+      assertThat(item.summary).isEqualTo(form.summary);
+    });
+  }
+
+  @Test
+  @Transactional
   public void byTag() {
     ArticleForm form = new ArticleForm();
     form.uri = "tag-test";
@@ -386,6 +468,26 @@ class ArticleHttpHandlerTests {
             .exchange()
             .expectStatus()
             .isCreated();
+  }
+
+  private void createCategoryArticle(String category, String uri) {
+    ArticleForm form = new ArticleForm();
+    form.uri = uri;
+    form.title = uri;
+    form.category = category;
+    createArticle(form);
+  }
+
+  private Pagination<ArticleItem> getCategoryArticles(String category, int size) {
+    return mvc.get().uri("/api/articles")
+            .queryParam("category", category)
+            .queryParam("page", "1")
+            .queryParam("size", Integer.toString(size))
+            .assertThat()
+            .hasStatusOk()
+            .bodyJson()
+            .convertTo(new ParameterizedTypeReference<Pagination<ArticleItem>>() { })
+            .actual();
   }
 
 }

@@ -41,8 +41,6 @@ import cn.taketoday.blog.model.feed.Rss;
 import cn.taketoday.blog.model.form.ArticleConditionForm;
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
-import cn.taketoday.blog.web.Pageable;
-import cn.taketoday.blog.web.Pagination;
 import infra.beans.factory.InitializingBean;
 import infra.cache.annotation.CacheConfig;
 import infra.cache.annotation.CacheEvict;
@@ -54,6 +52,8 @@ import infra.persistence.EntityManager;
 import infra.persistence.EntityMetadata;
 import infra.persistence.EntityProperty;
 import infra.persistence.Order;
+import infra.persistence.Page;
+import infra.persistence.Pageable;
 import infra.persistence.PropertyUpdateStrategy;
 import infra.persistence.annotation.EntityRef;
 import infra.persistence.annotation.OrderByClause;
@@ -237,32 +237,29 @@ public class ArticleService implements InitializingBean {
    * 获取首页文章
    */
   @Cacheable(key = "'home-'+#pageable.pageNumber()+'-'+#pageable.pageSize()")
-  public Pagination<ArticleItem> getHomeArticles(Pageable pageable) {
+  public Page<ArticleItem> getHomeArticles(Pageable pageable) {
     return entityManager.page(ArticleItem.class, new HomeArticles(), pageable)
-            .peek(this::applyTags)
-            .map(Pagination::from);
+            .peek(this::applyTags);
   }
 
   /**
    * 搜索文章
    */
-  public Pagination<ArticleItem> search(String q, Pageable pageable) {
+  public Page<ArticleItem> search(String q, Pageable pageable) {
     ArticleConditionForm form = new ArticleConditionForm();
     form.setQ(q);
     return entityManager.page(ArticleItem.class, form, pageable)
-            .peek(this::applyTags)
-            .map(Pagination::from);
+            .peek(this::applyTags);
   }
 
-  public Pagination<Article> search(ArticleConditionForm from, Pageable pageable) {
-    return entityManager.page(Article.class, from, pageable)
-            .map(page -> Pagination.ok(page.getRows(), page.getTotalRows().intValue(), pageable));
+  public Page<Article> search(ArticleConditionForm from, Pageable pageable) {
+    return entityManager.page(Article.class, from, pageable);
   }
 
   /**
    * 更具标签获取对应文章
    */
-  public Pagination<ArticleItem> getArticlesByTag(String label, Pageable pageable) {
+  public Page<ArticleItem> getArticlesByTag(String label, Pageable pageable) {
     try (JdbcConnection connection = repository.open()) {
       try (var countQuery = connection.createNamedQuery("""
               SELECT COUNT(*) FROM article
@@ -276,7 +273,7 @@ public class ArticleService implements InitializingBean {
         countQuery.addParameter("status", PostStatus.PUBLISHED);
         int count = countQuery.scalar(int.class);
         if (count < 1) {
-          return Pagination.empty();
+          return new Page<>(pageable, count, List.of());
         }
         try (var dataQuery = connection.createNamedQuery("""
                 SELECT `id`, `uri`, `title`, `cover`, `summary`, `pv`, `create_at`, `pinned_at`
@@ -293,7 +290,7 @@ public class ArticleService implements InitializingBean {
           dataQuery.addParameter("offset", pageable.offset());
           dataQuery.addParameter("size", pageable.pageSize());
           List<ArticleItem> items = applyTags(dataQuery.fetch(ArticleItem.class));
-          return Pagination.ok(items, count, pageable);
+          return new Page<>(pageable, count, items);
         }
       }
     }
@@ -303,11 +300,10 @@ public class ArticleService implements InitializingBean {
    * 根据类型找文章
    * @param pageable 分页
    */
-  @Cacheable(key = "'cate_'+#categoryName+'_'+#pageable.offset()")
-  public Pagination<ArticleItem> getArticlesByCategory(String categoryName, Pageable pageable) {
+  @Cacheable(key = "'cate_'+#categoryName+'_'+#pageable.pageNumber()+'_'+#pageable.pageSize()")
+  public Page<ArticleItem> getArticlesByCategory(String categoryName, Pageable pageable) {
     return entityManager.page(ArticleItem.class, Map.of("status", PostStatus.PUBLISHED, "category", categoryName), pageable)
-            .peek(this::applyTags)
-            .map(Pagination::from);
+            .peek(this::applyTags);
   }
 
   /**
@@ -465,6 +461,7 @@ public class ArticleService implements InitializingBean {
    * 保存文章
    */
   @Transactional
+  @CacheEvict(allEntries = true)
   public void createArticle(Article article) {
     // save
     entityManager.persist(article);
