@@ -100,6 +100,15 @@ public class UpgradeRecordService {
     entityManager.updateById(entity);
   }
 
+  @Transactional
+  public void finished(long id, UpgradeStatus status, String message) {
+    UpgradeRecordEntity entity = find(id);
+    entity.setStatus(status);
+    entity.setMessage(message);
+    entity.setFinishedAt(Instant.now());
+    entityManager.updateById(entity);
+  }
+
   public @Nullable UpgradeRecordEntity running() {
     List<UpgradeRecordEntity> records = entityManager.find(UpgradeRecordEntity.class, new RunningRecords());
     return records.isEmpty() ? null : records.getFirst();
@@ -111,7 +120,11 @@ public class UpgradeRecordService {
 
   public boolean hasRunning(long packageId) {
     return byPackage(packageId).stream()
-            .anyMatch(record -> RUNNING_STATUSES.contains(record.getStatus()));
+            .anyMatch(record -> isRunning(record.getStatus()));
+  }
+
+  static boolean isRunning(@Nullable UpgradeStatus status) {
+    return RUNNING_STATUSES.contains(status);
   }
 
   @EntityRef(UpgradeRecordEntity.class)

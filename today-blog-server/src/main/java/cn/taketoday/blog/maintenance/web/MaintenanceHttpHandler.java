@@ -45,6 +45,7 @@ import cn.taketoday.blog.maintenance.upgrade.UpgradePackageService;
 import cn.taketoday.blog.maintenance.upgrade.UpgradePackageStatus;
 import cn.taketoday.blog.maintenance.upgrade.UpgradeRecordEntity;
 import cn.taketoday.blog.maintenance.upgrade.UpgradeRecordService;
+import cn.taketoday.blog.maintenance.upgrade.UpgradeRecoveryService;
 import cn.taketoday.blog.maintenance.upgrade.UpgradeSettingService;
 import cn.taketoday.blog.maintenance.upgrade.UpgradeStatus;
 import cn.taketoday.blog.problem.CommonProblems;
@@ -94,6 +95,8 @@ class MaintenanceHttpHandler {
 
   private final UpgradeRecordService records;
 
+  private final UpgradeRecoveryService recovery;
+
   private final UpgradeSettingService settings;
 
   private final UpgradeFiles files;
@@ -101,11 +104,12 @@ class MaintenanceHttpHandler {
   private final UpgradePackage upgradePackage;
 
   MaintenanceHttpHandler(ServerStatus serverStatus, UpgradePackageService packages,
-          UpgradeRecordService records, UpgradeSettingService settings,
+          UpgradeRecordService records, UpgradeRecoveryService recovery, UpgradeSettingService settings,
           UpgradeFiles files, UpgradePackage upgradePackage) {
     this.serverStatus = serverStatus;
     this.packages = packages;
     this.records = records;
+    this.recovery = recovery;
     this.settings = settings;
     this.files = files;
     this.upgradePackage = upgradePackage;
@@ -267,7 +271,7 @@ class MaintenanceHttpHandler {
               .redirectOutput(ProcessBuilder.Redirect.DISCARD)
               .redirectError(ProcessBuilder.Redirect.DISCARD)
               .start();
-      process.onExit().thenAcceptAsync(exited -> updaterExited(recordId, exited.exitValue(), previousMaintenance));
+      process.onExit().thenAcceptAsync(exited -> recovery.updaterExited(recordId, exited.exitValue(), previousMaintenance));
     }
     catch (Exception failure) {
       serverStatus.setMaintenanceStatus(previousMaintenance);
@@ -277,26 +281,6 @@ class MaintenanceHttpHandler {
       throw new ProblemException(MaintenanceProblems.START_FAILED);
     }
     return RecordView.from(records.find(recordId));
-  }
-
-  private synchronized void updaterExited(long recordId, int exitCode, MaintenanceStatus previousMaintenance) {
-    try {
-      var record = records.find(recordId);
-      if (record.getStatus() == UpgradeStatus.STARTING) {
-        records.failed(recordId, "升级器未接管任务，请检查启动权限和升级日志");
-        packages.markReady(record.getPackageId());
-      }
-      if (records.running() == null
-              && serverStatus.getMaintenanceStatus().source() == MaintenanceStatus.Source.UPGRADE) {
-        serverStatus.setMaintenanceStatus(previousMaintenance);
-      }
-      if (exitCode != 0) {
-        upgradeLogger.warn("Updater for task {} exited with code {}", recordId, exitCode);
-      }
-    }
-    catch (Exception failure) {
-      upgradeLogger.error("Cannot handle updater exit for task " + recordId, failure);
-    }
   }
 
   @GET("/upgrade/records")
