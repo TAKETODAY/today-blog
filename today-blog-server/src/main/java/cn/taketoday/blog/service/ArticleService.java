@@ -87,8 +87,6 @@ public class ArticleService implements InitializingBean {
 
   private final TransactionOperations txOperations;
 
-  private final CategoryService categoryService;
-
   private final Rss rss = new Rss();
 
   private final Atom atom = new Atom();
