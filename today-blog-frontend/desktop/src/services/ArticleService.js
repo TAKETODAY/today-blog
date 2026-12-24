@@ -31,11 +31,15 @@ export default class ArticleService {
   }
 
   search(query) {
-    return http.get(`/api/articles?q=${query}`)
+    return http.get('/api/articles', {
+      params: { q: query }
+    })
   }
 
   searchPageable(query, page = 1, size = 10) {
-    return http.get(`/api/articles?q=${query}&page=${page}&size=${size}`)
+    return http.get('/api/articles', {
+      params: { q: query, page, size }
+    })
   }
 
   updatePageView(articleId) {

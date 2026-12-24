@@ -33,6 +33,7 @@ import debounce from 'lodash/debounce';
 import { articleService } from 'src/services';
 import { extractData, isEmpty } from 'core';
 import { translate } from '../locales';
+import { createSearchUrl } from '../utils/search';
 
 class SearchComponent extends React.Component {
 
@@ -117,7 +118,7 @@ class SearchComponent extends React.Component {
   }
 
   search = (q) => {
-    window.location = `/search?q=${q}`
+    window.location = createSearchUrl(q)
     // this.props.history.push(`/search?q=${ q }`);
     this.props.onSearch && this.props.onSearch(q)
   }

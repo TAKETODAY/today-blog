@@ -32,6 +32,7 @@ import { navigationsMapStateToProps } from "../redux/action-types";
 import { updateNavigations } from "../redux/actions";
 import { useNavigate, useLocation } from "react-router-dom";
 import { setTitle } from "../utils/common"
+import { createSearchUrl } from "../utils/search";
 
 const { Search } = Input;
 
@@ -52,7 +53,7 @@ export default connect(
     const navigations = [
       { labelKey: 'navigation.search', url: '/search' }
     ]
-    query && navigations.push({ name: query, url: `/search?q=${query}` })
+    query && navigations.push({ name: query, url: createSearchUrl(query) })
     props.updateNavigations(navigations)
   }
   const title = query ? translate('search.resultsTitle', { query }) : translate('navigation.search');
@@ -90,7 +91,7 @@ export default connect(
     updateNavigations()
     updateArticles()
     setValue(query)
-    navigate(`/search?q=${query}`);
+    navigate(createSearchUrl(query));
   }, [query])
 
   const renderSearch = () => (
