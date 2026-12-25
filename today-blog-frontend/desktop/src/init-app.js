@@ -73,8 +73,8 @@ const initStore = (store) => {
 
     setDefaultSiteSettings(settings)
     store.dispatch(updateSettings(settings))
-    setDefaultSEOKeywords(settings['site.keywords'])
-    setDefaultSEODescription(settings['site.description'])
+    setDefaultSEOKeywords(settings['site.keywords'] ?? '')
+    setDefaultSEODescription(settings['site.description'] ?? '')
 
     applySEO()
   }).catch(err => {
@@ -102,7 +102,7 @@ const initStore = (store) => {
 }
 
 const consoleLog = (settings) => {
-  globalThis.console.log(`%cTODAY BLOG%c\n代码是我心中的一首诗\n\n${settings['site.copyright']}\n`,
+  globalThis.console.log(`%cTODAY BLOG%c\n代码是我心中的一首诗\n\n${settings['site.copyright'] ?? ''}\n`,
       "font-size:96px;text-shadow: 1px 1px 1px rgba(0,0,0,.2);",
       "font-size:12px;color:rgba(0,0,0,.38);")
 }

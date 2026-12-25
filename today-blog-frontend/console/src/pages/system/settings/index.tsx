@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { PageContainer } from '@ant-design/pro-layout';
-import { Alert, Button, Descriptions, Grid, Input, message, Modal, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Descriptions, Form, Grid, Input, message, Modal, Space, Spin, Switch, Tag, Tooltip, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined, EditOutlined, EyeOutlined } from '@ant-design/icons';
 import { history, Link, useLocation } from '@umijs/max';
 import { queryGroups, querySettings, restoreDefaultSetting, updateSettings, updateSettingsWithSecrets } from './service';
@@ -14,11 +14,12 @@ import { applySiteSettings } from '@/utils/site-display';
 import { useSiteTranslation } from '@/utils/use-site-translation';
 import { showHttpErrorMessage } from '@/utils/error-handler';
 import { SITE_LOCALE, SITE_TIME_ZONE } from '../../../../../common/site-settings';
+import { describeHttpError } from '../../../../../common/http-error';
 import ColumnResizeHandle from './ColumnResizeHandle';
 
 type SettingsColumn = ProColumns<SettingItem> & { key: string; width: number; title: string };
 type SettingsBatch = {
-  changes: Record<string, string>;
+  changes: Record<string, string | null>;
   secrets: Record<string, { action: 'replace' | 'clear'; value?: string }>;
 };
 
@@ -226,7 +227,8 @@ const ConfigManagement: React.FC = () => {
       else {
         await updateSettings(batch.changes);
       }
-      const siteChanges = Object.entries(batch.changes).filter(([key]) => key === SITE_LOCALE || key === SITE_TIME_ZONE);
+      const siteChanges = Object.entries(batch.changes).filter(([key, value]) =>
+        value !== null && (key === SITE_LOCALE || key === SITE_TIME_ZONE));
       if (siteChanges.length) {
         applySiteSettings(Object.fromEntries(siteChanges));
       }
@@ -237,7 +239,18 @@ const ConfigManagement: React.FC = () => {
       await reload();
     }
     catch (error) {
-      if (hasSecrets && password === undefined && error?.response?.data?.code === 'auth.invalid_credentials') {
+      const problem = describeHttpError(error, key => key);
+      const errors = new Map<string, string>();
+      for (const { field, detail } of problem.validation) {
+        if (field && (Object.hasOwn(batch.changes, field) || Object.hasOwn(batch.secrets, field))) {
+          errors.set(field, detail);
+        }
+      }
+      if (errors.size) {
+        setDraftErrors(errors);
+        setPendingBatch(null);
+      }
+      if (hasSecrets && password === undefined && problem.code === 'auth.invalid_credentials') {
         message.error(t('settings.secret.passkeyVerificationFailed'));
       }
       else {
@@ -254,7 +267,7 @@ const ConfigManagement: React.FC = () => {
     if (actionsDisabled || savingRef.current || !changedDrafts.length) {
       return;
     }
-    const changes = new Map<string, string>();
+    const changes = new Map<string, string | null>();
     const secrets = new Map<string, SettingsBatch['secrets'][string]>();
     const errors = new Map<string, string>();
     for (const { setting, value, secretAction } of changedDrafts) {
@@ -324,7 +337,7 @@ const ConfigManagement: React.FC = () => {
 
   const formatPreviewValue = (record: SettingItem, value?: string | null) => {
     if (value == null) {
-      return t('settings.unsetValue');
+      return t('settings.nullValue');
     }
     if (value === '') {
       return t('settings.emptyValue');
@@ -398,19 +411,23 @@ const ConfigManagement: React.FC = () => {
       hideInSearch: true,
       render: (_, record) => {
         const draft = drafts.get(record.id);
+        const error = draftErrors.get(record.id);
         if (isPasskeySetting(record.id)) {
           return <Typography.Text type="secondary">{t('settings.managedInAccount')}</Typography.Text>;
         }
         if (!record.secret && record.valueType === 'bool') {
-          return <Switch checked={(draft?.value ?? record.value) === 'true'}
-            disabled={actionsDisabled
-              || record.id.startsWith(UPGRADE_PREFIX) || record.id === FRONTEND_CACHE_PRESETS}
-            aria-label={record.name || record.id}
-            checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}
-            onChange={checked => updateDraft(record.id, { setting: draft?.setting ?? record, value: String(checked) })}/>;
+          return <Form.Item style={{ marginBottom: 0, whiteSpace: 'normal' }}
+            validateStatus={error ? 'error' : undefined} help={error}>
+            <Switch checked={(draft?.value ?? record.value) === 'true'}
+              disabled={actionsDisabled
+                || record.id.startsWith(UPGRADE_PREFIX) || record.id === FRONTEND_CACHE_PRESETS}
+              aria-label={record.name || record.id}
+              checkedChildren={<CheckOutlined/>} unCheckedChildren={<CloseOutlined/>}
+              onChange={checked => updateDraft(record.id, { setting: draft?.setting ?? record, value: String(checked) })}/>
+          </Form.Item>;
         }
         if (draft) {
-          return <SettingEditForm draft={draft} disabled={actionsDisabled} error={draftErrors.get(record.id)}
+          return <SettingEditForm draft={draft} disabled={actionsDisabled} error={error}
             onChange={next => updateDraft(record.id, next)}/>;
         }
         if (record.secret) {
@@ -423,23 +440,22 @@ const ConfigManagement: React.FC = () => {
           </Space>;
         }
 
-        if (record.value) {
-          if (record.valueType === 'enum') {
-            const option = record.enumOptions?.find(item => item.value === record.value);
-            if (option?.label) {
-              const description = option.description?.trim();
-              return (
-                <span title={description || undefined}>{option.label}
-                  {description && <Typography.Text type="secondary">{` — ${description}`}</Typography.Text>}
-            </span>
-              );
-            }
-          }
-          else {
-            return <span>{record.value}</span>;
-          }
+        if (record.value == null || record.value === '') {
+          return <Tag>{formatPreviewValue(record, record.value)}</Tag>;
         }
-        return <Tag>N/A</Tag>;
+        if (record.valueType === 'enum') {
+          const option = record.enumOptions?.find(item => item.value === record.value);
+          if (option?.label) {
+            const description = option.description?.trim();
+            return (
+              <span title={description || undefined}>{option.label}
+                {description && <Typography.Text type="secondary">{` — ${description}`}</Typography.Text>}
+              </span>
+            );
+          }
+          return <Tag>N/A</Tag>;
+        }
+        return <span>{record.value}</span>;
       },
     },
     {
@@ -471,9 +487,9 @@ const ConfigManagement: React.FC = () => {
           disabledReason = t('settings.alreadyDefault');
         }
 
-        const editing = drafts.has(record.id);
+        const draft = drafts.get(record.id);
         let editAction = managedLink;
-        if (!managedLink && editing) {
+        if (!managedLink && draft) {
           editAction = <Button key="cancel" type="link" size="small" disabled={actionsDisabled}
             onClick={() => updateDraft(record.id)}>{t('settings.cancel')}</Button>;
         }
@@ -490,9 +506,15 @@ const ConfigManagement: React.FC = () => {
 
         return <Space size={4} wrap>
           {editAction}
+          {!managedLink && draft && !record.secret && record.allowNull && (
+            <Button type="link" size="small" htmlType="button" disabled={actionsDisabled}
+              onClick={() => updateDraft(record.id, { ...draft, value: draft.value === null ? '' : null })}>
+              {t(draft.value === null ? 'settings.setEmptyValue' : 'settings.setNullValue')}
+            </Button>
+          )}
           <Tooltip title={disabledReason}>
             <span>
-              <Button type="link" size="small" disabled={actionsDisabled || editing || !!disabledReason}
+              <Button type="link" size="small" disabled={actionsDisabled || !!draft || !!disabledReason}
                 onClick={() => setRestorePreview(record)}>{t('settings.restoreDefault')}</Button>
             </span>
           </Tooltip>

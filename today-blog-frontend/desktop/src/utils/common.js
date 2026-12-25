@@ -23,13 +23,7 @@ export function getSiteName() {
 }
 
 export function setTitle(title, subTitle = true) {
-  let titleToUse = title
-  if (title === undefined) {
-    titleToUse = store.getState().settings["site.subTitle"]
-  }
-
-  titleToUse += " - " + getSiteName()
-  if (titleToUse) {
-    window.document.title = titleToUse
-  }
+  const pageTitle = title === undefined ? store.getState().settings["site.subTitle"] : title
+  const siteName = getSiteName()
+  window.document.title = pageTitle ? `${pageTitle} - ${siteName}` : siteName
 }

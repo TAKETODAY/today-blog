@@ -18,27 +18,33 @@ interface Props {
   onChange: (draft: SettingDraft) => void;
 }
 
-const optionalSettings = new Set(['site.policeFiling', 'mail.from',
-  `${SMTP_PREFIX}host`, `${SMTP_PREFIX}from`, `${SMTP_PREFIX}username`]);
+const trimmedSettings = new Set([
+  'site.cdn', 'site.icp', 'site.policeFiling', 'mail.from', `${SMTP_PREFIX}host`, `${SMTP_PREFIX}username`,
+]);
 
-export function serializeSettingValue(setting: SettingItem, value: string | null) {
-  return optionalSettings.has(setting.id) ? (value ?? '').trim() : (value ?? '');
+export function serializeSettingValue(setting: SettingItem, value?: string | null) {
+  if (value == null) {
+    return setting.allowNull ? null : '';
+  }
+  return trimmedSettings.has(setting.id) ? value.trim() : value;
 }
 
-export function validateSettingValue(setting: SettingItem, value: string) {
-  if (setting.valueType === 'enum' && !setting.allowedValues?.includes(value)) {
-    return 'settings.selectAllowedValue';
+export function validateSettingValue(setting: SettingItem, value: string | null) {
+  if (value === null) {
+    return setting.allowNull ? undefined : 'settings.enterAValue';
   }
-  if (value === '' && !optionalSettings.has(setting.id)) {
+  if (setting.valueType === 'enum' || setting.allowedValues?.length) {
+    if (!setting.allowedValues?.includes(value)) {
+      return 'settings.selectAllowedValue';
+    }
+  }
+  else if (!value.trim() && !setting.allowNull) {
     return 'settings.enterAValue';
   }
   if (setting.valueType === 'number' && !Number.isFinite(Number(value))) {
     return 'settings.enterAValidNumber';
   }
   if (setting.valueType === 'list' || setting.valueType === 'map') {
-    if (!value.trim()) {
-      return 'settings.enterAValue';
-    }
     try {
       const parsed = JSON.parse(value);
       const valid = setting.valueType === 'list'
@@ -96,8 +102,9 @@ export default function SettingEditForm({ draft, disabled, error, onChange }: Pr
                             onChange={event => setValue(event.target.value)}/>;
   }
   else {
+    const placeholder = setting.allowNull ? t(value === null ? 'settings.nullValue' : 'settings.emptyValue') : t('settings.enterAValue');
     input = <Input autoFocus aria-label={label} disabled={disabled} value={value ?? ''}
-                   placeholder={setting.id === SITE_TIME_ZONE ? 'Asia/Shanghai' : t('settings.enterAValue')}
+                   placeholder={setting.id === SITE_TIME_ZONE ? 'Asia/Shanghai' : placeholder}
                    onChange={event => setValue(event.target.value)}/>;
   }
 

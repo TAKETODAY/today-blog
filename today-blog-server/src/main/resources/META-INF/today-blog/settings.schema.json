@@ -78,6 +78,16 @@
           "then": { "properties": { "rules": { "propertyNames": { "enum": ["maxLength", "allowedValues"] } } } }
         },
         {
+          "if": { "required": ["allowNull"], "properties": { "allowNull": { "const": true } } },
+          "then": {
+            "properties": {
+              "valueType": { "const": "string" },
+              "secret": { "const": false },
+              "rules": { "not": { "required": ["allowedValues"] } }
+            }
+          }
+        },
+        {
           "if": { "properties": { "valueType": { "const": "enum" } } },
           "then": {
             "oneOf": [
@@ -158,6 +168,10 @@
           "type": "boolean",
           "default": false,
           "description": "是否为敏感设置项。设为 true 时始终不公开。"
+        },
+        "allowNull": {
+          "type": "boolean",
+          "description": "未限定取值的非敏感字符串默认可显式保存 null。对此类设置指定 false 表示必填，也不接受空字符串或纯空白。"
         },
         "valueType": {
           "enum": [

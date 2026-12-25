@@ -172,6 +172,37 @@ class SettingServiceTests {
   }
 
   @Test
+  void allowsDeclaredOptionalSettingsToBeClearedAndRestoredToTheirDefaults() {
+    var service = startService();
+
+    service.update(Map.of("site.cdn", "https://cdn.example.test", "site.icp", "备案号", "site.description", "简介"));
+    service.update(Map.of("site.cdn", "", "site.icp", "", "site.description", "", "site.subTitle", ""));
+
+    assertThat(startService().publicSettings()).containsEntry("site.cdn", "").containsEntry("site.icp", "")
+            .containsEntry("site.description", "").containsEntry("site.subTitle", "");
+    service.update("site.cdn", null);
+    service.restoreDefault("site.description", "", null);
+    assertThat(startService().publicSettings()).containsEntry("site.cdn", null).containsEntry("site.description", null);
+  }
+
+  @Test
+  void reportsStructuredSettingValidationFieldWithoutPersistingTheBatch() {
+    var service = startService();
+    String name = service.getSettingValue("site.name");
+    String presets = service.getSettingValue("frontend.cache.presets");
+
+    assertThatThrownBy(() -> service.update(Map.of("site.name", "未保存的站点名称",
+            "frontend.cache.presets", "{\"upload\":\"1h\",\"upload\":\"1d\"}")))
+            .isInstanceOfSatisfying(ProblemException.class, error -> {
+              assertThat(error.getField()).isEqualTo("frontend.cache.presets");
+              assertThat(error.getDetail()).isEqualTo("setting.value.map");
+            });
+    assertThat(service.getSettingsMap()).containsEntry("site.name", name).containsEntry("frontend.cache.presets", presets);
+    assertThat(entities.findById(SettingEntity.class, "site.name").getValue()).isEqualTo(name);
+    assertThat(entities.findById(SettingEntity.class, "frontend.cache.presets").getValue()).isEqualTo(presets);
+  }
+
+  @Test
   void persistsPrivateSmtpSettingsAndUsesUpdatesForNextDelivery() throws Exception {
     Path keys = temp.toRealPath().resolve("settings.keys");
     Files.createFile(keys, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));

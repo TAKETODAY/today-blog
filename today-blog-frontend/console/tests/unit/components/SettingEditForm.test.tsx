@@ -1,7 +1,7 @@
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import ConfirmSecretSetting from '@/pages/system/settings/ConfirmSecretSetting';
-import SettingEditForm, { validateSettingValue } from '@/pages/system/settings/SettingEditForm';
+import SettingEditForm, { serializeSettingValue, validateSettingValue } from '@/pages/system/settings/SettingEditForm';
 import { passkeyStatus, supportsPasskeys } from '@/services/passkeys';
 type SettingDraft = import('@/pages/system/settings/SettingEditForm').SettingDraft;
 type SettingItem = import('@/pages/system/settings/types').SettingItem;
@@ -92,6 +92,27 @@ describe('SettingEditForm', () => {
     expect(validateSettingValue(setting('map'), '{"home":"首页"}')).toBeUndefined();
     expect(validateSettingValue(setting('map'), '[]')).toBe('settings.enterAJsonMap');
     expect(validateSettingValue(setting('map'), '[] trailing')).toBe('settings.enterAValidJson');
+  });
+
+  it('uses the setting definition to validate null, blank strings and constrained text', () => {
+    const optional: SettingItem = {
+      id: 'site.icp', value: '备案号', valueType: 'string', allowNull: true,
+      description: null, open: true,
+    };
+    const required: SettingItem = { ...optional, id: 'site.name', allowNull: false };
+    const description: SettingItem = { ...optional, id: 'site.description', value: null };
+    const theme: SettingItem = { ...required, id: 'site.theme', allowedValues: ['', 'light', 'dark'] };
+
+    expect(validateSettingValue(optional, null)).toBeUndefined();
+    expect(validateSettingValue(optional, '')).toBeUndefined();
+    expect(serializeSettingValue(optional, '  ')).toBe('');
+    expect(serializeSettingValue(description, ' 简介 ')).toBe(' 简介 ');
+    expect(validateSettingValue(required, null)).toBe('settings.enterAValue');
+    expect(validateSettingValue(required, '')).toBe('settings.enterAValue');
+    expect(validateSettingValue(required, '  ')).toBe('settings.enterAValue');
+    expect(validateSettingValue(theme, '')).toBeUndefined();
+    expect(validateSettingValue(theme, null)).toBe('settings.enterAValue');
+    expect(validateSettingValue(theme, 'unknown')).toBe('settings.selectAllowedValue');
   });
 
   it('keeps replacement secrets in the row draft and never prefills a saved value', async () => {

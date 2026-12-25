@@ -17,16 +17,24 @@
 
 package cn.taketoday.blog.web.console;
 
+import java.io.StringWriter;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import cn.taketoday.blog.config.BlogConfig;
 import cn.taketoday.blog.config.BlogLocaleResolver;
 import cn.taketoday.blog.config.CommentConfig;
+import cn.taketoday.blog.model.Blogger;
+import cn.taketoday.blog.model.Sitemap;
+import cn.taketoday.blog.model.feed.Atom;
+import cn.taketoday.blog.model.feed.Rss;
 import cn.taketoday.blog.setting.SettingService;
 import cn.taketoday.blog.setting.SettingEntry;
 import cn.taketoday.blog.util.ObjectUtils;
 import cn.taketoday.blog.web.WebAPITest;
+import freemarker.template.Configuration;
 import infra.beans.factory.annotation.Autowired;
 import infra.core.env.ConfigurableEnvironment;
 import infra.http.HttpHeaders;
@@ -114,6 +122,89 @@ class SiteDisplaySettingsTests {
   }
 
   @Test
+  void exposesWhichSettingsCanBeClearedAndReportsTheRequiredField() {
+    var site = mvc.get().uri("/api/console/settings?group=site").assertThat().hasStatusOk().bodyJson();
+    site.extractingPath("$[?(@.id == 'site.icp')].allowNull").isEqualTo(List.of(true));
+    site.extractingPath("$[?(@.id == 'site.cdn')].allowNull").isEqualTo(List.of(true));
+    site.extractingPath("$[?(@.id == 'site.subTitle')].allowNull").isEqualTo(List.of(true));
+    site.extractingPath("$[?(@.id == 'site.name')].allowNull").isEqualTo(List.of(false));
+    site.extractingPath("$[?(@.id == 'site.host')].allowNull").isEqualTo(List.of(false));
+
+    String original = settings.getSettingValue("site.name");
+    var invalid = updateBatch(Map.of("site.name", " \t"))
+            .header(BlogLocaleResolver.LOCALE_HEADER, "zh-CN").assertThat().hasStatus(400).bodyJson();
+    invalid.extractingPath("$.errors[0].field").isEqualTo("site.name");
+    invalid.extractingPath("$.errors[0].code").isEqualTo("setting.value.required");
+    invalid.extractingPath("$.errors[0].detail").isEqualTo("设置项 site.name 不能为空。");
+    updateBatch(Collections.singletonMap("site.name", null)).assertThat().hasStatus(400)
+            .bodyJson().extractingPath("$.errors[0].field").isEqualTo("site.name");
+    assertThat(settings.getSettingValue("site.name")).isEqualTo(original);
+  }
+
+  @Test
+  void appliesExplicitNullWithoutTreatingAMissingValueAsAnUpdate() {
+    String original = settings.getSettingValue("site.cdn");
+    String cdn = "https://cdn.example.test";
+    try {
+      update("site.cdn", cdn).assertThat().hasStatusOk();
+      mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
+              .content("""
+                      {"id":"site.cdn"}
+                      """).assertThat().hasStatus(400);
+      assertThat(blogConfig.cdn).isEqualTo(cdn);
+
+      updateBatch(Collections.singletonMap("site.cdn", null)).assertThat().hasStatus(204);
+      assertThat(settings.publicSettings()).containsEntry("site.cdn", null);
+      assertThat(blogConfig.cdn).isNull();
+      mvc.get().uri("/api/console/settings?name=site.cdn").assertThat().hasStatusOk()
+              .bodyJson().doesNotHavePath("$[0].value");
+
+      update("site.cdn", "").assertThat().hasStatusOk();
+      mvc.get().uri("/api/console/settings?name=site.cdn").assertThat().hasStatusOk()
+              .bodyJson().extractingPath("$[0].value").isEqualTo("");
+      mvc.put().uri("/api/console/settings").contentType(MediaType.APPLICATION_JSON)
+              .content("""
+                      {"id":"site.cdn","value":null}
+                      """).assertThat().hasStatusOk();
+      assertThat(settings.publicSettings()).containsEntry("site.cdn", null);
+    }
+    finally {
+      settings.update("site.cdn", original);
+    }
+  }
+
+  @Test
+  void rendersFeedsAndSitemapWithUnsetTextSettings() throws Exception {
+    var configuration = new Configuration(Configuration.VERSION_2_3_31);
+    configuration.setClassLoaderForTemplateLoading(getClass().getClassLoader(), "templates");
+    var values = new HashMap<String, String>();
+    values.put("site.name", "Test blog");
+    values.put("site.host", "https://blog.example.test");
+    values.put("site.subTitle", null);
+    values.put("site.version", null);
+    values.put("site.copyright", null);
+    values.put("site.cdn", null);
+    var blogger = new Blogger();
+    blogger.setName("Owner");
+    blogger.setEmail("owner@example.test");
+    var sitemap = new Sitemap();
+    sitemap.addUrl(Sitemap.newURL(0.9f, "/articles/cover", "2026-12-25", "daily", "/cover.png"));
+    var model = Map.of("settings", values, "author", blogger, "rss", new Rss(), "atom", new Atom(), "sitemap", sitemap);
+
+    var rss = new StringWriter();
+    configuration.getTemplate("rss.ftl").process(model, rss);
+    assertThat(rss.toString()).contains("<description></description>", "<generator></generator>");
+
+    var atom = new StringWriter();
+    configuration.getTemplate("atom.ftl").process(model, atom);
+    assertThat(atom.toString()).contains("<subtitle></subtitle>", "<generator></generator>");
+
+    var xml = new StringWriter();
+    configuration.getTemplate("sitemap.ftl").process(model, xml);
+    assertThat(xml.toString()).contains("<image:loc>https://blog.example.test/cover.png</image:loc>");
+  }
+
+  @Test
   void exposesDeclaredEnumOptionsAndRejectsClientOverrides() {
     var locale = mvc.get().uri("/api/console/settings?name=site.locale")
             .header(BlogLocaleResolver.LOCALE_HEADER, "en-US")
@@ -165,12 +256,14 @@ class SiteDisplaySettingsTests {
     host.extractingPath("$.code").isEqualTo("request.invalid");
     host.extractingPath("$.detail")
             .isEqualTo("请输入 SMTP 服务器的主机名或 IP 地址（如 smtp.example.com），最多 253 个字符。");
+    host.extractingPath("$.errors[0].field").isEqualTo("mail.smtp.host");
 
     var from = updateBatch(Map.of("mail.from", "not-an-email"))
             .header(BlogLocaleResolver.LOCALE_HEADER, "en-US").assertThat().hasStatus(400).bodyJson();
     from.extractingPath("$.code").isEqualTo("request.invalid");
     from.extractingPath("$.detail")
             .isEqualTo("Enter a valid sender address, such as sender@example.com or Site Notifications <sender@example.com>.");
+    from.extractingPath("$.errors[0].field").isEqualTo("mail.from");
   }
 
   @Test

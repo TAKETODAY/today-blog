@@ -202,6 +202,10 @@ final class SettingDefinitions {
     try {
       SettingValueType type = SettingValueType.fromDefinition(entry.valueType);
       SettingValueRules rules = SettingValueRules.forDefinition(entry.rules, entry.enumType, type);
+      boolean nullableString = type == SettingValueType.string && !entry.secret && rules.allowedValues().isEmpty();
+      if (Boolean.TRUE.equals(entry.allowNull) && !nullableString) {
+        throw new IllegalArgumentException("allowNull requires a non-secret string setting without allowedValues");
+      }
       if (!entry.secret && type == SettingValueType.enumeration && !rawDefault.isString()) {
         throw new IllegalArgumentException("Enum settings require a string defaultValue");
       }
@@ -212,10 +216,11 @@ final class SettingDefinitions {
         throw new IllegalArgumentException("Map settings require an object defaultValue");
       }
       String defaultValue = settingValue(rawDefault, type);
+      boolean allowNull = nullableString && !Boolean.FALSE.equals(entry.allowNull);
       if (!entry.secret) {
-        rules.validate(id, type, defaultValue);
+        rules.validate(id, type, defaultValue, allowNull);
       }
-      var definition = new SettingDefinition(id, defaultValue, entry.isPublic, entry.secret, name,
+      var definition = new SettingDefinition(id, defaultValue, entry.isPublic, entry.secret, allowNull, name,
               scalar(entry.description), type, rules, entry.enumType);
       declaredDefinitions.put(id, definition);
       return definition;
@@ -292,6 +297,9 @@ final class SettingDefinitions {
 
     @JsonSetter(nulls = Nulls.FAIL)
     public boolean secret;
+
+    @JsonSetter(nulls = Nulls.FAIL)
+    public @Nullable Boolean allowNull;
 
     @JsonSetter(nulls = Nulls.FAIL)
     public @Nullable String enumType;

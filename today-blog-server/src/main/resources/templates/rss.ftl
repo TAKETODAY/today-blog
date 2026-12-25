@@ -8,12 +8,12 @@
     <link>${settings['site.host']}</link>
     <atom:link href="${settings['site.host']}/feed.rss" rel="self" type="application/rss+xml"/>
     <language>zh_CN</language>
-    <description>${settings['site.subTitle']}</description>
+    <description>${settings['site.subTitle']!''}</description>
     <webMaster>${author.email}</webMaster>
     <managingEditor>${author.email}</managingEditor>
-    <generator>${settings['site.version']}</generator>
+    <generator>${settings['site.version']!''}</generator>
     <lastBuildDate>${rss.lastBuildDate?number_to_datetime}</lastBuildDate>
-    <copyright><![CDATA[${settings['site.copyright']}]]></copyright>
+    <copyright><![CDATA[${settings['site.copyright']!''}]]></copyright>
       <#list rss.items as item>
         <item>
           <title>${item.title}</title>

@@ -45,6 +45,8 @@ public class ProblemException extends NoStackTraceRuntimeException implements Er
 
   private final @Nullable String detail;
 
+  private @Nullable String field;
+
   private final HttpHeaders headers = HttpHeaders.forWritable();
 
   private final ProblemDetail body;
@@ -94,6 +96,18 @@ public class ProblemException extends NoStackTraceRuntimeException implements Er
 
   public @Nullable String getDetail() {
     return detail;
+  }
+
+  public @Nullable String getField() {
+    return field;
+  }
+
+  /**
+   * 将校验错误关联到字段。自定义 detail 应为消息键，供响应同时返回校验代码和本地化说明。
+   */
+  public ProblemException withField(String field) {
+    this.field = field;
+    return this;
   }
 
   @Override

@@ -5,13 +5,14 @@ import { createStore } from 'redux';
 import Image from '../src/components/Image';
 import Footer from '../src/components/Footer';
 
-const store = createStore((state = { settings: { 'site.cdn': '' } }) => state);
+const store = createStore((state = { settings: { 'site.cdn': null } }) => state);
 
 test('does not impose fixed dimensions on covers with unknown sizes', () => {
   render(<Provider store={store}>
     <Image src="/cover.png" alt="封面" original={false}/>
   </Provider>);
   const image = screen.getByAltText('封面');
+  expect(image).toHaveAttribute('src', '/cover.png');
   const wrapper = image.closest('.ant-image');
   expect(wrapper.style.width).toBe('');
   expect(wrapper.style.height).toBe('');

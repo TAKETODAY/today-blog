@@ -27,10 +27,11 @@ import java.util.List;
  * @param id 设置键，对应配置文件中的 {@code id}
  * @param name 设置显示名称，对应配置文件中的 {@code name}
  * @param isPublic 是否公开，对应配置文件中的 {@code public}
+ * @param allowNull 是否允许显式保存 {@code null}；未限定取值的普通文本设置用此标记区分可留空和必填
  * @author <a href="https://github.com/TAKETODAY">Harry Yang</a>
  * @since 4.0 2026/12/09
  */
-public record SettingDefinition(String id, @Nullable String defaultValue, boolean isPublic, boolean secret,
+public record SettingDefinition(String id, @Nullable String defaultValue, boolean isPublic, boolean secret, boolean allowNull,
         @Nullable String name, @Nullable String description, SettingValueType valueType,
         SettingValueRules rules, @Nullable String enumType) {
 

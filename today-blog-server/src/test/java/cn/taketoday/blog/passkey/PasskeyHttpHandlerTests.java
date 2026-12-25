@@ -500,19 +500,27 @@ class PasskeyHttpHandlerTests {
     secretUpdate(endpoint, session, confirmed).assertThat().hasStatus(401);
 
     String originalName = settingService.getSettingValue("site.name");
-    var batch = Map.of("changes", Map.of("site.name", "Confirmed site name"),
+    String originalCdn = settingService.getSettingValue("site.cdn");
+    var changes = new HashMap<>(Map.of("site.name", "Confirmed site name"));
+    changes.put("site.cdn", null);
+    var batch = Map.of("changes", changes,
             "secrets", Map.of("mail.smtp.password", Map.of("action", "clear")));
     try {
+      String cdn = "https://cdn.example.test";
+      settingService.update("site.cdn", cdn);
       String rejected = mapper.writeValueAsString(Map.of("batch", batch, "password", "wrong password"));
       secretUpdate(endpoint, session, rejected).assertThat().hasStatus(400);
       assertThat(settingService.getSettingValue("site.name")).isEqualTo(originalName);
+      assertThat(settingService.getSettingValue("site.cdn")).isEqualTo(cdn);
 
       String accepted = mapper.writeValueAsString(Map.of("batch", batch, "password", "backup password"));
       secretUpdate(endpoint, session, accepted).assertThat().hasStatus(204);
       assertThat(settingService.getSettingValue("site.name")).isEqualTo("Confirmed site name");
+      assertThat(settingService.getSettingValue("site.cdn")).isNull();
     }
     finally {
       settingService.update("site.name", originalName);
+      settingService.update("site.cdn", originalCdn);
     }
   }
 

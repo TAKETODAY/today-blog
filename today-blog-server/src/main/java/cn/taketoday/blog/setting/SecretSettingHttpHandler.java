@@ -208,10 +208,9 @@ class SecretSettingHttpHandler {
       }
       secrets.put(requireSecretId(entry.getKey()), secretValue(change));
     }
-    for (var entry : batch.changes().entrySet()) {
-      String key = entry.getKey();
+    for (String key : batch.changes().keySet()) {
       ConsoleSettingAccess.requireGeneralSetting(key);
-      if (entry.getValue() == null || secrets.containsKey(key)) {
+      if (secrets.containsKey(key)) {
         throw invalid();
       }
     }

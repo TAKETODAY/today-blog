@@ -33,7 +33,7 @@ function getSource(src, settings) {
     if (src.startsWith('//') || src.startsWith('http://') || src.startsWith('https://')) {
       return src
     }
-    const imageServer = settings['site.cdn']
+    const imageServer = settings['site.cdn'] ?? ''
     return `${imageServer}${src}`
   }
   return src

@@ -182,6 +182,7 @@
         "id": "site.name",
         "name": "站点名称",
         "defaultValue": "TODAY BLOG",
+        "allowNull": false,
         "public": true,
         "description": "用于页面标题和订阅源的站点名称。",
         "valueType": "string"
@@ -214,6 +215,7 @@
         "id": "site.host",
         "name": "网站访问地址",
         "defaultValue": "https://taketoday.cn",
+        "allowNull": false,
         "public": true,
         "description": "站点的公开访问地址，包含协议和域名，用于生成订阅源等对外链接。",
         "valueType": "string"
@@ -239,6 +241,7 @@
         "id": "site.timezone",
         "name": "站点默认时区",
         "defaultValue": "Asia/Shanghai",
+        "allowNull": false,
         "public": true,
         "valueType": "string",
         "description": "站点默认时区（IANA 标识）"
@@ -351,6 +354,7 @@
         "id": "auth.passkey.revision",
         "name": "Passkey 配置修订号",
         "defaultValue": null,
+        "allowNull": false,
         "valueType": "string",
         "description": "Passkey 配置修订号（系统维护）"
       }

@@ -91,12 +91,11 @@ class SettingConsoleHttpHandler {
   @Logging(title = "更新系统设置", content = "更新: #{#setting.id}")
   public void update(@RequestBody SettingUpdate setting) {
     String id = setting.id();
-    String value = setting.value();
-    if (id == null || value == null) {
+    if (id == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
     ConsoleSettingAccess.requireGeneralSetting(id);
-    settingService.update(id, value);
+    settingService.update(id, setting.value());
   }
 
   @PUT(path = "/batch", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -122,7 +121,7 @@ class SettingConsoleHttpHandler {
   }
 
   @JsonIgnoreProperties(ignoreUnknown = true)
-  record SettingUpdate(@Nullable String id, @Nullable String value) {
+  record SettingUpdate(@Nullable String id, @JsonProperty(required = true) @Nullable String value) {
   }
 
   record SettingRestore(@Nullable String id,
@@ -139,7 +138,7 @@ class SettingConsoleHttpHandler {
           @Nullable String description, SettingValueType valueType,
           @JsonInclude(Include.NON_EMPTY) List<String> allowedValues,
           @JsonInclude(Include.NON_NULL) @Nullable String enumType,
-          @JsonInclude(Include.NON_EMPTY) List<SettingOption> enumOptions,
+          @JsonInclude(Include.NON_EMPTY) List<SettingOption> enumOptions, boolean allowNull,
           boolean hasDefault, @JsonInclude(Include.NON_NULL) @Nullable String defaultValue) {
 
     static SettingView from(SettingEntry entry, Locale locale, MessageSource messages) {
@@ -150,7 +149,8 @@ class SettingConsoleHttpHandler {
               : SettingEnumType.choices(enumType).stream().map(choice -> settingOption(choice, locale, messages)).toList();
       return new SettingView(entry.id(), entry.value(), definition.isPublic() && !secret, secret,
               secret ? entry.configured() : null, definition.name(), definition.description(), definition.valueType(),
-              definition.allowedValues(), enumType, options, !secret, secret ? null : definition.defaultValue());
+              definition.allowedValues(), enumType, options, definition.allowNull(), !secret,
+              secret ? null : definition.defaultValue());
     }
 
     private static SettingOption settingOption(SettingEnumerable<String> choice, Locale locale, MessageSource messages) {

@@ -5,15 +5,15 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>${settings['site.name']}</title>
   <id>${settings['site.host']}</id>
-  <subtitle>${settings['site.subTitle']}</subtitle>
+  <subtitle>${settings['site.subTitle']!''}</subtitle>
   <author>
     <name>${author.name}</name>
   </author>
   <updated>${atom.updated?number_to_datetime}</updated>
   <link rel="alternate" type="text/html" href="${settings['site.host']}"/>
   <link rel="self" type="application/atom+xml" href="${settings['site.host']}/feed.atom"/>
-  <generator>${settings['site.version']}</generator>
-  <copyright><![CDATA[${settings['site.copyright']}]]></copyright>
+  <generator>${settings['site.version']!''}</generator>
+  <copyright><![CDATA[${settings['site.copyright']!''}]]></copyright>
     <#list atom.entries as entry>
       <entry>
         <title>${entry.title}</title>

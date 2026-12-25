@@ -23,6 +23,7 @@ import com.aliyun.oss.OSSException;
 import org.jspecify.annotations.Nullable;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import cn.taketoday.blog.UnauthorizedException;
@@ -82,8 +83,15 @@ class ExceptionHandling extends ResponseEntityExceptionHandler implements NotFou
 
   @ExceptionHandler(ProblemException.class)
   public ResponseEntity<ProblemDetail> problem(ProblemException exception, ServerHttpExchange request) {
+    String detailKey = exception.getDetail();
     ProblemDetail problem = problems.createWithDetail(exception.getProblem(), request,
-            exception.getDetail(), exception.getArguments());
+            detailKey, exception.getArguments());
+    String field = exception.getField();
+    String detail = problem.getDetail();
+    if (field != null && detail != null) {
+      problem.setProperty("errors", List.of(Map.of("field", field,
+              "code", detailKey != null ? detailKey : exception.getProblem().code(), "detail", detail)));
+    }
     return problems.response(problem, exception.getHeaders(), exception.getStatusCode(), request);
   }
 

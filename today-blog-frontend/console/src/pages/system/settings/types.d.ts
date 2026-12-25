@@ -18,10 +18,11 @@ export interface SettingEnumOption {
 export interface SettingItem {
   readonly id: string;
   readonly name?: string;
-  value: string | null;
+  value?: string | null;
 
   secret?: boolean;
   configured?: boolean;
+  readonly allowNull?: boolean;
   readonly hasDefault?: boolean;
   readonly defaultValue?: string | null;
   valueType: SettingValueType;

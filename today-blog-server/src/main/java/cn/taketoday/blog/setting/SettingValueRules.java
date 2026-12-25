@@ -143,13 +143,17 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
     private @Nullable List<String> allowedValues;
   }
 
-  void validate(String name, SettingValueType type, @Nullable String value) {
+  void validate(String name, SettingValueType type, @Nullable String value, boolean allowNull) {
     if (type == SettingValueType.string || type == SettingValueType.enumeration) {
+      if (type == SettingValueType.string && allowedValues.isEmpty() && !allowNull && value != null && value.isBlank()) {
+        throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.value.required", name);
+      }
       if (!allowedValues.isEmpty() && (value == null || !allowedValues.contains(value))) {
         if (SettingService.SITE_LOCALE.equals(name)) {
           throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.site_locale.invalid");
         }
-        throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.value.allowed", name, String.join(", ", allowedValues));
+        throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.value.allowed", name,
+                String.join(", ", allowedValues));
       }
       if (value != null && maxLength != null && value.length() > maxLength) {
         throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.value.max_length", name, maxLength.toString());
@@ -172,7 +176,8 @@ record SettingValueRules(boolean integer, @Nullable BigDecimal minimum, @Nullabl
         number = integer ? BigDecimal.valueOf(Integer.parseInt(value)) : new BigDecimal(value);
       }
       catch (NumberFormatException ex) {
-        throw ProblemException.of(CommonProblems.INVALID_REQUEST, integer ? "setting.value.integer" : "setting.value.number", name);
+        throw ProblemException.of(CommonProblems.INVALID_REQUEST,
+                integer ? "setting.value.integer" : "setting.value.number", name);
       }
       if (minimum != null && number.compareTo(minimum) < 0) {
         throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.value.minimum", name, minimum.toPlainString());

@@ -52,6 +52,8 @@ class SettingDefinitionsTests {
             .extracting(SettingDefinition::defaultValue).isEqualTo("Asia/Shanghai");
     assertThat(definitions.find("maintenance.upgrade.backupTimeoutSeconds"))
             .extracting(SettingDefinition::defaultValue).isEqualTo("600");
+    assertThat(definitions.find("maintenance.upgrade.note"))
+            .extracting(SettingDefinition::allowNull).isEqualTo(true);
     assertThat(definitions.groups()).extracting(SettingGroup::id).contains("site", "maintenance");
     assertThat(definitions.entries("maintenance")).extracting(SettingDefinition::id)
             .contains("maintenance.upgrade.backupTimeoutSeconds").doesNotContain("site.timezone");
@@ -78,7 +80,7 @@ class SettingDefinitionsTests {
                 "description": "站点设置"
               },
               "mail": {"entries": [
-                {"id": "mail.from", "name": "发件人", "valueType": "string", "defaultValue": ""}
+                 {"id": "mail.from", "name": "发件人", "valueType": "string", "defaultValue": ""}
               ]},
               "$schema": "settings.schema.json"
             }
@@ -139,6 +141,35 @@ class SettingDefinitionsTests {
               assertThat(definition.valueType()).isEqualTo(SettingValueType.map);
               assertThat(definition.defaultValue()).isEqualTo("{\"home\":\"首页\"}");
             });
+  }
+
+  @Test
+  void allowsNullByDefaultForUnconstrainedTextUnlessTheDefinitionRequiresAValue() throws IOException {
+    URL location = resource("allow-null", """
+            {"site": {"entries": [
+              {"id": "site.subtitle", "name": "副标题", "valueType": "string", "defaultValue": "副标题"},
+              {"id": "site.description", "name": "简介", "valueType": "string", "defaultValue": null, "allowNull": true},
+              {"id": "site.name", "name": "站点名称", "valueType": "string", "defaultValue": "Blog", "allowNull": false},
+              {"id": "site.theme", "name": "主题", "valueType": "string", "defaultValue": "",
+               "rules": {"allowedValues": ["", "light", "dark"]}}
+            ]}}
+            """);
+
+    assertThat(load(location).entries("site")).extracting(SettingDefinition::allowNull)
+            .containsExactly(true, true, false, false);
+  }
+
+  @Test
+  void rejectsAllowNullForNonStringSettings() throws IOException {
+    URL location = resource("invalid-allow-null", """
+            {"site": {"entries": [
+              {"id": "site.enabled", "name": "启用站点", "valueType": "bool", "defaultValue": true, "allowNull": true}
+            ]}}
+            """);
+
+    assertThatIllegalArgumentException().isThrownBy(() -> load(location))
+            .withMessageContaining("Invalid definition for site.enabled")
+            .withStackTraceContaining("allowNull requires a non-secret string setting without allowedValues");
   }
 
   @Test
@@ -288,7 +319,7 @@ class SettingDefinitionsTests {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = { "\"public\": \"true\"", "\"secret\": null", "\"rules\": null",
+  @ValueSource(strings = { "\"public\": \"true\"", "\"secret\": null", "\"allowNull\": null", "\"rules\": null",
           "\"rules\": {\"maxLength\": \"4\"}", "\"rules\": {\"allowedValues\": [1]}" })
   void rejectsCoercionAndExplicitNulls(String field) throws IOException {
     URL location = resource("invalid-entry", """

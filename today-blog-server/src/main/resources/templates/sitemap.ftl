@@ -21,7 +21,7 @@
       <#if url.cover?starts_with("http")>
       <image:loc>${url.cover}</image:loc>
       <#else >
-      <image:loc>${settings['site.cdn']}${url.cover}</image:loc>
+      <image:loc>${settings['site.cdn']!(settings['site.host'])}${url.cover}</image:loc>
       </#if>
     </image:image>
   </#if>

@@ -38,5 +38,5 @@ export function useSiteSettings() {
 
 export function useCDN() {
   const [siteSettings] = useSiteSettings()
-  return siteSettings['site.cdn']
+  return siteSettings['site.cdn'] ?? ''
 }

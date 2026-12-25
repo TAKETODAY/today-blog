@@ -222,15 +222,15 @@ public class SettingService implements SettingValueProvider {
    * 校验并保存单个非敏感设置，提交成功后刷新缓存和配置绑定。
    *
    * @param name 要更新的设置键
-   * @param value 要保存的字符串值
-   * @throws ProblemException 如果键或值为 {@code null}、键未知或属于敏感设置，或者新值未通过校验
+   * @param value 要保存的设置值；允许为空的设置可传 {@code null}
+   * @throws ProblemException 如果键为 {@code null}、未知或属于敏感设置，或者新值未通过校验
    * @see #update(Map)
    */
   public synchronized void update(String name, @Nullable String value) {
-    if (name == null || value == null) {
+    if (name == null) {
       throw new ProblemException(CommonProblems.INVALID_REQUEST);
     }
-    update(Map.of(name, value));
+    update(Collections.singletonMap(name, value));
   }
 
   /**
@@ -238,7 +238,7 @@ public class SettingService implements SettingValueProvider {
    * {@link SettingsUpdatedEvent}。未声明的键只有在已存在于数据库中时才允许修改。
    *
    * @param settings 要保存的设置键值对；空映射不执行更新
-   * @throws ProblemException 如果包含 {@code null} 键或值、未知键或敏感设置，或者更新后的配置未通过校验
+   * @throws ProblemException 如果包含 {@code null} 键、未知键或敏感设置，或者更新后的配置未通过校验
    */
   public synchronized void update(Map<String, @Nullable String> settings) {
     if (settings.isEmpty()) {
@@ -277,14 +277,14 @@ public class SettingService implements SettingValueProvider {
     onUpdate();
   }
 
-  private Snapshot saveSettings(Map<String, @Nullable String> settings, Snapshot current, boolean allowNull) {
-    var proposed = proposeSettings(settings, current, allowNull);
+  private Snapshot saveSettings(Map<String, @Nullable String> settings, Snapshot current, boolean restoringDefault) {
+    var proposed = proposeSettings(settings, current, restoringDefault);
     validateChanges(settings.keySet(), proposed);
     writeSettings(settings);
     return proposed;
   }
 
-  private Snapshot proposeSettings(Map<String, @Nullable String> settings, Snapshot current, boolean allowNull) {
+  private Snapshot proposeSettings(Map<String, @Nullable String> settings, Snapshot current, boolean restoringDefault) {
     if (settings.isEmpty()) {
       return current;
     }
@@ -292,14 +292,14 @@ public class SettingService implements SettingValueProvider {
     for (var entry : settings.entrySet()) {
       String name = entry.getKey();
       String value = entry.getValue();
-      if (name == null || (!allowNull && value == null) || !values.containsKey(name) || definitions.findSecret(name) != null) {
+      if (name == null || !values.containsKey(name) || definitions.findSecret(name) != null) {
         throw new ProblemException(CommonProblems.INVALID_REQUEST);
       }
       SettingDefinition definition = definitions.findDeclared(name);
-      if (definition != null) {
-        definition.rules().validate(definition.id(), definition.valueType(), value);
+      if (value == null && !restoringDefault && (definition == null || !definition.allowNull())) {
+        throw ProblemException.of(CommonProblems.INVALID_REQUEST, "setting.value.required", name).withField(name);
       }
-      validateValue(name, value);
+      validateSettingChange(name, value, definition);
       values.put(name, value);
     }
     return new Snapshot(Collections.unmodifiableMap(values), current.configuredSecretKeys());
@@ -353,10 +353,21 @@ public class SettingService implements SettingValueProvider {
     }
     if (value.isEmpty() || value.length() > SecretSettingsCipher.MAX_VALUE_BYTES
             || value.getBytes(StandardCharsets.UTF_8).length > SecretSettingsCipher.MAX_VALUE_BYTES) {
-      throw new ProblemException(CommonProblems.INVALID_REQUEST);
+      throw new ProblemException(CommonProblems.INVALID_REQUEST).withField(name);
     }
-    definition.rules().validate(name, definition.valueType(), value);
-    validateValue(name, value);
+    validateSettingChange(name, value, definition);
+  }
+
+  private void validateSettingChange(String name, @Nullable String value, @Nullable SettingDefinition definition) {
+    try {
+      if (definition != null) {
+        definition.rules().validate(definition.id(), definition.valueType(), value, definition.allowNull());
+      }
+      validateValue(name, value);
+    }
+    catch (ProblemException exception) {
+      throw exception.withField(name);
+    }
   }
 
   private Map<String, @Nullable String> encryptSecrets(Map<String, @Nullable String> secrets) {
@@ -564,9 +575,13 @@ public class SettingService implements SettingValueProvider {
       for (BeanProperty property : BeanMetadata.forClass(beanClass).getPropertyList()) {
         String key = getKey(prefix, property);
         String value = settingsMap.get(key);
-        if (value != null) {
-          property.setValue(bean, value, conversionService);
+        if (value == null) {
+          SettingDefinition definition = definitions.find(key);
+          if (definition == null || !definition.allowNull() || property.getType() != String.class) {
+            continue;
+          }
         }
+        property.setValue(bean, value, conversionService);
       }
     }
 

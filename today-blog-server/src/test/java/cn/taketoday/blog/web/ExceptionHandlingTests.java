@@ -19,6 +19,9 @@ package cn.taketoday.blog.web;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.Map;
+
 import cn.taketoday.blog.problem.CommonProblems;
 import cn.taketoday.blog.problem.ProblemException;
 import cn.taketoday.blog.problem.ProblemResponses;
@@ -74,6 +77,18 @@ class ExceptionHandlingTests {
 
     assertThat(response.getBody().getDetail()).isEqualTo("The password was rejected by the article owner.");
     assertThat(response.getBody().getProperties()).containsEntry("code", "article.password_invalid");
+  }
+
+  @Test
+  void typedSettingErrorsExposeTheInvalidSettingField() {
+    MockServerHttpExchange request = new MockServerHttpExchange();
+    request.getRequest().addHeader("Accept-Language", "en");
+    var response = handler.problem(ProblemException.of(CommonProblems.INVALID_REQUEST,
+            "setting.value.map", "site.links").withField("site.links"), request);
+
+    assertThat(response.getBody().getProperties()).containsEntry("code", "request.invalid")
+            .containsEntry("errors", List.of(Map.of("field", "site.links", "code", "setting.value.map",
+                    "detail", "Setting site.links must be a valid JSON object.")));
   }
 
   @Test
