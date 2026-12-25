@@ -1,0 +1,24 @@
+.range {
+  max-width: 100%;
+}
+
+@media (max-width: 575px) {
+  .statistics > :global(.ant-card-head) > :global(.ant-card-head-wrapper) {
+    flex-wrap: wrap;
+
+    > :global(.ant-card-head-title) {
+      flex: 0 0 100%;
+      padding-bottom: 0;
+    }
+
+    > :global(.ant-card-extra) {
+      width: 100%;
+      margin-left: 0;
+      padding: 10px 0 14px;
+    }
+  }
+
+  .range {
+    width: 100%;
+  }
+}

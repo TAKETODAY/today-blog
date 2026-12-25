@@ -19,6 +19,7 @@ package cn.taketoday.blog;
 
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.tasks.testing.Test;
 
 /**
  * Plugin to apply conventions to projects that are part of Infra build.
@@ -31,7 +32,11 @@ public class ConventionsPlugin implements Plugin<Project> {
 
   @Override
   public void apply(Project project) {
-
+    var runtimeDir = project.getLayout().getBuildDirectory().dir("test-blog-data");
+    project.getTasks().withType(Test.class).configureEach(test -> {
+      test.useJUnitPlatform();
+      test.environment("TODAY_BLOG_RUNTIME_DIR", runtimeDir.get().getAsFile().getAbsolutePath());
+    });
   }
 
 }

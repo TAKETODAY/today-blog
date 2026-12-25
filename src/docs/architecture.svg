@@ -1,0 +1,334 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="920" viewBox="0 0 1200 920" role="img" aria-labelledby="title description" lang="zh-CN" xml:lang="zh-CN">
+  <title id="title">TODAY BLOG 项目架构</title>
+  <desc id="description">公开博客 Desktop 和后台 Console 是两套 React 单页应用，由 NGINX 或 blog-api 托管，各自通过公开 API 和管理 API 访问同一个 Java 服务。服务使用 TODAY Infrastructure 和 Netty，通过 EntityManager 与 JDBC 访问 MySQL；附件保存到本地或阿里云 OSS，数据库中的邮件任务经 SMTP 发送。独立运维 CLI 管理 blog-api 进程并执行升级、备份和恢复。服务器和 CLI 共用 backup、upgrade-protocol 与 core 模块。</desc>
+  <defs>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.8" fill="#9bafbf" opacity=".42"/>
+    </pattern>
+    <linearGradient id="metal" x2="0" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#edf2f6"/>
+    </linearGradient>
+    <linearGradient id="glass" x2="1" y2="1">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#e6eff6"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" refX="7" refY="4" orient="auto">
+      <path d="M0 0l8 4-8 4z" fill="#337ab7"/>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 8 8" markerWidth="7" markerHeight="7" refX="7" refY="4" orient="auto-start-reverse">
+      <path d="M0 0l8 4-8 4z" fill="#687f91"/>
+    </marker>
+    <g id="screw">
+      <circle r="3" fill="#dce6ed" stroke="#8398a9" stroke-width=".8"/>
+      <path d="M-1.2 0h2.4" stroke="#748a9c" stroke-width=".9" stroke-linecap="round"/>
+    </g>
+    <g id="vent">
+      <rect width="2.5" height="14" rx="1.25"/>
+      <rect x="5" width="2.5" height="14" rx="1.25"/>
+      <rect x="10" width="2.5" height="14" rx="1.25"/>
+      <rect x="15" width="2.5" height="14" rx="1.25"/>
+      <rect x="20" width="2.5" height="14" rx="1.25"/>
+    </g>
+    <g id="monitor">
+      <path d="M11 33h7v7h5v2H6v-2h5z" fill="#d1e0ec" stroke="#718b9f"/>
+      <rect width="32" height="32" rx="4" fill="#d3e3f0" stroke="#718b9f"/>
+      <rect x="2" y="2" width="26" height="26" rx="2" fill="url(#glass)" stroke="#718b9f"/>
+      <circle cx="15" cy="30" r=".9" fill="#337ab7"/>
+    </g>
+    <g id="socket">
+      <circle r="5" fill="#fff" stroke="currentColor" stroke-width="1.3"/>
+      <circle r="1.8" fill="currentColor"/>
+    </g>
+    <g id="tray">
+      <path d="M0 69h328l19-12V0l-19 11H0z" fill="#c4d3df" stroke="#7990a3"/>
+      <path d="M0 11 18 0h329l-19 11z" fill="#f2f6f9" stroke="#7990a3"/>
+      <rect y="11" width="328" height="58" rx="4" fill="url(#metal)" stroke="#7990a3"/>
+      <rect x="7" y="17" width="8" height="46" rx="3" fill="#e4ecf2"/>
+      <use href="#screw" x="11" y="23"/>
+      <use href="#screw" x="11" y="57"/>
+      <use href="#vent" x="292" y="33" fill="#9eb0be"/>
+    </g>
+    <style>
+      text {
+        fill: #192f42;
+        font-family: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+      }
+      .mono, .tag {
+        font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      }
+      .tag {
+        fill: #356387;
+        font-size: 12px;
+        font-weight: 650;
+        letter-spacing: 1.4px;
+      }
+      .muted {
+        fill: #486275;
+        font-size: 14px;
+      }
+      .small {
+        fill: #486275;
+        font-size: 12px;
+      }
+      .label {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .route {
+        fill: none;
+        stroke: #337ab7;
+        stroke-width: 2;
+        marker-end: url(#arrow);
+      }
+      .ops {
+        fill: none;
+        stroke: #687f91;
+        stroke-width: 1.7;
+        stroke-dasharray: 4 4;
+      }
+      .shell {
+        fill: url(#metal);
+        stroke: #9bafbf;
+      }
+      .blue {
+        color: #337ab7;
+      }
+      .grey {
+        color: #687f91;
+      }
+      .trace {
+        fill: none;
+        stroke: #337ab7;
+        stroke-width: 3.5;
+        stroke-dasharray: 13 400;
+        marker-end: none;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .flow:focus {
+        outline: none;
+      }
+      .flow:focus .shell, .flow:hover .shell {
+        stroke: #337ab7;
+        stroke-width: 2;
+      }
+      .flow:focus .trace, .flow:hover .trace {
+        animation: signal 1.35s ease-out;
+      }
+      @keyframes signal {
+        from {
+          stroke-dashoffset: 13;
+          opacity: 0;
+        }
+        25% {
+          opacity: 1;
+        }
+        to {
+          stroke-dashoffset: var(--travel);
+          opacity: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .flow:focus .trace, .flow:hover .trace {
+          animation: none;
+        }
+      }
+    </style>
+  </defs>
+
+  <rect width="1200" height="920" fill="#f7f9fb"/>
+  <path d="M0 0h1200v6H0z" fill="#337ab7"/>
+
+  <g id="header">
+    <text x="55" y="45" class="tag">TODAY BLOG / SYSTEM ARCHITECTURE</text>
+    <text x="53" y="96" font-size="46" font-weight="750">TODAY BLOG 项目架构</text>
+    <text x="56" y="132" class="muted" style="font-size:17px">两套 React 前端通过 REST API 共用一个 Java 服务，部署与维护由独立 CLI 执行。</text>
+    <rect x="1056" y="48" width="89" height="28" rx="14" fill="#e6eff6"/>
+    <text x="1100" y="67" text-anchor="middle" class="tag" style="letter-spacing:1px">FIG. 01</text>
+  </g>
+
+  <g id="hosting">
+    <rect x="55" y="157" width="1090" height="72" rx="10" fill="#eaf1f7" stroke="#c0d0de"/>
+    <path d="M216 168v50M690 168v50" stroke="#c0d0de"/>
+    <text x="75" y="184" class="label" style="font-size:16px">前端资源托管</text>
+    <text x="75" y="207" class="small mono">frontendMode</text>
+    <text x="237" y="184" font-size="15" font-weight="700">NGINX（默认）</text>
+    <text x="237" y="207" class="muted">托管两套前端；<tspan class="mono">/api</tspan> 转发到 <tspan class="mono">blog-api</tspan></text>
+    <text x="710" y="184" font-size="15" font-weight="700">内嵌模式（<tspan class="mono">embedded</tspan>）</text>
+    <text x="710" y="207" class="muted">前端资源打入 JAR，由 <tspan class="mono">blog-api</tspan> 提供</text>
+  </g>
+
+  <rect x="55" y="249" width="1090" height="477" rx="12" fill="url(#grid)" stroke="#dbe4ec"/>
+  <g id="section-labels">
+    <text x="75" y="279" class="tag">01 / 浏览器与命令行</text>
+    <text x="447" y="279" class="tag">02 / 应用服务</text>
+    <text x="925" y="279" class="tag">03 / 存储与外部服务</text>
+  </g>
+
+  <!-- Rack: base, feet, cabinet and four fitted trays. -->
+  <g id="server">
+    <ellipse cx="641" cy="707" rx="212" ry="15" fill="#dce6ee" opacity=".74"/>
+    <path d="M453 686h25v17h-25zM791 686h25v17h-25z" fill="#8ba0b2" stroke="#6e8598"/>
+    <path d="M442 680h389l22-14v14l-22 14H442z" fill="#c0d0dd" stroke="#71899c"/>
+    <path d="M442 680h389v14H442z" fill="#dce6ee" stroke="#71899c"/>
+    <path d="M447 321 469 307h384v359l-22 14H447z" fill="#c9d8e4" stroke="#71899c"/>
+    <path d="M447 321 469 307h384l-22 14z" fill="#f4f8fb" stroke="#71899c"/>
+    <path d="M482 309h85l-8 5h-85zM575 309h85l-8 5h-85zM668 309h85l-8 5h-85z" fill="#c0d0dd"/>
+    <rect x="447" y="321" width="384" height="359" rx="4" fill="#e4ecf3" stroke="#71899c"/>
+    <rect x="466" y="373" width="346" height="298" rx="4" fill="#9fb2c2" stroke="#8198aa"/>
+    <path d="M458 360h362v8H458z" fill="#c7d7e4"/>
+    <use href="#screw" x="458" y="333"/><use href="#screw" x="820" y="333"/>
+    <use href="#screw" x="458" y="669"/><use href="#screw" x="820" y="669"/>
+    <text x="474" y="339" class="mono" font-size="12" fill="#486275">today-blog-server</text>
+    <text x="474" y="357" font-size="16" font-weight="750">blog-api</text>
+    <text x="803" y="354" text-anchor="end" class="small">Java 17+ · TODAY Infrastructure · Netty</text>
+
+    <use href="#tray" x="474" y="370"/>
+    <rect x="501" y="391" width="50" height="21" rx="4" fill="#dcebf6"/>
+    <text x="526" y="406" text-anchor="middle" class="mono" font-size="12" font-weight="700">HTTP</text>
+    <text x="565" y="405" class="label">HTTP 路由</text>
+    <text x="501" y="427" class="small">会话、限流、指定接口的 API Key 授权</text>
+
+    <use href="#tray" x="474" y="447"/>
+    <text x="501" y="480" class="label">业务服务</text>
+    <text x="742" y="480" text-anchor="end" class="small">Caffeine 缓存</text>
+    <text x="501" y="504" class="small">文章、分类、标签、评论、账号、设置</text>
+
+    <use href="#tray" x="474" y="524"/>
+    <text x="501" y="557" class="label">输出与后台任务</text>
+    <text x="501" y="581" class="small">附件、RSS / Atom / Sitemap、邮件队列</text>
+
+    <use href="#tray" x="474" y="601"/>
+    <text x="501" y="634" class="label">数据访问</text>
+    <text x="501" y="658" class="small">EntityManager / JDBC · Flyway 迁移</text>
+  </g>
+
+  <g id="desktop" class="flow" tabindex="0" role="group" aria-label="公开博客 Desktop，通过公开 REST API 访问 blog-api">
+    <path id="public-path" class="route" d="M320 341h45q8 0 8 8v38q0 8 8 8h60"/>
+    <use href="#public-path" class="trace" style="--travel:-175"/>
+    <path d="M76 310l8-7h239l-8 7z" fill="#e6eff6" stroke="#9bafbf"/>
+    <rect x="76" y="310" width="239" height="75" rx="5" class="shell"/>
+    <use href="#monitor" x="91" y="326"/>
+    <path d="M98 334h14v4H98zm0 8h15v2H98zm0 5h10v2H98z" fill="#337ab7"/>
+    <text x="138" y="331" class="label">公开博客 <tspan class="mono" font-size="13">Desktop</tspan></text>
+    <text x="138" y="351" class="small mono">/</text>
+    <text x="138" y="372" class="muted">React + Vite</text>
+    <use href="#socket" x="315" y="341" class="blue"/>
+    <use href="#socket" x="447" y="395" class="blue"/>
+    <text x="383" y="385" class="small mono">/api/*</text>
+  </g>
+
+  <g id="console" class="flow" tabindex="0" role="group" aria-label="管理后台 Console，通过管理 REST API 访问 blog-api">
+    <path id="console-path" class="route" d="M320 437h45q8 0 8-8v-2q0-8 8-8h60"/>
+    <use href="#console-path" class="trace" style="--travel:-140"/>
+    <path d="M76 407l8-7h239l-8 7z" fill="#e6eff6" stroke="#9bafbf"/>
+    <rect x="76" y="407" width="239" height="75" rx="5" class="shell"/>
+    <use href="#monitor" x="91" y="423"/>
+    <path d="M98 431h5v15h-5zm8 0h8v4h-8zm0 7h8v8h-8z" fill="#337ab7"/>
+    <text x="138" y="428" class="label">管理后台 <tspan class="mono" font-size="13">Console</tspan></text>
+    <text x="138" y="448" class="small mono">/blog-admin/</text>
+    <text x="138" y="469" class="small">React + Umi 4 + Ant Design</text>
+    <use href="#socket" x="315" y="437" class="blue"/>
+    <use href="#socket" x="447" y="419" class="blue"/>
+    <text x="326" y="459" class="small mono">/api/console/*</text>
+  </g>
+
+  <g id="frontend-common">
+    <text x="75" y="523" class="mono small">today-blog-frontend</text>
+    <text x="75" y="543" class="small">Desktop 与 Console 共用 <tspan class="mono">common/</tspan></text>
+  </g>
+
+  <g id="cli" class="flow" tabindex="0" role="group" aria-label="独立运维 CLI，与服务端协同执行进程启停、升级与备份">
+    <path class="ops" d="M321 643h120" marker-start="url(#arrow-muted)" marker-end="url(#arrow-muted)"/>
+    <text x="381" y="630" text-anchor="middle" class="small">运维协作</text>
+    <path d="M76 594l8-7h239l-8 7z" fill="#e6eff6" stroke="#9bafbf"/>
+    <rect x="76" y="594" width="239" height="92" rx="5" class="shell"/>
+    <rect x="91" y="610" width="31" height="25" rx="4" fill="#dae8f2" stroke="#8198aa"/>
+    <path d="m97 617 4 4-4 4m7 0h8" stroke="#337ab7" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="138" y="617" class="label">独立运维 CLI</text>
+    <text x="138" y="637" class="small mono">today-blog-cli · 非 Web</text>
+    <text x="91" y="659" class="muted">安装、启停、升级、备份与恢复</text>
+    <text x="91" y="678" class="small">进程管理：direct / systemd</text>
+    <use href="#socket" x="315" y="643" class="grey"/>
+    <use href="#socket" x="447" y="643" class="grey"/>
+  </g>
+
+  <g id="attachment" class="flow" tabindex="0" role="group" aria-label="附件存储：本地 data/upload/ 或按配置接入阿里云 OSS">
+    <path id="attachment-path" class="route" d="M837 550h28q9 0 9-9v-98q0-9 9-9h38"/>
+    <use href="#attachment-path" class="trace" style="--travel:-211"/>
+    <path d="M925 401l8-7h191l-8 7z" fill="#e6eff6" stroke="#9bafbf"/>
+    <rect x="925" y="401" width="191" height="67" rx="5" class="shell"/>
+    <path d="M939 429v-10h10l3 3h15v19h-28z" fill="#d4e5f2" stroke="#748fa4" stroke-linejoin="round"/>
+    <path d="M939 429h30l-2 12h-28z" fill="#e7f0f7" stroke="#748fa4" stroke-linejoin="round"/>
+    <text x="979" y="422" class="label">附件文件</text>
+    <text x="979" y="441" class="small mono">data/upload/</text>
+    <text x="979" y="457" class="small">或阿里云 OSS（可选）</text>
+    <use href="#socket" x="831" y="550" class="blue"/>
+    <use href="#socket" x="925" y="434" class="blue"/>
+  </g>
+
+  <g id="mail" class="flow" tabindex="0" role="group" aria-label="定时任务读取数据库邮件队列，通过 SMTP 发送通知">
+    <path id="mail-path" class="route" d="M837 581h45q8 0 8-8v-15q0-8 8-8h23"/>
+    <use href="#mail-path" class="trace" style="--travel:-119"/>
+    <path d="M925 518l8-7h191l-8 7z" fill="#e6eff6" stroke="#9bafbf"/>
+    <rect x="925" y="518" width="191" height="66" rx="5" class="shell"/>
+    <rect x="938" y="538" width="31" height="22" rx="3" fill="#e7f0f7" stroke="#748fa4"/>
+    <path d="m939 540 14.5 11 14.5-11m-29 18 9-9m20 9-9-9" fill="none" stroke="#748fa4" stroke-linejoin="round"/>
+    <text x="979" y="546" class="label">SMTP</text>
+    <text x="979" y="567" class="small">定时发送队列中的邮件</text>
+    <use href="#socket" x="831" y="581" class="blue"/>
+    <use href="#socket" x="925" y="550" class="blue"/>
+  </g>
+
+  <g id="database" class="flow" tabindex="0" role="group" aria-label="MySQL：业务数据、附件元数据、邮件队列与升级记录">
+    <path id="database-path" class="route" d="M837 646h84"/>
+    <use href="#database-path" class="trace" style="--travel:-95"/>
+    <path d="M925 612l8-7h191l-8 7z" fill="#e6eff6" stroke="#9bafbf"/>
+    <rect x="925" y="612" width="191" height="74" rx="5" class="shell"/>
+    <path d="M939 635c0-7 28-7 28 0v21c0 7-28 7-28 0z" fill="#d4e5f2" stroke="#748fa4"/>
+    <ellipse cx="953" cy="635" rx="14" ry="5" fill="#f3f8fc" stroke="#748fa4"/>
+    <path d="M939 642c0 7 28 7 28 0m-28 7c0 7 28 7 28 0" fill="none" stroke="#748fa4"/>
+    <text x="979" y="637" class="label">MySQL</text>
+    <text x="979" y="656" class="small">业务数据、附件元数据</text>
+    <text x="979" y="672" class="small">邮件队列、升级记录</text>
+    <use href="#socket" x="831" y="646" class="blue"/>
+    <use href="#socket" x="925" y="646" class="blue"/>
+  </g>
+
+  <g id="shared-modules">
+    <path class="ops" d="M194 686v39q0 15 15 15h427m0-46v58"/>
+    <use href="#socket" x="194" y="686" class="grey"/>
+    <use href="#socket" x="636" y="694" class="grey"/>
+    <rect x="55" y="752" width="1090" height="101" rx="10" fill="#eaf1f7" stroke="#b5c8d8"/>
+    <text x="75" y="779" class="tag">04 / SERVER 与 CLI 共用的 Gradle 模块</text>
+    <g id="backup-module">
+      <rect x="75" y="791" width="325" height="48" rx="5" class="shell"/>
+      <use href="#screw" x="86" y="803"/><use href="#screw" x="389" y="827"/>
+      <text x="99" y="810" class="mono" font-size="14" font-weight="700">today-blog-backup</text>
+      <text x="99" y="829" class="small">备份执行与任务管理</text>
+    </g>
+    <path d="M402 815h25" class="ops" marker-end="url(#arrow-muted)"/>
+    <g id="upgrade-protocol-module">
+      <rect x="434" y="791" width="328" height="48" rx="5" class="shell"/>
+      <use href="#screw" x="445" y="803"/><use href="#screw" x="751" y="827"/>
+      <text x="458" y="810" class="mono" font-size="14" font-weight="700">today-blog-upgrade-protocol</text>
+      <text x="458" y="829" class="small">升级包校验与磁盘协议</text>
+    </g>
+    <path d="M764 815h25" class="ops" marker-end="url(#arrow-muted)"/>
+    <g id="core-module">
+      <rect x="796" y="791" width="329" height="48" rx="5" class="shell"/>
+      <use href="#screw" x="807" y="803"/><use href="#screw" x="1114" y="827"/>
+      <text x="820" y="810" class="mono" font-size="14" font-weight="700">today-blog-core</text>
+      <text x="820" y="829" class="small">运行时目录、密码编码与通用工具</text>
+    </g>
+  </g>
+
+  <g id="legend">
+    <path class="route" d="M56 883h29"/>
+    <text x="94" y="888" class="small">运行时调用</text>
+    <path class="ops" d="M187 883h29" marker-end="url(#arrow-muted)"/>
+    <text x="225" y="888" class="small">运维协作或模块依赖</text>
+    <text x="1145" y="888" text-anchor="end" class="small">后台可提交升级和备份任务；独立进程执行，升级任务状态通过 MySQL 共享。</text>
+  </g>
+</svg>

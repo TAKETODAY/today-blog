@@ -1,0 +1,83 @@
+diff --git a/es/layouts/QueryFilter/index.js b/es/layouts/QueryFilter/index.js
+index 44cf24577969d17ba0796639fa9bab2831ff695a..52d052d653908eba25ca44f71bd3928ebd8dbcb5 100644
+--- a/es/layouts/QueryFilter/index.js
++++ b/es/layouts/QueryFilter/index.js
+@@ -337,13 +337,7 @@ function QueryFilter(props) {
+ 
+     return undefined;
+   }, [spanSize.layout, labelWidth]);
+-  return _jsx(RcResizeObserver, {
+-    onResize: function onResize(offset) {
+-      if (width !== offset.width && offset.width > 17) {
+-        setWidth(offset.width);
+-      }
+-    },
+-    children: _jsx(BaseForm, _objectSpread(_objectSpread({
++  var formNode = _jsx(BaseForm, _objectSpread(_objectSpread({
+       isKeyPressSubmit: true,
+       preserve: preserve
+     }, rest), {}, {
+@@ -384,7 +378,21 @@ function QueryFilter(props) {
+           showHiddenNum: showHiddenNum
+         });
+       }
+-    }))
++  }));
++
++  return _jsx(RcResizeObserver, {
++    onResize: function onResize(offset) {
++      if (width !== offset.width && offset.width > 17) {
++        setWidth(offset.width);
++      }
++    },
++    // Observe a DOM element rather than falling back to findDOMNode for BaseForm.
++    children: function children(resizeRef) {
++      return _jsx("div", {
++        ref: resizeRef,
++        children: formNode
++      });
++    }
+   }, "resize-observer");
+ }
+ 
+diff --git a/lib/layouts/QueryFilter/index.js b/lib/layouts/QueryFilter/index.js
+index f5e201f9f2379cd882e48b8f00c7912f758ae588..aa39ea76ad1f42bca67f5c5fed5ac00733e5952f 100644
+--- a/lib/layouts/QueryFilter/index.js
++++ b/lib/layouts/QueryFilter/index.js
+@@ -366,13 +366,7 @@ function QueryFilter(props) {
+ 
+     return undefined;
+   }, [spanSize.layout, labelWidth]);
+-  return (0, _jsxRuntime.jsx)(_rcResizeObserver.default, {
+-    onResize: function onResize(offset) {
+-      if (width !== offset.width && offset.width > 17) {
+-        setWidth(offset.width);
+-      }
+-    },
+-    children: (0, _jsxRuntime.jsx)(_BaseForm.BaseForm, (0, _objectSpread2.default)((0, _objectSpread2.default)({
++  var formNode = (0, _jsxRuntime.jsx)(_BaseForm.BaseForm, (0, _objectSpread2.default)((0, _objectSpread2.default)({
+       isKeyPressSubmit: true,
+       preserve: preserve
+     }, rest), {}, {
+@@ -413,6 +407,20 @@ function QueryFilter(props) {
+           showHiddenNum: showHiddenNum
+         });
+       }
+-    }))
++  }));
++
++  return (0, _jsxRuntime.jsx)(_rcResizeObserver.default, {
++    onResize: function onResize(offset) {
++      if (width !== offset.width && offset.width > 17) {
++        setWidth(offset.width);
++      }
++    },
++    // Observe a DOM element rather than falling back to findDOMNode for BaseForm.
++    children: function children(resizeRef) {
++      return (0, _jsxRuntime.jsx)("div", {
++        ref: resizeRef,
++        children: formNode
++      });
++    }
+   }, "resize-observer");
+ }
